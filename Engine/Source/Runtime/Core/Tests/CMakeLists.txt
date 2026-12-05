@@ -1,0 +1,4 @@
+add_executable(LSGCoreTests CoreTests.cpp)
+target_link_libraries(LSGCoreTests PRIVATE LSGCore GTest::gtest_main)
+target_compile_options(LSGCoreTests PRIVATE -Wall -Wextra -Werror)
+add_test(NAME LSGCoreTests COMMAND LSGCoreTests)
