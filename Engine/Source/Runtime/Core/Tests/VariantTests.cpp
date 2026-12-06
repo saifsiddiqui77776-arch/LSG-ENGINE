@@ -149,7 +149,7 @@ TEST(TVariant, VisitReturnsValue) {
 }
 
 TEST(TVariant, VisitCanMutate) {
-    auto Mutate = [](auto& Value) {
+    auto Mutate = [](auto& Value) -> void {
         using T = std::decay_t<decltype(Value)>;
         if constexpr (std::is_same_v<T, int32>) {
             Value += 5;
