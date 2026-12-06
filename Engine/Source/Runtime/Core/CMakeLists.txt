@@ -1,4 +1,4 @@
-add_library(LSGCore STATIC Private/Assert.cpp Private/Logging.cpp)
+add_library(LSGCore STATIC Private/Assert.cpp Private/Logging.cpp Private/Name.cpp)
 target_include_directories(LSGCore PUBLIC Public)
 target_compile_features(LSGCore PUBLIC cxx_std_20)
 target_compile_options(LSGCore PRIVATE -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
