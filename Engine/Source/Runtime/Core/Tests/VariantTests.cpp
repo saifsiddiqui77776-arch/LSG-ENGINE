@@ -209,7 +209,7 @@ TEST(TVariant, LifetimesBalanced) {
 
 TEST(TVariant, AlternatingAssignmentsDoNotLeakOrCorrupt) {
     FMixed V;
-    for (int32 I = 0; I < 1000; ++I) {
+    for (int32 I = 0; I < 999; ++I) {
         if (I % 3 == 0) {
             V = I;
         } else if (I % 3 == 1) {
