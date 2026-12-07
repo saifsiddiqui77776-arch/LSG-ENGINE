@@ -1,4 +1,4 @@
-add_executable(LSGCoreTests CoreTests.cpp ContainerTests.cpp HashTests.cpp SparseArrayTests.cpp SetTests.cpp MapTests.cpp VariantTests.cpp StringTests.cpp NameTests.cpp DelegateTests.cpp MathTests.cpp Math3DTests.cpp)
+add_executable(LSGCoreTests CoreTests.cpp ContainerTests.cpp HashTests.cpp SparseArrayTests.cpp SetTests.cpp MapTests.cpp VariantTests.cpp StringTests.cpp NameTests.cpp DelegateTests.cpp MathTests.cpp Math3DTests.cpp GuidTests.cpp TimeTests.cpp TimerTests.cpp)
 target_link_libraries(LSGCoreTests PRIVATE LSGCore GTest::gtest_main)
 target_compile_options(LSGCoreTests PRIVATE -Wall -Wextra -Werror)
 add_test(NAME LSGCoreTests COMMAND LSGCoreTests)
