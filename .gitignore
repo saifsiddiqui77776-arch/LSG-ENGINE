@@ -3,3 +3,4 @@ build/
 .cxx/
 local.properties
 *.iml
+build-rel/
