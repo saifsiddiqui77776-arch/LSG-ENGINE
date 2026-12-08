@@ -4,8 +4,6 @@
 #include <android/log.h>
 #include <game-activity/native_app_glue/android_native_app_glue.h>
 
-#include "Logging.h"
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -163,7 +161,6 @@ extern "C" void android_main(android_app* app) {
     app->userData = &engine;
     app->onAppCmd = handleCmd;
     LOGI("android_main started");
-    LOG(LogCore, Display, "LSGCore successfully linked with Android application");
 
     while (!app->destroyRequested) {
         for (;;) {
