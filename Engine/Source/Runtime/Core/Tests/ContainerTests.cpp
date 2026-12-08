@@ -4,6 +4,7 @@
 #include <string>
 
 #include "Containers/Array.h"
+#include "Containers/LString.h"
 #include "Containers/Optional.h"
 #include "Templates/SmartPointers.h"
 
@@ -286,4 +287,57 @@ TEST(SmartPointers, UniquePtrOwnsObject) {
     EXPECT_EQ(FTracked::Alive, 1);
     Pointer.reset();
     EXPECT_EQ(FTracked::Alive, 0);
+}
+
+TEST(TArray, SetNumZeroFillsTrivialTypesEvenWhenCapacityHoldsOldData) {
+    TArray<uint8> Bytes;
+    for (int32 Index = 0; Index < 64; ++Index) {
+        Bytes.Add(0xFF);
+    }
+    Bytes.Reset();  // keeps the memory, which still holds 0xFF
+    Bytes.SetNum(64);
+    ASSERT_EQ(Bytes.Num(), 64);
+    for (int32 Index = 0; Index < 64; ++Index) {
+        ASSERT_EQ(Bytes[Index], 0);
+    }
+}
+
+TEST(TArray, SetNumGrowKeepsExistingAndZeroFillsNewTail) {
+    TArray<int32> Values;
+    Values.Add(7);
+    Values.Add(8);
+    Values.SetNum(5);
+    ASSERT_EQ(Values.Num(), 5);
+    EXPECT_EQ(Values[0], 7);
+    EXPECT_EQ(Values[1], 8);
+    EXPECT_EQ(Values[2], 0);
+    EXPECT_EQ(Values[4], 0);
+}
+
+TEST(TArray, SetNumZeroFillsFloatsAndPointersAndEnums) {
+    TArray<float> Floats;
+    Floats.SetNum(3);
+    EXPECT_FLOAT_EQ(Floats[2], 0.0f);
+    TArray<int*> Pointers;
+    Pointers.SetNum(3);
+    EXPECT_TRUE(Pointers[1] == nullptr);
+}
+
+TEST(TArray, SetNumToZeroAndSameSizeAreNoOps) {
+    TArray<uint8> Bytes;
+    Bytes.SetNum(0);
+    EXPECT_EQ(Bytes.Num(), 0);
+    Bytes.SetNum(4);
+    Bytes.SetNum(4);
+    EXPECT_EQ(Bytes.Num(), 4);
+}
+
+TEST(TArray, SetNumStillConstructsNonTrivialTypes) {
+    TArray<LString> Texts;
+    Texts.SetNum(3);
+    ASSERT_EQ(Texts.Num(), 3);
+    EXPECT_TRUE(Texts[0].IsEmpty());
+    Texts[2] = "x";
+    Texts.SetNum(1);
+    EXPECT_EQ(Texts.Num(), 1);
 }

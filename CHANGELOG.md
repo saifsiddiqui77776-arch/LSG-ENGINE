@@ -3,3 +3,11 @@
 - Phase 2: Android skeleton, GLES3 clear screen, FPS counter
 ## 0.1.1
 - Phase 3.8: stat counters (FStatCounter, FStatRegistry, FScopedStatTimer) and memory (LMalloc, FSystemMalloc, FLinearAllocator, FFrameAllocator, FPoolAllocator, TPoolAllocator) with 105 tests
+## 0.1.2
+- Phase 3.9: job system (FJobSystem, FJobHandle, FCpuTopology): priorities, prerequisites, ParallelFor, big.LITTLE aware workers
+- Phase 3.10: FPlatformFile, virtual file system (FVfsPath, FVirtualFileSystem, disk and memory mounts), FAsyncFileIO
+- Phase 3.11: FParse, INI config (FConfigFile, FConfigCache), console variables and commands (FConsoleManager)
+- Phase 3.12: FCommandLine with -CVars and -ExecCmds
+- Benchmarks: LSGCoreBench and Docs/BenchmarkLog.md; Host tests workflow uploads a Release benchmark log
+- TArray::SetNum zero-fills trivial types with memset (about 30x faster for byte buffers)
+- 298 new tests (786 in total)

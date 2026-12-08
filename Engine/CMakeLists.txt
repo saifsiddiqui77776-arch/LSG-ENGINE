@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(LSG_BUILD_TESTS "Build unit tests" ON)
+option(LSG_BUILD_BENCHMARKS "Build the LSGCoreBench micro-benchmarks" ON)
 
 if(LSG_BUILD_TESTS)
   enable_testing()

@@ -8,3 +8,13 @@ jobs:
       - run: cmake -S Engine -B build -DCMAKE_BUILD_TYPE=Debug
       - run: cmake --build build -j
       - run: ctest --test-dir build --output-on-failure
+      - name: Build benchmarks (Release)
+        run: |
+          cmake -S Engine -B build-rel -DCMAKE_BUILD_TYPE=Release -DLSG_BUILD_TESTS=OFF
+          cmake --build build-rel --target LSGCoreBench -j
+      - name: Run benchmarks
+        run: build-rel/Source/Runtime/Core/Benchmarks/LSGCoreBench --out=benchmark-log.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-log-host
+          path: benchmark-log.md
