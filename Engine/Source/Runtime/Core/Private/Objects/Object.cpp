@@ -2,6 +2,28 @@
 
 #include <string>
 
+#include "Reflection/Reflection.h"
+#include "Reflection/ReflectionMacros.h"
+
+const LClass* LObject::StaticClass() {
+    static const LClass* Cached =
+        LSG::Reflection::RegisterNativeClass<LObject>("LObject", nullptr, nullptr);
+    return Cached;
+}
+
+const LClass* LObject::GetClass() const {
+    return StaticClass();
+}
+
+bool LObject::IsA(const LClass* Class) const {
+    const LClass* Mine = GetClass();
+    return Class != nullptr && Mine != nullptr && Mine->IsChildOf(Class);
+}
+
+namespace {
+LSG::Reflection::FNativeRegistration GRegisterLObject([] { (void)LObject::StaticClass(); });
+}  // namespace
+
 LString LObject::GetPathName() const {
     if (Outer == nullptr) {
         return ObjectName.ToString();

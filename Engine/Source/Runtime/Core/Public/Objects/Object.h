@@ -15,6 +15,7 @@
 #include "Templates/SmartPointers.h"
 
 class FObjectRegistry;
+class LClass;
 
 enum class EObjectFlags : uint32 {
     None = 0,
@@ -41,6 +42,17 @@ class LObject {
 public:
     LObject() = default;
     virtual ~LObject() = default;
+
+    /** Most derived reflected class of this object. Never null. */
+    virtual const LClass* GetClass() const;
+    /** Class description of LObject itself (registered on first use). */
+    static const LClass* StaticClass();
+    /** True when this object's class is Class or derives from it. */
+    bool IsA(const LClass* Class) const;
+    template <typename T>
+    bool IsA() const {
+        return IsA(T::StaticClass());
+    }
     LObject(const LObject&) = delete;
     LObject& operator=(const LObject&) = delete;
 
