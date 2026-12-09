@@ -1,0 +1,106 @@
+# LSG ENGINE — Simple Progress
+
+✅ = ho gaya
+🟡 = chal raha hai / kuch kaam baaki
+⬜ = abhi shuru nahi hua
+
+## ABHI KAHAN HO
+
+- Abhi: **Phase 4.2** (code likh diya, GitHub build check baaki)
+- Next kaam: **4.3** (Macros LCLASS/LPROPERTY + HeaderTool)
+- Pehle check karo: 4.2 ka GitHub build green hai ya nahi
+
+---
+
+## ✅ HO GAYA
+
+**Phase 1 — Repo aur docs** ✅ (2 chhote kaam baaki, neeche dekho)
+**Phase 2 — Android app (blue screen + FPS)** ✅ (3 kaam baaki, neeche dekho)
+**Phase 3 — Core library** ✅ (3.1 se 3.12 + benchmark sab ho gaya)
+
+## 🟡 KAAM BAAKI WALE
+
+**Phase 1** baaki:
+- `.clang-tidy` file
+- risk register
+
+**Phase 2** baaki:
+- 2.4 file picker (SAF)
+- 2.5 crash handler
+- 2.6 splash screen + release build
+
+**Phase 3** baaki:
+- 3.13 tests aur benchmark asli phone par chalana
+
+**Phase 4 — Objects aur reflection** 🟡
+- 4.1 ✅ LObject, registry
+- 4.2 🟡 LClass, LStruct, LEnum, properties (GitHub build check baaki)
+- 4.3 ⬜ Macros (LCLASS, LPROPERTY) + HeaderTool
+- 4.4 ⬜ Default objects, weak/soft refs
+- 4.5 ⬜ Garbage collector
+- 4.6 ⬜ Binary save/load
+- 4.7 ⬜ JSON save/load
+- 4.8 ⬜ Property info + Undo hook
+- 4.9 ⬜ Final test (1M objects)
+
+---
+
+## ⬜ ABHI SHURU NAHI HUA
+
+**Foundation (pehle yeh karna hai)**
+
+- Phase 5 — Touch, keyboard, gamepad input (5.1–5.6)
+- Phase 6 — Vulkan graphics base (6.1–6.7)
+- Phase 7 — GLES backup + shaders (7.1–7.5)
+- Phase 8 — UI toolkit LSlate (8.1–8.9)
+- Phase 9 — UI look, theme, text (9.1–9.6)
+- Phase 10 — Docking, tabs, windows (10.1–10.5)
+- Phase 11 — Editor ka main frame (11.1–11.7)
+- Phase 12 — World, actors (12.1–12.6)
+- Phase 13 — Asset system (13.1–13.7)
+- Phase 14 — Content Browser (14.1–14.5)
+- Phase 15 — Viewport (15.1–15.6)
+- Phase 16 — Outliner aur Details (16.1–16.6)
+
+**Graphics aur content**
+
+- Phase 17 — Renderer 1: lighting, PBR (17.1–17.6)
+- Phase 18 — Renderer 2: shadows, post (18.1–18.6)
+- Phase 19 — Mesh import (19.1–19.5)
+- Phase 20 — Material Editor (20.1–20.7)
+
+**Gameplay**
+
+- Phase 21 — Blueprint VM (21.1–21.6)
+- Phase 22 — Blueprint Editor (22.1–22.6)
+- Phase 23 — Gameplay, Play button, templates (23.1–23.6)
+- Phase 24 — Physics (24.1–24.6)
+- Phase 25 — Character animation (25.1–25.6)
+- Phase 26 — Animation Blueprint editor (26.1–26.5)
+
+**World aur extras**
+
+- Phase 27 — Landscape (27.1–27.6)
+- Phase 28 — Foliage, sky, fog (28.1–28.5)
+- Phase 29 — VFX / particles (29.1–29.7)
+- Phase 30 — Audio (30.1–30.5)
+- Phase 31 — AI, Behavior Tree (31.1–31.6)
+- Phase 32 — Sequencer (cutscenes) (32.1–32.5)
+- Phase 33 — Modeling Mode (33.1–33.5)
+- Phase 34 — UI Designer (34.1–34.5)
+
+**Ship karna**
+
+- Phase 35 — C++, Python, plugins (35.1–35.5)
+- Phase 36 — Packaging, APK banana (36.1–36.6)
+- Phase 37 — Speed aur stability (37.1–37.5)
+- Phase 38 — Languages, accessibility (38.1–38.4)
+- Phase 39 — Testing aur release (39.1–39.5)
+
+---
+
+## Note
+
+- Bracket me jo (5.1–5.6) likha hai, wahi us phase ke steps hain.
+- Phase 4 se aage ke steps mera andaaza hain, thode badal sakte hain.
+- Pehle Phase 1 se 16 poore karo, uske baad hi fancy editors.

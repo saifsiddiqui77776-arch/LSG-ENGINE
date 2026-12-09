@@ -11,3 +11,6 @@
 - Benchmarks: LSGCoreBench and Docs/BenchmarkLog.md; Host tests workflow uploads a Release benchmark log
 - TArray::SetNum zero-fills trivial types with memset (about 30x faster for byte buffers)
 - 298 new tests (786 in total)
+## 0.1.3
+- Phase 4.1: LObject identity and containment, LPackage, FObjectRegistry
+- Phase 4.2: runtime reflection types (LEnum, LStruct, LClass), typed properties with text import/export, FReflectionRegistry, ReflectionTests

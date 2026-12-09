@@ -8,6 +8,7 @@ Tests: Engine/Source/Runtime/Core/Tests (GoogleTest, run by CI "Host tests"). Be
 | Containers | `Containers/Array.h`, `Optional.h`, `SparseArray.h`, `Set.h`, `Map.h`, `Variant.h`, `LString.h` |
 | Math | `Math/*.h` (float, NEON on arm64) |
 | Stats and memory | `Stats.h`, `Memory/LMalloc.h`, `LinearAllocator.h`, `FrameAllocator.h`, `PoolAllocator.h` |
+| Objects and reflection | `Objects/Object.h`, `Reflection/Property.h`, `Reflection/Enum.h`, `Reflection/Struct.h`, `Reflection/Reflection.h` |
 | Jobs | `Jobs/CpuTopology.h` (big/little cores), `Jobs/JobSystem.h` (FJobSystem: Schedule, prerequisites, ParallelFor, Wait) |
 | Files | `Files/PlatformFile.h` (disk), `Files/VirtualFileSystem.h` (mounts, overlay, FVfsPath), `Files/AsyncFileIO.h` (background reads and writes) |
 | Config and console | `Config/ConfigFile.h` (INI, layers), `Console/ConsoleManager.h` (variables, commands, Execute), `CommandLine.h`, `Misc/Parse.h` |
