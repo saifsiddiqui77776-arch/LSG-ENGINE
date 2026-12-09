@@ -1,8 +1,8 @@
 # LSG ENGINE — Project state
 
-**Current phase: 4.3a.** Native reflection macros, `LObject::GetClass()`, `IsA`, `Cast` and `CastChecked` landed.
-Both workflows passed for `38ce386`: Host tests #38 and Android APK #43.
-**Next: 4.3b — HeaderTool** (not started).
+**Current phase: 4.3b — HeaderTool.** Explicit module inputs generate native reflection registration at build time.
+4.3a passed Host tests #38 and Android APK #43. Check the runs on the 4.3b commit for its CI result.
+**Next: 4.4 — default objects and weak/soft references.**
 
 ## Completed milestones
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
@@ -42,12 +42,12 @@ Commands below describe the runners; do not run them on the phone.
 - Android still needs a launcher icon, SAF bridge, crash handler, splash and release build.
 - Phase 3 device validation is open: link `LSGCore` into the app, run tests and benchmarks on real arm64 hardware, then update the benchmark log.
 - Registry-owned object pointers expire on destruction; lifetime and path reads assume the game thread.
-- Self/cyclic object-property types can recurse during registration. Static archives can omit unreferenced registrations.
-- Only directly declared members are reflected. Function reflection, GC, weak/soft refs, persistence and undo are pending.
+- Native pointer properties resolve classes lazily. Call the generated module registration function to retain static archive registrations.
+- The scanner handles directly declared members and function names only. Invocation, GC, weak/soft refs, persistence and undo are pending.
 - Keep `LObject`-derived virtuals inline: the core uses `-fno-rtti` but tests and tools use RTTI. First-party warnings are errors.
 
 ## References and next step
 - [Design notes](Docs/DesignNotes.md): original decisions, full API inventory, historical validation and phase-specific limits.
 - [Risk register](Docs/RiskRegister.md): roadmap risks and outstanding technical issues.
 - [Master prompt](Docs/LSG_ENGINE_MASTER_PROMPT.md) and [simple progress](LSG_PROGRESS.md).
-- Resume only when requested: 4.3b generates registration code on top of the 4.3a macros and registry.
+- [HeaderTool usage and supported grammar](Engine/Source/Programs/HeaderTool/README.md).

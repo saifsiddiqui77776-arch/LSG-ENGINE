@@ -1,0 +1,18 @@
+function(lsg_generate_reflection target module)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  set(tool "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/HeaderTool.py")
+  set(output "${CMAKE_CURRENT_BINARY_DIR}/generated/${module}")
+  set(generated "${output}/${module}.generated")
+  set(headers)
+  foreach(input IN LISTS ARGN)
+    get_filename_component(header "${input}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+    get_filename_component(directory "${header}" DIRECTORY)
+    target_include_directories(${target} PRIVATE "${directory}")
+    list(APPEND headers "${header}")
+  endforeach()
+  add_custom_command(OUTPUT "${generated}.h" "${generated}.cpp"
+    COMMAND Python3::Interpreter "${tool}" --module "${module}" --out "${output}" ${headers}
+    DEPENDS "${tool}" ${headers} VERBATIM)
+  target_sources(${target} PRIVATE "${generated}.cpp" PUBLIC "${generated}.h")
+  target_include_directories(${target} PUBLIC "${output}")
+endfunction()

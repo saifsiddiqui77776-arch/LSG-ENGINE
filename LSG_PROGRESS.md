@@ -6,8 +6,8 @@
 
 ## ABHI KAHAN HO
 
-- Abhi: **Phase 4.3a** ho gaya. Host tests #38 aur Android APK #43 dono green hain.
-- Next kaam: **4.3b — HeaderTool**. Abhi shuru nahi hua.
+- Abhi: **Phase 4.3b — HeaderTool**. Ab headers se reflection code build ke time banta hai.
+- Next kaam: **4.4 — default objects aur weak/soft refs**. Abhi shuru nahi hua.
 
 ---
 
@@ -31,7 +31,7 @@
 - 4.1 ✅ LObject, registry
 - 4.2 ✅ LClass, LStruct, LEnum aur properties
 - 4.3a ✅ Native reflection macros, GetClass aur Cast
-- 4.3b ⬜ HeaderTool se registration code banana
+- 4.3b — HeaderTool, module registration aur self-reference ka test likh diya
 - 4.4 ⬜ Default objects, weak/soft refs
 - 4.5 ⬜ Garbage collector
 - 4.6 ⬜ Binary save/load

@@ -16,3 +16,4 @@
 - Phase 4.2: runtime reflection types (LEnum, LStruct, LClass), typed properties with text import/export, FReflectionRegistry, ReflectionTests
 - Phase 4.3a: native reflection macros, GetClass and Cast; GetClass stays inline for RTTI-enabled callers.
 - Housekeeping: moved the master prompt to Docs, added agent instructions, an opt-in clang-tidy configuration and a risk register; condensed the project state and archived its design details.
+- Phase 4.3b: build-time HeaderTool generates module registration for classes, structs, enums, properties and function names. Native object-pointer properties resolve their class lazily.
