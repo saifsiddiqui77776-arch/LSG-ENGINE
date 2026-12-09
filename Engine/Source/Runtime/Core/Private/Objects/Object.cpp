@@ -20,6 +20,10 @@ namespace {
 LSG::Reflection::FNativeRegistration GRegisterLObject([] { (void)LObject::StaticClass(); });
 }  // namespace
 
+FObjectRegistry::~FObjectRegistry() {
+    Clear();
+}
+
 LString LObject::GetPathName() const {
     if (Outer == nullptr) {
         return ObjectName.ToString();
@@ -74,8 +78,8 @@ bool FObjectRegistry::RenameObject(LObject& Object, LName NewName) {
         return false;
     }
     Object.SetObjectName(NewName);
-    std::unordered_map<std::string, TUniquePtr<LObject>> Reindexed;
-    Reindexed.reserve(Objects.size());
+    CancelCollectionLocked();
+    FObjectMap Reindexed;
     for (auto& Entry : Objects) {
         Reindexed.emplace(std::string(*Entry.second->GetPathName()), std::move(Entry.second));
     }
@@ -90,7 +94,7 @@ bool FObjectRegistry::DestroyObject(const LString& Path) {
     if (It == Objects.end()) {
         return false;
     }
-    Objects.erase(It);
+    CancelCollectionLocked();
     for (auto Child = Objects.begin(); Child != Objects.end();) {
         if (Child->first.compare(0, Prefix.size(), Prefix) == 0) {
             Child = Objects.erase(Child);
@@ -98,6 +102,7 @@ bool FObjectRegistry::DestroyObject(const LString& Path) {
             ++Child;
         }
     }
+    Objects.erase(It);
     return true;
 }
 
@@ -108,5 +113,73 @@ std::size_t FObjectRegistry::Num() const {
 
 void FObjectRegistry::Clear() {
     std::lock_guard<std::mutex> Lock(Mutex);
-    Objects.clear();
+    CancelCollectionLocked();
+    // Map destruction order is unspecified; erase explicitly to keep outers alive for their children.
+    while (!Objects.empty()) {
+        Objects.erase(Objects.begin());
+    }
+}
+
+void FObjectRegistry::CancelCollectionLocked() {
+    CollectionPhase = ECollectionPhase::Idle;
+    Cursor = Objects.end();
+    MarkStack.clear();
+    Unmarked.clear();
+}
+
+void FObjectRegistry::CancelGarbageCollection() {
+    std::lock_guard<std::mutex> Lock(Mutex);
+    CancelCollectionLocked();
+}
+
+bool FObjectRegistry::CollectGarbageStep(std::size_t ObjectBudget) {
+    std::lock_guard<std::mutex> Lock(Mutex);
+    if (CollectionPhase == ECollectionPhase::Idle) {
+        if (Objects.empty()) {
+            return true;
+        }
+        Cursor = Objects.begin();
+        CollectionPhase = ECollectionPhase::Roots;
+    }
+    // Membership is tested before following an edge: pointers outside this registry are never traced.
+    auto Mark = [this](LObject* Target) {
+        if (Unmarked.erase(Target) != 0) {
+            MarkStack.push_back(Target);
+        }
+    };
+    while (ObjectBudget > 0) {
+        if (CollectionPhase == ECollectionPhase::Roots) {
+            LObject* Object = Cursor->second.get();
+            if (Object->HasAnyFlags(EObjectFlags::Rooted)) {
+                MarkStack.push_back(Object);
+            } else {
+                Unmarked.insert(Object);
+            }
+            if (++Cursor == Objects.end()) {
+                CollectionPhase = ECollectionPhase::Mark;
+            }
+        } else if (CollectionPhase == ECollectionPhase::Mark) {
+            if (MarkStack.empty()) {
+                Cursor = Objects.begin();
+                CollectionPhase = ECollectionPhase::Sweep;
+                continue;
+            }
+            LObject* Object = MarkStack.back();
+            MarkStack.pop_back();
+            Mark(Object->GetOuter());
+            Object->GetClass()->VisitObjectReferences(Object, Mark);
+        } else {
+            if (Unmarked.erase(Cursor->second.get()) != 0) {
+                Cursor = Objects.erase(Cursor);
+            } else {
+                ++Cursor;
+            }
+            if (Cursor == Objects.end()) {
+                CancelCollectionLocked();
+                return true;
+            }
+        }
+        --ObjectBudget;
+    }
+    return false;
 }

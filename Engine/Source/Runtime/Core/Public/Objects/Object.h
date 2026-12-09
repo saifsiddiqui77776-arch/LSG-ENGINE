@@ -1,11 +1,14 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <type_traits>
-#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -107,11 +110,11 @@ private:
 /** Package is a named top-level containment object. */
 class LPackage final : public LObject {};
 
-/** Owns objects, enforces unique sibling names and provides path lookup. */
+/** Owns objects, enforces unique sibling names and provides path lookup and game-thread GC. */
 class FObjectRegistry {
 public:
     FObjectRegistry() = default;
-    ~FObjectRegistry() = default;
+    ~FObjectRegistry();
     FObjectRegistry(const FObjectRegistry&) = delete;
     FObjectRegistry& operator=(const FObjectRegistry&) = delete;
 
@@ -124,6 +127,7 @@ public:
         const LName UniqueName = MakeUniqueNameLocked(Outer, Name);
         Raw->InitializeObject(UniqueName, Outer, Flags);
         const std::string Path(*Raw->GetPathName());
+        CancelCollectionLocked();
         Objects.emplace(Path, std::move(Object));
         return Raw;
     }
@@ -140,11 +144,34 @@ public:
     std::size_t Num() const;
     void Clear();
 
+    /** Game-thread safe point. Starts/resumes a cycle; true means it finished (or was empty).
+     * Only Rooted objects seed marking. Reflected strong references and Outer retain local targets;
+     * an outer does not retain its children. Weak/soft references do not retain objects.
+     * Budget counts objects scanned, traced or swept; a single object's fields are visited together,
+     * so this is not a time limit. A zero budget does no object work.
+     * Keep the graph quiescent between steps: cancel before editing roots/links or accessing garbage.
+     * Creating, renaming, destroying or clearing objects cancels automatically. Cancellation cannot
+     * restore objects already swept. External owners (other registries, class defaults, raw pointers)
+     * must root their targets here; foreign objects are not traced. Destructors run under the registry
+     * lock: they must not reenter it or dereference other garbage. Children precede local outers.
+     */
+    bool CollectGarbageStep(std::size_t ObjectBudget);
+    /** Discards pending GC work; call before changing flags or reflected object references. */
+    void CancelGarbageCollection();
+
 private:
     LName MakeUniqueNameLocked(LObject* Outer, LName RequestedName) const;
     std::string MakePath(const LObject& Object, LName Name) const;
 
     mutable std::mutex Mutex;
-    std::unordered_map<std::string, TUniquePtr<LObject>> Objects;
+    // Descending paths put every child before its outer during incremental sweep.
+    using FObjectMap = std::map<std::string, TUniquePtr<LObject>, std::greater<>>;
+    FObjectMap Objects;
+    enum class ECollectionPhase { Idle, Roots, Mark, Sweep };
+    ECollectionPhase CollectionPhase = ECollectionPhase::Idle;
+    FObjectMap::iterator Cursor{};
+    std::unordered_set<LObject*> Unmarked;
+    std::vector<LObject*> MarkStack;
+    void CancelCollectionLocked();
     mutable uint64 NextGeneratedName = 1;
 };

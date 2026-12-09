@@ -41,3 +41,36 @@ Phase 4.3a: LObject::GetClass() (virtual), StaticClass(), IsA; Cast/CastChecked 
 ## RTTI linkage
 
 Rule: LObject and every class derived from it must keep all virtual functions inline (no key function), because LSGCore is built with -fno-rtti while tests and tools use RTTI; an out-of-line virtual makes the vtable and typeinfo come only from the -fno-rtti object file and the test link fails with "undefined reference to typeinfo for LObject" (seen in Host tests #35, fixed in 4.3a-fix).
+
+## Incremental garbage collection (4.5)
+
+`FObjectRegistry::CollectGarbageStep(ObjectBudget)` starts or resumes a registry-local cycle and
+returns true when that cycle is complete, including an empty registry. Calling it again after
+completion starts a new cycle. Each unit of budget scans one object for roots, traces one marked
+object's references, or visits one sweep entry. Zero budget does no object work. Fields within
+one object are visited together, and allocation/destruction costs are not bounded by time.
+
+Only `EObjectFlags::Rooted` seeds the mark stack. Marking follows inherited reflected object
+properties, inline structs, arrays and `Outer`; it checks local membership before queuing any
+target. A live child retains its outer chain, but a live parent does not retain every child.
+`Transient` property flags affect persistence, not reachability. Weak/soft pointers and
+unreflected raw pointers do not retain targets. External owners, other object registries and
+class default objects must explicitly root any targets owned by this registry.
+
+Run steps on the game thread with the reference graph quiescent between calls. There is no
+write barrier: call `CancelGarbageCollection()` before editing root flags or object links, or
+before accessing an otherwise unreachable object. `NewObject`, successful `RenameObject`,
+successful `DestroyObject` and `Clear` cancel automatically. Cancellation discards pending mark
+work and resumes from a fresh scan on the next step; already swept objects stay destroyed.
+Automatic frame scheduling and the 1M-object stress test are later work.
+
+The owning map uses descending paths so descendants precede their outers without an unbudgeted
+sort at collection start. Lookup is now logarithmic. Sweep, subtree removal, clear and registry
+destruction all erase children before local outers, so destructors can read their containment
+path. Destructors execute under the registry lock: they must not reenter the registry or
+dereference other garbage. Reflection descriptors and foreign outers must outlive their users.
+
+`GarbageCollectionTests.cpp` covers zero and small budgets, reachable/unreachable cycles,
+inherited links and arrays of structs, weak/soft expiration, foreign registries, outer retention,
+destruction order, cancellation and registry mutations, and a 4097-object cyclic chain with
+iterative marking. Builds and test execution remain on GitHub Actions only.

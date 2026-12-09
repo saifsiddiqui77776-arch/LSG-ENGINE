@@ -6,8 +6,8 @@
 
 ## ABHI KAHAN HO
 
-- Abhi: **Phase 4.5 — garbage collector**. Reflection ab inherited fields, structs aur arrays ke strong object references gin sakta hai.
-- Next kaam: registry ke roots se reachable objects mark karna aur baaki ko chhote steps mein collect karna.
+- Abhi: **Phase 4.5 — garbage collector ka implementation poora**. Rooted objects, unke strong references aur outer chain bachte hain; unreachable objects chhote steps mein collect hote hain.
+- Next kaam: **4.6 — versioned binary save/load**. 1M objects wala stress test 4.9 mein hoga.
 
 ---
 
@@ -33,7 +33,7 @@
 - 4.3a ✅ Native reflection macros, GetClass aur Cast
 - 4.3b ✅ HeaderTool, module registration aur self-reference ka test
 - 4.4 ✅ Default objects, weak refs (object ki pehchaan) aur soft refs (path se lookup)
-- 4.5 🟡 Garbage collector — reflected references ki traversal tayyar
+- 4.5 ✅ Incremental garbage collector — roots/strong links/outer marking, unused cycles ki safai, cancel/restart aur 12 regression tests
 - 4.6 ⬜ Binary save/load
 - 4.7 ⬜ JSON save/load
 - 4.8 ⬜ Property info + Undo hook

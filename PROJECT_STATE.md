@@ -1,8 +1,9 @@
 # LSG ENGINE — Project state
 
-**Current phase: 4.5 — incremental garbage collection (in progress).**
-Reflection can enumerate strong references in inherited properties, nested structs and arrays.
-**Next within 4.5:** use this visitor for registry root marking and incremental sweeping.
+**Current phase: 4.5 — incremental garbage collection (implemented).**
+The registry scans roots, traces reflected strong references and outers, and sweeps unreachable
+objects in budgeted steps. Regression coverage includes cycles, containment and cancellation.
+**Next: 4.6 — versioned binary save/load.** The 1M-object stress test remains in 4.9.
 
 ## Completed milestones
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
@@ -15,6 +16,7 @@ Reflection can enumerate strong references in inherited properties, nested struc
 - 4.3a: native class registration and property deduction, plus reflection markers for later code generation.
 - 4.3b: HeaderTool generates explicit per-module registration from annotated headers; both workflows passed for `4487ece`.
 - 4.4: class default objects and weak/soft references; both workflows passed for `804b810`.
+- 4.5: reflected reference traversal and registry-local incremental mark-and-sweep, with child-before-outer destruction and 12 GC regression tests.
 
 ## Modules
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point.
@@ -46,7 +48,9 @@ Commands below describe the runners; do not run them on the phone.
 - Registry-owned object pointers expire on destruction; lifetime and path reads assume the game thread.
 - Native pointer properties resolve classes lazily. Call the generated module registration function to retain static archive registrations.
 - Weak references track lifetime on the game thread; soft references resolve a stored path in a supplied registry without loading assets or following renames.
-- The scanner handles directly declared members and function names only. Invocation, GC, persistence and undo are pending.
+- GC runs at game-thread safe points. Cancel before changing roots/links; registry mutations cancel automatically. External owners must root local targets. Budgets count objects, not elapsed time; there is no write barrier or automatic frame scheduling yet.
+- Destructors run under the registry lock and must not reenter it or dereference other garbage. Local children are destroyed before their outers during sweep, subtree removal, clear and registry destruction.
+- The scanner handles directly declared members and function names only. Invocation, persistence and undo are pending.
 - Keep `LObject`-derived virtuals inline: the core uses `-fno-rtti` but tests and tools use RTTI. First-party warnings are errors.
 
 ## References and next step
