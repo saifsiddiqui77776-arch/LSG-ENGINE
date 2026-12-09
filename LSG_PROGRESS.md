@@ -6,23 +6,18 @@
 
 ## ABHI KAHAN HO
 
-- Abhi: **Phase 4.2** (code likh diya, GitHub build check baaki)
-- Next kaam: **4.3** (Macros LCLASS/LPROPERTY + HeaderTool)
-- Pehle check karo: 4.2 ka GitHub build green hai ya nahi
+- Abhi: **Phase 4.3a** ho gaya. Host tests #38 aur Android APK #43 dono green hain.
+- Next kaam: **4.3b — HeaderTool**. Abhi shuru nahi hua.
 
 ---
 
 ## ✅ HO GAYA
 
-**Phase 1 — Repo aur docs** ✅ (2 chhote kaam baaki, neeche dekho)
+**Phase 1 — Repo aur docs** ✅ (`.clang-tidy` aur risk register bhi aa gaye)
 **Phase 2 — Android app (blue screen + FPS)** ✅ (3 kaam baaki, neeche dekho)
 **Phase 3 — Core library** ✅ (3.1 se 3.12 + benchmark sab ho gaya)
 
 ## 🟡 KAAM BAAKI WALE
-
-**Phase 1** baaki:
-- `.clang-tidy` file
-- risk register
 
 **Phase 2** baaki:
 - 2.4 file picker (SAF)
@@ -34,8 +29,9 @@
 
 **Phase 4 — Objects aur reflection** 🟡
 - 4.1 ✅ LObject, registry
-- 4.2 🟡 LClass, LStruct, LEnum, properties (GitHub build check baaki)
-- 4.3 ⬜ Macros (LCLASS, LPROPERTY) + HeaderTool
+- 4.2 ✅ LClass, LStruct, LEnum aur properties
+- 4.3a ✅ Native reflection macros, GetClass aur Cast
+- 4.3b ⬜ HeaderTool se registration code banana
 - 4.4 ⬜ Default objects, weak/soft refs
 - 4.5 ⬜ Garbage collector
 - 4.6 ⬜ Binary save/load
