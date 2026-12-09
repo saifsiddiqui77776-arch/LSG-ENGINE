@@ -90,6 +90,9 @@ public:
 
     // ----- Instance helpers (Instance points to raw memory of GetStructureSize() bytes) -----
 
+    /** Enumerates direct reflected edges, including inherited members and inline containers. */
+    void VisitObjectReferences(const void* Instance, const FProperty::FReferenceVisitor& Visit) const;
+
     /** Constructs a default instance in raw memory. For classes use LClass::NewInstance instead. */
     void InitializeStruct(void* Instance) const;
     void DestroyStruct(void* Instance) const;

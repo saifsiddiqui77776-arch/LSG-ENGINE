@@ -3,6 +3,33 @@
 #include "HeaderToolFixture.h"
 #include "Objects/ObjectReferences.h"
 
+TEST(ObjectReferenceTests, TracesInheritedAndNestedStrongReferencesAndSkipsNulls) {
+    struct FLinks { TArray<LObject*> Targets; };
+    struct FBase { LObject* Parent = nullptr; };
+    struct FDerived : FBase { FLinks Links; };
+
+    FDerived Data;
+    FReflectionRegistry Types;
+    auto* Links = Types.RegisterStruct(LName("Links"), sizeof(FLinks), alignof(FLinks));
+    auto* Base = Types.RegisterStruct(LName("Base"), sizeof(FBase), alignof(FBase));
+    auto* Derived = Types.RegisterStruct(LName("Derived"), sizeof(FDerived), alignof(FDerived), Base);
+    ASSERT_NE(Links, nullptr);
+    ASSERT_NE(Base, nullptr);
+    ASSERT_NE(Derived, nullptr);
+    ASSERT_NE(AddObjectProperty(*Base, LName("Parent"), MemberOffset(Data, Data.Parent), nullptr), nullptr);
+    ASSERT_NE(AddStructProperty(*Derived, LName("Links"), MemberOffset(Data, Data.Links), Links), nullptr);
+    ASSERT_NE(AddArrayProperty<LObject*>(*Links, LName("Targets"), MemberOffset(Data.Links, Data.Links.Targets),
+                  MakeUnique<FObjectProperty>(LName("Element"), 0, nullptr, EPropertyFlags::None)), nullptr);
+
+    LObject First, Second;
+    Data.Parent = &First;
+    Data.Links.Targets.Add(nullptr);
+    Data.Links.Targets.Add(&Second);
+    std::vector<LObject*> Found;
+    Derived->VisitObjectReferences(&Data, [&](LObject* Object) { Found.push_back(Object); });
+    EXPECT_EQ(Found, (std::vector<LObject*>{&First, &Second}));
+}
+
 TEST(ObjectReferenceTests, WeakTracksIdentityAndSoftTracksPath) {
     TWeakObjectPtr<LGeneratedNode> Weak;
     TSoftObjectPtr<LGeneratedNode> Soft;

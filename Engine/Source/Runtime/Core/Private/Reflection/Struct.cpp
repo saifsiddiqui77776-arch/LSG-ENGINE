@@ -15,6 +15,16 @@ LStruct::LStruct(LName InName, int32 InSize, int32 InAlignment, const LStruct* I
     SetObjectName(InName);
 }
 
+void LStruct::VisitObjectReferences(const void* Instance, const FProperty::FReferenceVisitor& Visit) const {
+    ForEachProperty([&](const FProperty& Property) {
+        Property.VisitObjectReferences(Property.ContainerPtrToValuePtr(Instance), Visit);
+    });
+}
+
+void FStructProperty::VisitObjectReferences(const void* Value, const FReferenceVisitor& Visit) const {
+    Struct->VisitObjectReferences(Value, Visit);
+}
+
 bool LStruct::IsChildOf(const LStruct* Other) const {
     if (Other == nullptr) {
         return false;

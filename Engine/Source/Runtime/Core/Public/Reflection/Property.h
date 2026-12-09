@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <new>
@@ -184,6 +185,10 @@ public:
     }
 
     // ----- Value based operations (the pointer is the member itself) -----
+
+    using FReferenceVisitor = std::function<void(LObject*)>;
+    /** Visits non-null strong object references stored in this value. Scalars have none. */
+    virtual void VisitObjectReferences(const void*, const FReferenceVisitor&) const {}
 
     virtual std::string ValueToText(const void* ValuePtr) const = 0;
     virtual bool ValueFromText(void* ValuePtr, const std::string& Text,
@@ -561,6 +566,7 @@ public:
     FStructProperty(LName InName, int32 InOffset, const LStruct* InStruct, EPropertyFlags InFlags);
 
     const LStruct* GetStruct() const { return Struct; }
+    void VisitObjectReferences(const void* Value, const FReferenceVisitor& Visit) const override;
 
     std::string ValueToText(const void* ValuePtr) const override;
     bool ValueFromText(void* ValuePtr, const std::string& Text,
@@ -591,6 +597,11 @@ public:
         : FObjectProperty(Name, Offset, nullptr, Flags) { ResolveClass = Resolver; }
 
     const LClass* GetPropertyClass() const { return ResolveClass ? ResolveClass() : PropertyClass; }
+    void VisitObjectReferences(const void* Value, const FReferenceVisitor& Visit) const override {
+        if (LObject* Target = *static_cast<LObject* const*>(Value)) {
+            Visit(Target);
+        }
+    }
     LObject* GetObjectValue(const void* Container) const {
         return *static_cast<LObject* const*>(ContainerPtrToValuePtr(Container));
     }
@@ -621,6 +632,12 @@ public:
           Inner(std::move(InInner)) {}
 
     const FProperty* GetInner() const { return Inner.get(); }
+    void VisitObjectReferences(const void* Value, const FReferenceVisitor& Visit) const override {
+        const auto& Array = *static_cast<const TArray<T>*>(Value);
+        for (int32 Index = 0; Index < Array.Num(); ++Index) {
+            Inner->VisitObjectReferences(&Array[Index], Visit);
+        }
+    }
     int32 GetNum(const void* Container) const {
         return static_cast<const TArray<T>*>(ContainerPtrToValuePtr(Container))->Num();
     }

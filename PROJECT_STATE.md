@@ -1,8 +1,8 @@
 # LSG ENGINE — Project state
 
-**Current phase: 4.4 — class default objects and weak/soft references.**
-`LClass::NewInstance` copies reflected properties from a class-owned default object; raw `NewObject<T>` uses constructor arguments as before.
-**Next: 4.5 — garbage collection.**
+**Current phase: 4.5 — incremental garbage collection (in progress).**
+Reflection can enumerate strong references in inherited properties, nested structs and arrays.
+**Next within 4.5:** use this visitor for registry root marking and incremental sweeping.
 
 ## Completed milestones
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
@@ -14,6 +14,7 @@
 - 4.2: enum, struct, class and property descriptions; CI green (Host tests #33, Android APK #38).
 - 4.3a: native class registration and property deduction, plus reflection markers for later code generation.
 - 4.3b: HeaderTool generates explicit per-module registration from annotated headers; both workflows passed for `4487ece`.
+- 4.4: class default objects and weak/soft references; both workflows passed for `804b810`.
 
 ## Modules
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point.
