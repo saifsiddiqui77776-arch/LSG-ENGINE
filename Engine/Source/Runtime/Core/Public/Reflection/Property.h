@@ -586,7 +586,11 @@ public:
                     static_cast<int32>(alignof(void*)), InFlags),
           PropertyClass(InPropertyClass) {}
 
-    const LClass* GetPropertyClass() const { return PropertyClass; }
+    using FClassResolver = const LClass* (*)();
+    FObjectProperty(LName Name, int32 Offset, EPropertyFlags Flags, FClassResolver Resolver)
+        : FObjectProperty(Name, Offset, nullptr, Flags) { ResolveClass = Resolver; }
+
+    const LClass* GetPropertyClass() const { return ResolveClass ? ResolveClass() : PropertyClass; }
     LObject* GetObjectValue(const void* Container) const {
         return *static_cast<LObject* const*>(ContainerPtrToValuePtr(Container));
     }
@@ -604,6 +608,7 @@ public:
 
 private:
     const LClass* PropertyClass;
+    FClassResolver ResolveClass = nullptr;
 };
 
 /** TArray<T> member. Elements are described by an inner property (its offset is ignored). */

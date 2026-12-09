@@ -97,7 +97,7 @@ TUniquePtr<FProperty> MakeNativeProperty(LName Name, int32 Offset, EPropertyFlag
     } else if constexpr (std::is_pointer_v<T>) {
         using TPointee = std::remove_cv_t<std::remove_pointer_t<T>>;
         static_assert(std::is_base_of_v<LObject, TPointee>, "Only LObject-derived pointers can be reflected");
-        return MakeUnique<FObjectProperty>(Name, Offset, TPointee::StaticClass(), Flags);
+        return MakeUnique<FObjectProperty>(Name, Offset, Flags, &TPointee::StaticClass);
     } else if constexpr (requires { T::StaticStruct(); }) {
         return MakeUnique<FStructProperty>(Name, Offset, T::StaticStruct(), Flags);
     } else {

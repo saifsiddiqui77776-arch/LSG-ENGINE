@@ -132,6 +132,14 @@ public:
 
     const LClass* GetSuperClass() const { return SuperClass; }
 
+    void AddFunctionName(LName Name) { FunctionNames.push_back(Name); }
+    bool HasFunction(LName Name) const {
+        for (const LName& Candidate : FunctionNames) {
+            if (Candidate == Name) { return true; }
+        }
+        return SuperClass && SuperClass->HasFunction(Name);
+    }
+
     /** Makes the class instantiable with T's default constructor. T is the C++ type of this class. */
     template <typename T>
     void SetFactory() {
@@ -153,5 +161,6 @@ public:
 
 private:
     const LClass* SuperClass;
+    std::vector<LName> FunctionNames;
     FClassFactoryFn Factory = nullptr;
 };
