@@ -11,13 +11,13 @@
 | Play distribution may restrict downloaded executable code. | Check current policy before relying on runtime-loaded `.so` files; evaluate direct APK distribution. |
 | Copied Unreal material creates legal risk. | Work clean-room; keep Unreal source out of prompts and the repo, and do not reuse assets, icons or fonts. |
 
-## Open engineering items at 4.3b
+## Open engineering items at 4.4
 
 | Area | Known exposure / follow-up |
 | --- | --- |
 | Android shell | Launcher icon, SAF picker/bridge, crash handling, splash and release build remain open. |
 | Device validation | App does not link LSGCore. Run LSGCoreTests and LSGCoreBench on real arm64, exercise NEON, core detection, job scaling and affinity; record device numbers alongside host results. |
-| Object lifetime | Temporary owning registry; pointers expire on destroy/clear. Keep lifetime and path reads on the game thread. Weak/soft refs, GC, package persistence, serialization and undo are pending. |
+| Object lifetime | Temporary owning registry; raw pointers expire on destroy/clear. Keep weak resolution and path reads on the game thread. Soft paths have no redirect or asset-loading support. GC, package persistence, serialization and undo are pending. |
 | Reflection | Native pointer properties now resolve lazily. Static archives can still drop registrations unless the module registration function is referenced. HeaderTool handles a limited declaration grammar and records function names only; invocation and reference-class enforcement remain open. |
 | Property representation | Enum values above INT64_MAX, non-default-constructible array elements and strings containing NUL have representation limits. |
 | Allocation | Containers bypass LMalloc; allocators are thread-local in usage, lack leak tracking, and pool double-free checks can false-positive. Profile the measured allocation overhead (~63 ns vs ~7 ns for libc) before heavy renderer use. |

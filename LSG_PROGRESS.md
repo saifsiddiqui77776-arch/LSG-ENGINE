@@ -6,8 +6,8 @@
 
 ## ABHI KAHAN HO
 
-- Abhi: **Phase 4.3b — HeaderTool**. Ab headers se reflection code build ke time banta hai.
-- Next kaam: **4.4 — default objects aur weak/soft refs**. Abhi shuru nahi hua.
+- Abhi: **Phase 4.4 — default objects aur weak/soft refs**. Har concrete class ke defaults se naya reflected object ban sakta hai.
+- Next kaam: **4.5 — garbage collector**. Abhi shuru nahi hua.
 
 ---
 
@@ -31,8 +31,8 @@
 - 4.1 ✅ LObject, registry
 - 4.2 ✅ LClass, LStruct, LEnum aur properties
 - 4.3a ✅ Native reflection macros, GetClass aur Cast
-- 4.3b — HeaderTool, module registration aur self-reference ka test likh diya
-- 4.4 ⬜ Default objects, weak/soft refs
+- 4.3b ✅ HeaderTool, module registration aur self-reference ka test
+- 4.4 — Default objects, weak refs (object ki pehchaan) aur soft refs (path se lookup)
 - 4.5 ⬜ Garbage collector
 - 4.6 ⬜ Binary save/load
 - 4.7 ⬜ JSON save/load

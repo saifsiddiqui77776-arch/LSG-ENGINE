@@ -1,8 +1,8 @@
 # LSG ENGINE — Project state
 
-**Current phase: 4.3b — HeaderTool.** Explicit module inputs generate native reflection registration at build time.
-4.3a passed Host tests #38 and Android APK #43. Check the runs on the 4.3b commit for its CI result.
-**Next: 4.4 — default objects and weak/soft references.**
+**Current phase: 4.4 — class default objects and weak/soft references.**
+`LClass::NewInstance` copies reflected properties from a class-owned default object; raw `NewObject<T>` uses constructor arguments as before.
+**Next: 4.5 — garbage collection.**
 
 ## Completed milestones
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
@@ -13,6 +13,7 @@
 - 4.1: object identity, names, containment, packages and owning registry; CI green.
 - 4.2: enum, struct, class and property descriptions; CI green (Host tests #33, Android APK #38).
 - 4.3a: native class registration and property deduction, plus reflection markers for later code generation.
+- 4.3b: HeaderTool generates explicit per-module registration from annotated headers; both workflows passed for `4487ece`.
 
 ## Modules
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point.
@@ -43,7 +44,8 @@ Commands below describe the runners; do not run them on the phone.
 - Phase 3 device validation is open: link `LSGCore` into the app, run tests and benchmarks on real arm64 hardware, then update the benchmark log.
 - Registry-owned object pointers expire on destruction; lifetime and path reads assume the game thread.
 - Native pointer properties resolve classes lazily. Call the generated module registration function to retain static archive registrations.
-- The scanner handles directly declared members and function names only. Invocation, GC, weak/soft refs, persistence and undo are pending.
+- Weak references track lifetime on the game thread; soft references resolve a stored path in a supplied registry without loading assets or following renames.
+- The scanner handles directly declared members and function names only. Invocation, GC, persistence and undo are pending.
 - Keep `LObject`-derived virtuals inline: the core uses `-fno-rtti` but tests and tools use RTTI. First-party warnings are errors.
 
 ## References and next step
