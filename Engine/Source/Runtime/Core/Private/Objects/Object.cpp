@@ -11,10 +11,6 @@ const LClass* LObject::StaticClass() {
     return Cached;
 }
 
-const LClass* LObject::GetClass() const {
-    return StaticClass();
-}
-
 bool LObject::IsA(const LClass* Class) const {
     const LClass* Mine = GetClass();
     return Class != nullptr && Mine != nullptr && Mine->IsChildOf(Class);

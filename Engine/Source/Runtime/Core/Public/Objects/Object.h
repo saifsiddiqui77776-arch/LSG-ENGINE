@@ -44,7 +44,12 @@ public:
     virtual ~LObject() = default;
 
     /** Most derived reflected class of this object. Never null. */
-    virtual const LClass* GetClass() const;
+    /**
+     * Defined inline on purpose: LObject must have no out-of-line virtual function (no "key
+     * function"), otherwise its vtable and typeinfo would only be emitted by Object.cpp, which is
+     * built with -fno-rtti, and RTTI-enabled code (tests, tools) fails to link.
+     */
+    virtual const LClass* GetClass() const { return StaticClass(); }
     /** Class description of LObject itself (registered on first use). */
     static const LClass* StaticClass();
     /** True when this object's class is Class or derives from it. */
