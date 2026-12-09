@@ -25,6 +25,7 @@ enum class EObjectFlags : uint32 {
     Transactional = 1u << 3,
     PendingKill = 1u << 4,
     Rooted = 1u << 5,
+    ClassDefaultObject = 1u << 6,
 };
 
 constexpr EObjectFlags operator|(EObjectFlags A, EObjectFlags B) {
@@ -87,6 +88,10 @@ protected:
 
 private:
     friend class FObjectRegistry;
+    friend class LClass;
+    template <typename T> friend class TWeakObjectPtr;
+    // Allocated only when someone takes a weak reference (game thread).
+    mutable std::shared_ptr<const uint8> Lifetime;
     void InitializeObject(LName InName, LObject* InOuter, EObjectFlags InFlags) {
         ObjectName = InName;
         Outer = InOuter;

@@ -148,19 +148,37 @@ public:
         Factory = [](FObjectRegistry& Registry, LObject* Outer, LName Name, EObjectFlags Flags) -> LObject* {
             return Registry.NewObject<T>(Outer, Name, Flags);
         };
+        CreateDefault = []() -> TUniquePtr<LObject> { return MakeUnique<T>(); };
+        DefaultObject.reset();
     }
 
     /** Abstract classes (no factory) cannot be instantiated. */
     bool IsAbstract() const { return Factory == nullptr; }
 
+    /** Game thread: one template owned by this descriptor; abstract classes have none. */
+    LObject* GetDefaultObject() const {
+        if (!DefaultObject && CreateDefault) {
+            DefaultObject = CreateDefault();
+            DefaultObject->InitializeObject(LName(LString::Printf("Default__%s", *GetNameString())), nullptr,
+                                            EObjectFlags::ClassDefaultObject | EObjectFlags::Rooted);
+        }
+        return DefaultObject.get();
+    }
+
     /** The registry owns the new object. Returns nullptr for an abstract class. */
     LObject* NewInstance(FObjectRegistry& Registry, LObject* Outer, LName Name,
                          EObjectFlags Flags = EObjectFlags::None) const {
-        return Factory != nullptr ? Factory(Registry, Outer, Name, Flags) : nullptr;
+        const LObject* Defaults = GetDefaultObject();
+        if (!Defaults) { return nullptr; }
+        LObject* Instance = Factory(Registry, Outer, Name, Flags);
+        ForEachProperty([&](const FProperty& Property) { Property.CopyFromContainer(Instance, Defaults); });
+        return Instance;
     }
 
 private:
     const LClass* SuperClass;
     std::vector<LName> FunctionNames;
     FClassFactoryFn Factory = nullptr;
+    TUniquePtr<LObject> (*CreateDefault)() = nullptr;
+    mutable TUniquePtr<LObject> DefaultObject;
 };
