@@ -6,8 +6,8 @@
 
 ## ABHI KAHAN HO
 
-- Abhi: **Phase 4.6 — binary save/load poora; Host tests aur Android APK dono pass** (`52ac495`). Object ka data, pehchaan, outer aur cycle wale links save/load hote hain; galat file par purane objects bachte hain.
-- Next kaam: **4.7 — JSON save/load**. 1M objects wala stress test 4.9 mein hoga.
+- Abhi: **Phase 4.7 — JSON save/load ka code aur 11 regression tests tayyar; CI verification baaki**. Readable text mein data, pehchaan aur cycle wale links save/load hote hain; galat input par purane objects bachte hain.
+- Next kaam: **4.8 — property info + Undo hook**, 4.7 CI pass hone ke baad. 1M objects wala stress test 4.9 mein hoga.
 
 ---
 
@@ -35,7 +35,7 @@
 - 4.4 ✅ Default objects, weak refs (object ki pehchaan) aur soft refs (path se lookup)
 - 4.5 ✅ Incremental garbage collector — roots/strong links/outer marking, unused cycles ki safai, cancel/restart aur 12 regression tests
 - 4.6 ✅ Versioned binary save/load — 21 regression tests, Host tests aur Android APK CI green (`52ac495`)
-- 4.7 ⬜ JSON save/load
+- 4.7 🟡 JSON save/load — code + 11 regression tests tayyar; Host tests aur Android APK verification baaki
 - 4.8 ⬜ Property info + Undo hook
 - 4.9 ⬜ Final test (1M objects)
 
