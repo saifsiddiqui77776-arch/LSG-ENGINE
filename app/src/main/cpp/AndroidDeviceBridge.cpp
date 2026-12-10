@@ -69,3 +69,8 @@ FAndroidDeviceBatch DrainAndroidDeviceEvents() {
     std::swap(Result, Queue);
     return Result;
 }
+
+void WakeAndroidDeviceLooper() {
+    std::lock_guard Lock(QueueMutex);
+    if (Wake.Handle != nullptr) ALooper_wake(Wake.Handle);
+}

@@ -12,6 +12,8 @@
 
 - Phase 5 follow-up `f1f0e96`: soft Backspace routing, header/IME/footer layout aur confusing DEVICES label fix. API 28/35 ke 8 Android editable tests (zero failures/skips), 3 host layout regressions, Host/ASan/LSan/benchmarks aur signed APK green. Phone device suite ne Unicode/Backspace aur editor layout path cover kiya; physical IME/peripheral hardware pass claim nahi.
 
+- Phase 2 shell leftovers (2026-12-10): SAF import/export/tree bridge, native+Java crash reports, splash theme aur debug/release/profile builds `feature/phase-2-shell` par implement ho gaye. Host crash-format tests + Robolectric storage/crash tests add hue; signed release APK bhi CI mein banta hai. CI result pending; details [Android shell](Docs/AndroidShell.md).
+
 - Abhi: **Phase 5 — Batch A/B code aur CI complete; hardware checks pending** 🟡 `feature/phase-5-input` par. User ne 2026-12-10 ko poora Phase 5 authorize kiya. Keyboard/mouse/gamepad/hover, IME composition, clipboard/haptics/Back, mapping aur memory/thermal callbacks implement; final code `bfb7852` Host/ASan/LSan/benchmarks/APK green.
 - Purana Batch A stop superseded; merge request abhi nahi hai. Touch/FPS phone retest ✅ (`27873af` device suite). Paused loop ko memory/thermal/device notifications par wake karna bhi implement hua.
 - **Phase 4 complete** ✅: object model, reflection, serialization aur 10 lakh objects ka stress test; CI/ASan/LSan green (`339dad6`).
@@ -22,9 +24,14 @@
 ## ✅ HO GAYA
 
 **Phase 1 — Repo aur docs** ✅ (`.clang-tidy` aur risk register bhi aa gaye)
-**Phase 2 — Android app (blue screen + FPS)** ✅ (3 kaam baaki, neeche dekho)
+**Phase 2 — Android app (blue screen + FPS)** ✅ (2.4–2.6 bhi ho gaye; minify/AAB Phase 36 mein)
 **Phase 3 — Core library** ✅ (3.1 se 3.12 + benchmark sab ho gaya)
 **Phase 4 — Objects aur reflection** ✅ (4.1–4.9; CI/stress/sanitizers green)
+
+**Phase 2 — Shell leftovers** ✅ (code + tests; CI pending)
+- 2.4 ✅ SAF bridge: document import (app-private copy), text export, persistent folder tree
+- 2.5 ✅ Native signal + Java uncaught crash reports, startup replay
+- 2.6 ✅ Splash theme, debug/release/profile build types, signed release APK CI artifact
 
 **Phase 4 — Completed steps** ✅
 - 4.1 ✅ LObject, registry
@@ -41,9 +48,9 @@
 ## 🟡 KAAM BAAKI WALE
 
 **Phase 2** baaki:
-- 2.4 file picker (SAF)
-- 2.5 crash handler
-- 2.6 splash screen + release build
+- 2.4 ✅ SAF file bridge (import/export/tree)
+- 2.5 ✅ Native + Java crash handler
+- 2.6 ✅ Splash + release build (minify/AAB Phase 36)
 
 **Phase 3** baaki:
 - 3.13 tests aur benchmark asli phone par chalana

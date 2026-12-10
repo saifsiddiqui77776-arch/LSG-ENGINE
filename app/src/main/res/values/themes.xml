@@ -2,4 +2,9 @@
     <style name="Theme.LSG" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowFullscreen">true</item>
     </style>
+    <style name="Theme.LSG.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/lsg_splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.LSG</item>
+    </style>
 </resources>

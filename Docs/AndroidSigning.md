@@ -1,7 +1,8 @@
 # Fixed Android signing key (Termux)
 
-The Android workflow signs debug APKs with one persistent key. Gradle also uses
-that key for release signing; release packaging remains a later task. There is
+The Android workflow signs debug and release APKs with one persistent key.
+Release packaging is now built in CI (`assembleRelease`, `lsg-release-apk`);
+minification, AAB export and player packaging remain Phase 36 tasks. There is
 no fallback to a runner-generated debug key. Missing secrets fail before setup
 or compilation. Never commit the keystore, encoded keystore or passwords.
 

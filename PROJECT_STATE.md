@@ -1,6 +1,13 @@
 # LSG ENGINE — Project state
 
-**Current phase: 5 — Batch A/B implemented; code CI green, hardware validation pending.**
+**Current phase: 5 — Batch A/B implemented; code CI green, hardware validation pending.
+Phase 2 shell leftovers implemented on `feature/phase-2-shell`; CI pending.**
+Phase 2 shell closure (2026-12-10): the SAF bridge imports a picked document
+into `files/imported`, exports editor text through `ACTION_CREATE_DOCUMENT` and
+persists a document-tree grant; native and Java crash handlers write bounded
+reports below `files/crash` and replay the previous one at startup; the app
+starts on a splash theme and has debug, release and profile build types. CI now
+builds a signed release APK. Trigger and limits are in [Android shell](Docs/AndroidShell.md).
 Device validation continuation (2026-12-10): installed APK SHA-256 matches the
 CI artifact for `76f8d02` (same input implementation as `f1f0e96`). Agent observed
 60–61 FPS, drag end, ACTIVE 0, STALE 0 and Latin Backspace on RMX3785 / Android 15.
@@ -72,7 +79,7 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 
 ## Completed milestones
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
-- 2: Android skeleton (GameActivity, EGL/GLES3 clear screen and FPS); platform follow-ups below.
+- 2: Android skeleton (GameActivity, EGL/GLES3 clear screen and FPS); platform follow-ups: SAF document bridge, crash handlers, splash and release/profile builds implemented on `feature/phase-2-shell` (CI pending); minification and packaging remain Phase 36.
 - 3.1–3.5: core types, assertions/logging, containers, hashing, strings, names and delegates.
 - 3.6–3.8: math, GUIDs, clocks, timers, stat counters and allocators.
 - 3.9–3.12: jobs, file systems, async I/O, config, console and command line. Host benchmarks recorded.
@@ -89,7 +96,7 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 - 4.9: 1M-object incremental GC stress and cross-API integration tests, separate stress CTest process, host log artifact and instrumented object-model CI job. Host CTest, 100 ASan/LSan tests, Release benchmarks and Android APK passed for `339dad6`; [validation scope and timings](Docs/ObjectModelValidation.md).
 
 ## Modules
-- `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point.
+- `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point. Storage, crash and splash details are in [Android shell](Docs/AndroidShell.md).
 - `LSGCore`: core runtime, jobs, I/O, config and console; `Objects` and `Reflection` implement Phase 4.
 - `LSGPlatform`: platform-independent surface metrics and touch gestures; Android adapter/debug drawing in `app/src/main/cpp/AndroidInput.*`.
 - `LSGCoreTests`: host unit tests. Register sources by hand in `Engine/Source/Runtime/Core/Tests/CMakeLists.txt`.
@@ -101,7 +108,7 @@ Build only on GitHub Actions. Pushes to any branch trigger both workflows;
 Phase 5 work stays on `feature/phase-5-input` until the user requests merging.
 Commands below describe the runners; do not run them on the phone.
 
-- [Android APK](.github/workflows/android.yml): `gradle assembleDebug` → `lsg-debug-apk`.
+- [Android APK](.github/workflows/android.yml): `gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease` → `lsg-debug-apk`, `lsg-release-apk`, `lsg-input-device-tests-apk` and unit-test XML.
 - [Host tests](.github/workflows/host-tests.yml):
   ```sh
   cmake -S Engine -B build -DCMAKE_BUILD_TYPE=Debug
@@ -122,7 +129,9 @@ Commands below describe the runners; do not run them on the phone.
 - Failure log: `gh run view <id> --log-failed | tail -n 150`.
 
 ## Known issues
-- Android still needs a launcher icon, SAF bridge, crash handler, splash and release build.
+- SAF triggers are debug-shell shortcuts; the editor does not call the bridge yet. Imports copy into app-private storage instead of exposing provider descriptors. Tree grants are persisted but no engine asset path uses them yet.
+- Release builds are signed but not minified; packaging, AAB and R8 keep rules remain Phase 36. `profile` is not built in CI.
+- Native crash frames are raw program counters (no symbols in the APK). Java crash reporting is not opt-in yet; the Phase 36 crash reporter will add consent.
 - Phase 3 device validation is partly open: the restored Core startup log is observed, but arm64 device tests and benchmarks still need a run and benchmark-log update.
 - Registry-owned object pointers expire on destruction; lifetime and path reads assume the game thread.
 - Native pointer properties resolve classes lazily. Call the generated module registration function to retain static archive registrations.

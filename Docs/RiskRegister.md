@@ -15,14 +15,14 @@
 
 | Area | Known exposure / follow-up |
 | --- | --- |
-| Android shell | Launcher icon, SAF picker/bridge, crash handling, splash and release build remain open. |
+| Android shell | SAF bridge, crash handlers, splash and release/profile builds are implemented (CI pending); imports copy into app-private storage, tree grants are not consumed by an asset provider yet, release builds are unminified, and native crash frames are unsymbolized. |
 | Device validation | App does not link LSGCore. Run LSGCoreTests and LSGCoreBench on real arm64, exercise NEON, core detection, job scaling and affinity; record device numbers alongside host results. |
 | Object lifetime | Registry-local incremental GC requires a quiescent graph between steps; cancel before editing roots/links, and root targets held by external owners. Budgets count objects, not elapsed time; frame scheduling, write barriers and the 1M-object stress test remain open. Destructors run under the registry lock and must not reenter it or dereference other garbage. Raw pointers expire on collection/destroy/clear. Keep weak resolution and path reads on the game thread. Soft paths have no redirect or asset-loading support; persistence and undo are pending. |
 | Reflection | Native pointer properties now resolve lazily. Static archives can still drop registrations unless the module registration function is referenced. HeaderTool handles a limited declaration grammar and records function names only; invocation and reference-class enforcement remain open. |
 | Property representation | Enum values above INT64_MAX, non-default-constructible array elements and strings containing NUL have representation limits. |
 | Allocation | Containers bypass LMalloc; allocators are thread-local in usage, lack leak tracking, and pool double-free checks can false-positive. Profile the measured allocation overhead (~63 ns vs ~7 ns for libc) before heavy renderer use. |
 | Jobs | Shared priority queues lack work stealing, per-thread queues and thread priorities. Validate contention on big.LITTLE hardware. |
-| Files and I/O | Linux/Android native mounts can follow symlinks outside their root. Asset, SAF and pak providers are missing. Async reads allocate a new array; no caller buffers or read-ahead. |
+| Files and I/O | Linux/Android native mounts can follow symlinks outside their root. Asset and pak providers are missing; the new SAF bridge copies imports instead of mounting a tree. Async reads allocate a new array; no caller buffers or read-ahead. |
 | Strings and delegates | No Unicode case folding or code-point API. Delegates are game-thread only, require copyable callables and lack BindUObject/dynamic binding. |
 | Math, GUIDs and time | Gimbal case at pitch ±90°; no double vectors or look-at/ortho builders. GUIDs are non-cryptographic. DateTime is UTC-only (trailing Z), with no leap seconds. Timers use linear lookup. |
 | Config and console | INI lookups scan; cache/config are not thread-safe. No multiline values or inline comments. No cheat behavior, comma escaping in `-CVars`, or history/completion UI; `-ExecCmds` splits on semicolons. |

@@ -266,9 +266,9 @@ void FAndroidInput::Draw(const FPlatformWindow& W, int Fps, FInputDebugOverlay& 
         }
     }
     const int FooterY = Layout.FooterTop;
-    const int Cell = (W.Width - W.SafeArea.Left - W.SafeArea.Right) / 4;
-    constexpr const char* Labels[] = {"IME / F2", "COPY", "PASTE", "HAPTIC"};
-    for (int I = 0; I < 4; ++I) {
+    const int Cell = (W.Width - W.SafeArea.Left - W.SafeArea.Right) / 5;
+    constexpr const char* Labels[] = {"IME / F2", "COPY", "PASTE", "HAPTIC", "FILES"};
+    for (int I = 0; I < 5; ++I) {
         Overlay.Rect(W.SafeArea.Left + I * Cell, FooterY, Cell - 2,
                      static_cast<int>(40 * W.Density), 0.05f, 0.15f, 0.25f);
         Overlay.Text(Labels[I], W.SafeArea.Left + I * Cell + Scale, FooterY + Scale, Scale);

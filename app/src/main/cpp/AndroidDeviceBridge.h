@@ -14,3 +14,5 @@ struct FAndroidDeviceBatch {
 FAndroidDeviceBatch DrainAndroidDeviceEvents();
 /** Retains the looper while callbacks can wake the paused native loop. */
 void SetAndroidDeviceLooper(ALooper* Looper);
+/** Wakes the game loop when rendering is paused. Safe to call without a looper. */
+void WakeAndroidDeviceLooper();

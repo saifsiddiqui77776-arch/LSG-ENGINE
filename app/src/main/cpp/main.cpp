@@ -11,8 +11,10 @@
 
 #include "AndroidDeviceBridge.h"
 #include "AndroidInput.h"
+#include "AndroidStorage.h"
 #include "DebugInputProbe.h"
 #include "Logging.h"
+#include "NativeCrashHandler.h"
 
 extern "C" {
 #include <game-activity/native_app_glue/android_native_app_glue.c>
@@ -187,6 +189,10 @@ extern "C" void android_main(android_app* app) {
     SetAndroidDeviceLooper(app->looper);
     app->userData = &engine;
     app->onAppCmd = handleCmd;
+    if (app->activity != nullptr && app->activity->internalDataPath != nullptr) {
+        InstallNativeCrashHandler(app->activity->internalDataPath);
+        ReportPreviousNativeCrash(app->activity->internalDataPath);
+    }
     FAndroidInput::EnableAxes();
     android_app_set_motion_event_filter(app, [](const GameActivityMotionEvent* event) {
         return (event->source & AINPUT_SOURCE_TOUCHSCREEN) == AINPUT_SOURCE_TOUCHSCREEN ||
@@ -216,6 +222,12 @@ extern "C" void android_main(android_app* app) {
             if (active || event.Kind == EInputKind::Memory || event.Kind == EInputKind::Thermal ||
                 event.Kind == EInputKind::Device)
                 engine.input.ProcessDevice(event);
+        }
+        for (const auto& storage : DrainAndroidStorageEvents()) {
+            LSG_LOGI("Storage id=%d kind=%d ok=%d bytes=%lld name=%s path=%s uri=%s error=%s",
+                     storage.RequestId, static_cast<int>(storage.Kind), storage.bOk ? 1 : 0,
+                     static_cast<long long>(storage.Bytes), storage.Name.c_str(),
+                     storage.Path.c_str(), storage.Uri.c_str(), storage.Error.c_str());
         }
         if (!active) engine.input.Mapping.Cancel();
         if (active) updateMetrics(engine, app);
