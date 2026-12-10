@@ -46,7 +46,7 @@ No device operations or root/ADB/Shizuku were performed by the agent.
 | Phase 4 foundation landscape launch | User confirmed; fix merged to main `b502120` |
 | Core startup log observation | Pending |
 | User's first Batch A phone feedback | Landscape bitmap overlay/DPI/safe border visible; 12 FPS, RAW/GESTURES 0 and no apparent touch response. Gesture validation failed/pending fix retest |
-| Motion time fix and atlas batch | Implemented; corrected APK CI, phone touch response and FPS retest pending |
+| Motion time fix and atlas batch | Code `09a490f`: [Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48500333216) and [APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48500333134) passed, including 3 timestamp and 2 offscreen GLES regressions, ASan/LSan and benchmarks. Phone touch response and FPS retest pending |
 | Batch A Host tests and signed Android APK | Passed code commit `3921fe7`: [Host](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857103), [APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857286); 21 new platform/gesture tests; ASan/LSan and benchmarks also passed |
 | Android buffered-packet lifecycle guard | Included in `3921fe7`; CI passed, device validation pending |
 | Batch A phone gestures, DPI/safe areas, lifecycle | Pending user phone test |

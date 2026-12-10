@@ -1,6 +1,6 @@
 # LSG ENGINE — Project state
 
-**Current phase: 5 — Batch A phone feedback fixes; new CI and phone retest pending.**
+**Current phase: 5 — Batch A phone feedback fixes; code CI green (`09a490f`), phone retest pending.**
 Work is on `feature/phase-5-input`, based on latest main `b502120`. Do not merge
 without the user's request. Stop after Batch A CI and phone-test instructions;
 Batch B (devices/services/mapping/system callbacks) remains unstarted.
@@ -22,8 +22,11 @@ Fixes add explicit unit conversion with three host regressions, packet/stale
 counters, a release marker lasting 0.75 s and one atlas-backed GL draw for
 bitmap text/shapes instead of thousands of per-pixel clears. Host CI adds two
 Mesa offscreen GLES tests for actual shader/atlas rendering, safe-area clipping
-and resource recreation. Fix CI and actual
-phone responsiveness/FPS retest are pending; do not mark gestures device-passed.
+and resource recreation. Fix [Host tests, ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48500333216)
+and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48500333134)
+passed for `09a490f`, including all three timestamp and two offscreen rendering
+regressions. Actual phone responsiveness/FPS retest is pending; do not mark
+gestures device-passed. Stop here for phone testing; Batch B remains unstarted.
 **Phase 4 is complete** (`339dad6` CI/stress/sanitizers). Android foundation fix
 is merged into main as `b502120`; the user confirms the app runs landscape on
 the phone. Core startup log observation remains pending. Fixed signing secrets
