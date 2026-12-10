@@ -57,13 +57,22 @@ class Phase5DeviceTest {
         } while (SystemClock.uptimeMillis() < deadline)
         assertTrue("decor laid out and focused (${width}x$height focused=$focused)",
             focused && width > 0 && height > 0)
-        // The first UiAutomation injection can block for about half a second
-        // before it reaches the window. Absorb it here so tap timestamps are real.
+        // The first UiAutomation injection can be dropped while the window's
+        // input channel is still registering, and can block for about half a
+        // second before it reaches the window. Retry here so tap timestamps in
+        // the tests reflect real input, not window startup.
         val warm = DebugInputProbe.snapshot()
-        val warmPoint = listOf(width * 0.5f to height * 0.5f)
-        begin(warmPoint)
-        end(warmPoint)
-        await("warm-up touch reaches native") { it[1] > warm[1] && it[2] == 0L }
+        var warmed = false
+        val warmDeadline = SystemClock.uptimeMillis() + 8000
+        while (!warmed && SystemClock.uptimeMillis() < warmDeadline) {
+            val warmPoint = listOf(width * 0.5f to height * 0.5f)
+            begin(warmPoint)
+            end(warmPoint)
+            SystemClock.sleep(100)
+            warmed = DebugInputProbe.snapshot()[1] > warm[1] && DebugInputProbe.snapshot()[2] == 0L
+        }
+        assertTrue("warm-up touch reaches native", warmed)
+        await("warm-up tap finishes") { it[2] == 0L }
         SystemClock.sleep(400)
     }
 
