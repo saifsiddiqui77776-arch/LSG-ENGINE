@@ -8,7 +8,7 @@
 
 - Abhi: **Phase 4.9 — 10 lakh objects ka GC stress test poora; Host tests, ASan/LSan, Release benchmarks aur Android APK pass** (`339dad6`). 5 lakh unreachable objects aur phir baaki 5 lakh ki safai, payloads, weak refs aur destructor counts verify hue.
 - Next kaam: **Phase 5 — platform aur input**. Asli phone par Core validation abhi bhi baaki; poora undo/redo Phase 11 mein hoga.
-- **Android foundation repair (`fix/android-foundation`)**: Core linking + startup log, fixed secret-based signing aur sensor landscape implement hue. Core ke floating-point parsing ke liye NDK r29 pin hua. Secrets configured; Host tests, ASan/LSan aur benchmarks green (`57e603b`), signed Android APK verification pending. Key/Secrets ke [Termux steps](Docs/AndroidSigning.md). Phase 5 shuru nahi hua.
+- **Android foundation repair (`fix/android-foundation`)** ✅: Core linking + startup log, fixed secret-based signing aur sensor landscape implement hue. Core ke floating-point parsing ke liye NDK r29 pin hua. Secrets configured; [Host tests, ASan/LSan aur benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48492583094) aur [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48492583177) dono green (`c1ee7fc`). Key/Secrets ke [Termux steps](Docs/AndroidSigning.md). Phone par startup log/rotation dekhna baaki; Phase 5 shuru nahi hua.
 
 ---
 
