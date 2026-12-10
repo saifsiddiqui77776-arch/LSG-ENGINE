@@ -62,6 +62,16 @@ Phase 5 is not device-validated or complete at the Batch A checkpoint.
 
 ## Batch B procedure
 
+Follow-up acceptance (pending hardware): open IME, enter Latin, Hindi and emoji;
+press Backspace and verify actual editable text and selection change without
+surrogate fragments. Select mixed text and delete; test composed Hindi and
+repeated Backspace. API 28/35 Robolectric tests cover the Android editable paths,
+not a physical keyboard/IME pass. Header must remain above the text box, and
+diagnostic rows must stop before the footer, including IME resize and floating
+keyboards. `PLATFORM EVENTS` counts processed key/button/axis/pointer/hover/text/
+Back/memory/thermal/device events, not connected devices; multiple text snapshots
+per edit are expected. Raw touch samples have their separate RAW counter.
+
 1. Attach OTG/Bluetooth keyboard and mouse. Press A/D together and separately:
    MOVE should show -1/0/+1 and return to zero on release. Enter maps to ACCEPT.
    Repeats must not create new pressed edges. Mouse movement, buttons, wheel and

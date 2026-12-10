@@ -18,10 +18,6 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.InputMethodManager
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputConnection
-import android.view.inputmethod.InputConnectionWrapper
-import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowCompat
@@ -40,12 +36,13 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
         nativeDeviceEvent(kind, device, code, value, x, y, text, start, end, composeStart, composeEnd)
     }
 
-    private lateinit var textEditor: EditText
+    private lateinit var textEditor: InputDiagnosticEditText
     private lateinit var inputManager: InputManager
     private var thermalListener: PowerManager.OnThermalStatusChangedListener? = null
     private var footerTouch = false
     private var footerAction = 0
     private val mouseButtons = mutableMapOf<Int, Int>()
+    private var lastEditorBottom = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -54,37 +51,8 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
         }
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        textEditor = object : EditText(this) {
-            override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
-                val base = super.onCreateInputConnection(outAttrs) ?: return null
-                return object : InputConnectionWrapper(base, false) {
-                    override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
-                        val result = super.setComposingText(text, newCursorPosition)
-                        publishText()
-                        return result
-                    }
-                    override fun setComposingRegion(start: Int, end: Int): Boolean {
-                        val result = super.setComposingRegion(start, end)
-                        publishText()
-                        return result
-                    }
-                    override fun finishComposingText(): Boolean {
-                        val result = super.finishComposingText()
-                        publishText()
-                        return result
-                    }
-                    override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
-                        val result = super.commitText(text, newCursorPosition)
-                        publishText()
-                        return result
-                    }
-                }
-            }
-            override fun onSelectionChanged(selStart: Int, selEnd: Int) {
-                super.onSelectionChanged(selStart, selEnd)
-                if (::textEditor.isInitialized) publishText()
-            }
-        }.apply {
+        textEditor = InputDiagnosticEditText(this).apply {
+            onSnapshot = { publishText() }
             // Android's real editable/InputConnection preserves composing spans,
             // selection, surrounding-text deletion and hardware Unicode input.
             setSingleLine(false)
@@ -101,6 +69,9 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
         addContentView(textEditor, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, (64 * resources.displayMetrics.density).toInt(),
             Gravity.TOP))
+        window.decorView.viewTreeObserver.addOnGlobalLayoutListener {
+            updateEditorLayout()
+        }
         inputManager = getSystemService(Context.INPUT_SERVICE) as InputManager
         inputManager.registerInputDeviceListener(this, null)
         for (id in inputManager.inputDeviceIds) onInputDeviceAdded(id)
@@ -129,11 +100,34 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
             composeEnd = BaseInputConnection.getComposingSpanEnd(text))
     }
 
+    private fun updateEditorLayout() {
+        val insets = WindowInsetsCompat.toWindowInsetsCompat(window.decorView.rootWindowInsets)
+            .getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or
+                WindowInsetsCompat.Type.mandatorySystemGestures())
+        val scale = kotlin.math.floor(1.5f * resources.displayMetrics.density + 0.5f).toInt().coerceAtLeast(1)
+        val params = textEditor.layoutParams as FrameLayout.LayoutParams
+        val top = insets.top + 13 * scale
+        if (params.topMargin != top || params.leftMargin != insets.left || params.rightMargin != insets.right) {
+            params.topMargin = top
+            params.leftMargin = insets.left
+            params.rightMargin = insets.right
+            textEditor.layoutParams = params
+        }
+        val location = IntArray(2)
+        textEditor.getLocationInWindow(location)
+        val bottom = if (textEditor.visibility == View.VISIBLE) location[1] + textEditor.height else 0
+        if (bottom != lastEditorBottom) {
+            lastEditorBottom = bottom
+            emit(10, code = 4, value = bottom.toFloat())
+        }
+    }
+
     private fun hideEditor() {
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
             .hideSoftInputFromWindow(textEditor.windowToken, 0)
         textEditor.clearFocus()
         textEditor.visibility = View.GONE
+        updateEditorLayout()
         hideSystemUi()
     }
 
@@ -143,6 +137,7 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
                 textEditor.visibility = View.VISIBLE
                 textEditor.requestFocus()
                 textEditor.post {
+                    updateEditorLayout()
                     (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
                         .showSoftInput(textEditor, InputMethodManager.SHOW_IMPLICIT)
                 }
@@ -202,7 +197,7 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
             event.keyCode, if (event.action == KeyEvent.ACTION_UP) 0f else 1f,
             event.metaState.toFloat(), event.repeatCount.toFloat())
         if (event.action == KeyEvent.ACTION_UP && event.keyCode == KeyEvent.KEYCODE_F2) service(0)
-        return if (textEditor.hasFocus()) super.dispatchKeyEvent(event) else true
+        return if (textEditor.hasFocus()) textEditor.dispatchKeyEvent(event) else true
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {

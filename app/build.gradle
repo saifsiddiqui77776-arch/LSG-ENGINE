@@ -33,6 +33,7 @@ android {
         }
     }
     buildFeatures { prefab true }
+    testOptions { unitTests.includeAndroidResources = true }
     signingConfigs {
         fixed {
             storeFile file(signingEnvironment.LSG_KEYSTORE_PATH)
@@ -56,6 +57,8 @@ android {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
     implementation 'androidx.appcompat:appcompat:1.7.0'
     implementation 'androidx.games:games-activity:3.0.5'
 }

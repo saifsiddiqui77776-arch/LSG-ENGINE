@@ -14,7 +14,8 @@
 struct FAndroidInput {
     FAndroidInput();
     FInputMapper Mapping;
-    std::uint64_t DeviceCount = 0;
+    std::uint64_t PlatformEventCount = 0;
+    int EditorBottom = 0;
     std::array<std::array<char, 160>, 4> DeviceHistory{};
     int MemoryLevel = 0;
     int ThermalLevel = -1;

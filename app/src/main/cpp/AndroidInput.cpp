@@ -8,6 +8,7 @@
 #include <cstdio>
 
 #include "AndroidMotionTime.h"
+#include "InputDiagnosticLayout.h"
 
 namespace {
 ETouchTool Tool(int Type) {
@@ -37,7 +38,11 @@ FAndroidInput::FAndroidInput() {
 }
 
 void FAndroidInput::ProcessDevice(const FDeviceEvent& E) {
-    ++DeviceCount;
+    if (E.Kind == EInputKind::Device && E.Code == 4) {
+        EditorBottom = std::isfinite(E.Value) ? static_cast<int>(E.Value) : 0;
+        return;
+    }
+    ++PlatformEventCount;
     if (E.Kind == EInputKind::Memory) MemoryLevel = E.Code;
     if (E.Kind == EInputKind::Thermal) ThermalLevel = E.Code;
     if (E.Kind == EInputKind::Device && E.Code <= 0) Mapping.Cancel(E.Code < 0 ? -1 : E.Device);
@@ -165,10 +170,11 @@ void FAndroidInput::Process(const GameActivityMotionEvent& E, const FPlatformWin
 }
 void FAndroidInput::Draw(const FPlatformWindow& W, int Fps, FInputDebugOverlay& Overlay) const {
     if (!Overlay.Begin(W)) return;
-    const int Scale = std::max(1, static_cast<int>(std::round(1.5f * W.Density)));
-    const int Line = 9 * Scale;
+    const FInputDiagnosticLayout Layout(W, EditorBottom);
+    const int Scale = Layout.Scale;
+    const int Line = Layout.Line;
     const int X = W.SafeArea.Left + 4 * Scale;
-    int Y = W.SafeArea.Top + 4 * Scale;
+    int Y = Layout.HeaderTop;
     auto Rect = [&](const FPlatformWindow&, int Rx, int Ry, int Rw, int Rh, float R, float G,
                     float B) { Overlay.Rect(Rx, Ry, Rw, Rh, R, G, B); };
     auto Text = [&](const FPlatformWindow&, const char* String, int Tx, int Ty, int Size) {
@@ -185,7 +191,7 @@ void FAndroidInput::Draw(const FPlatformWindow& W, int Fps, FInputDebugOverlay& 
          W.Height - W.SafeArea.Top - W.SafeArea.Bottom, 0, 1, 0.5f);
     char Buffer[192];
     auto Row = [&](const char* S) {
-        if (Y + Line <= W.Height - W.SafeArea.Bottom) {
+        if (Layout.FitsRow(Y)) {
             Rect(W, X - Scale, Y, W.Width - W.SafeArea.Right - X, Line, 0.03f, 0.03f, 0.04f);
             Text(W, S, X, Y, Scale);
             Y += Line;
@@ -194,8 +200,10 @@ void FAndroidInput::Draw(const FPlatformWindow& W, int Fps, FInputDebugOverlay& 
     std::snprintf(Buffer, sizeof(Buffer), "PHASE 5  FPS %d  %d X %d  DPI %.0f", Fps, W.Width,
                   W.Height, W.Density * 160);
     Row(Buffer);
-    std::snprintf(Buffer, sizeof(Buffer), "DEVICES %llu MEMORY %d THERMAL %d MOVE %.2f ACCEPT %.0f",
-                  static_cast<unsigned long long>(DeviceCount), MemoryLevel, ThermalLevel,
+    Y = Layout.BodyTop;
+    std::snprintf(Buffer, sizeof(Buffer),
+                  "PLATFORM EVENTS %llu MEMORY %d THERMAL %d MOVE %.2f ACCEPT %.0f",
+                  static_cast<unsigned long long>(PlatformEventCount), MemoryLevel, ThermalLevel,
                   Mapping.Value("MOVE X"), Mapping.Value("ACCEPT"));
     Row(Buffer);
     for (const auto& Entry : DeviceHistory)
@@ -250,7 +258,7 @@ void FAndroidInput::Draw(const FPlatformWindow& W, int Fps, FInputDebugOverlay& 
             Rect(W, Px + Radius, Py - Radius, Scale, 2 * Radius, 1, 0.7f, 0);
         }
     }
-    const int FooterY = W.Height - W.SafeArea.Bottom - static_cast<int>(40 * W.Density);
+    const int FooterY = Layout.FooterTop;
     const int Cell = (W.Width - W.SafeArea.Left - W.SafeArea.Right) / 4;
     constexpr const char* Labels[] = {"IME / F2", "COPY", "PASTE", "HAPTIC"};
     for (int I = 0; I < 4; ++I) {

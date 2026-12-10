@@ -1,6 +1,13 @@
 # LSG ENGINE — Project state
 
 **Current phase: 5 — Batch A/B implemented; code CI green, hardware validation pending.**
+Follow-up review: focused key dispatch and soft-IME DEL bypass GameActivity and
+reach the real editable. Robolectric regressions on API 28/35 cover Latin/Hindi,
+emoji, selection, composition and surrounding-text deletion. Native layout
+reserves the header, actual editable bottom and footer; three host regressions
+cover density/insets and small IME viewports. `DEVICES` was a processed-event
+counter, now named `PLATFORM EVENTS`; layout control messages are excluded.
+Follow-up CI pending. No new hardware pass is claimed.
 User authorized completing all Phase 5 work on 2026-12-10. Work remains on
 `feature/phase-5-input`; no merge has been requested. The old Batch A stop is
 superseded. Batch B adds keyboard/mouse/gamepad/hover events, real Android IME
