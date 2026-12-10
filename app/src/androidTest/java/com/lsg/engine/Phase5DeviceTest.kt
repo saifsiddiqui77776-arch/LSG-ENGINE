@@ -196,6 +196,17 @@ class Phase5DeviceTest {
             points = List(count) { index -> cx + index * 45 * density to cy }
             begin(points)
             points = points.map { it.first + 80 * density to it.second }
+            if (count == 3) {
+                // OplusUAH and similar OEM gesture monitors claim three-finger
+                // streams on the third pointer down, so the app receives
+                // ACTION_CANCEL before any move. Contacts must still clear.
+                SystemClock.sleep(100)
+                if (DebugInputProbe.snapshot()[2] == 0L) {
+                    await("canceled three-finger stream clears contacts") { it[2] == 0L }
+                    assertEquals(before[4], DebugInputProbe.snapshot()[4])
+                    assumeTrue("system gesture monitor canceled the three-finger stream", false)
+                }
+            }
             touch(MotionEvent.ACTION_MOVE, points)
             val type = if (count == 2) 6 else 7
             assertGesture(type, 0, before)
