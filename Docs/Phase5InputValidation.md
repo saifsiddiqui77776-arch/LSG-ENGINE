@@ -72,6 +72,11 @@ keyboards. `PLATFORM EVENTS` counts processed key/button/axis/pointer/hover/text
 Back/memory/thermal/device events, not connected devices; multiple text snapshots
 per edit are expected. Raw touch samples have their separate RAW counter.
 
+Follow-up code `f1f0e96` verification: [Host](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48506221156)
+and [Android tests/APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48506221134)
+passed. Android artifact XML reports 8 cases on API 28/35, no skipped tests,
+failures or errors. This is framework test evidence, not physical IME validation.
+
 1. Attach OTG/Bluetooth keyboard and mouse. Press A/D together and separately:
    MOVE should show -1/0/+1 and return to zero on release. Enter maps to ACCEPT.
    Repeats must not create new pressed edges. Mouse movement, buttons, wheel and

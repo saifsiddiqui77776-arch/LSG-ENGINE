@@ -6,7 +6,7 @@
 
 ## ABHI KAHAN HO
 
-- Phase 5 follow-up: soft Backspace routing, header/IME/footer layout aur confusing DEVICES label fix; Android API 28/35 editable regressions aur 3 host layout tests add. CI pending; hardware pass claim nahi.
+- Phase 5 follow-up `f1f0e96`: soft Backspace routing, header/IME/footer layout aur confusing DEVICES label fix. API 28/35 ke 8 Android editable tests (zero failures/skips), 3 host layout regressions, Host/ASan/LSan/benchmarks aur signed APK green. Phone Backspace/layout retest pending; hardware pass claim nahi.
 
 - Abhi: **Phase 5 — Batch A/B code aur CI complete; hardware checks pending** 🟡 `feature/phase-5-input` par. User ne 2026-12-10 ko poora Phase 5 authorize kiya. Keyboard/mouse/gamepad/hover, IME composition, clipboard/haptics/Back, mapping aur memory/thermal callbacks implement; final code `bfb7852` Host/ASan/LSan/benchmarks/APK green.
 - Purana Batch A stop superseded; merge request abhi nahi hai. Touch/FPS phone retest bhi pending. Paused loop ko memory/thermal/device notifications par wake karna bhi implement hua.

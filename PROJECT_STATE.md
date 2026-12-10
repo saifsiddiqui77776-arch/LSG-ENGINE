@@ -7,7 +7,10 @@ emoji, selection, composition and surrounding-text deletion. Native layout
 reserves the header, actual editable bottom and footer; three host regressions
 cover density/insets and small IME viewports. `DEVICES` was a processed-event
 counter, now named `PLATFORM EVENTS`; layout control messages are excluded.
-Follow-up CI pending. No new hardware pass is claimed.
+Follow-up code `f1f0e96` passed [Host tests, ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48506221156)
+and [Android editable tests + signed APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48506221134).
+Android XML confirms 8 tests, zero skipped/failures/errors across API 28/35.
+No new hardware pass is claimed; actual phone Backspace/layout retest is pending.
 User authorized completing all Phase 5 work on 2026-12-10. Work remains on
 `feature/phase-5-input`; no merge has been requested. The old Batch A stop is
 superseded. Batch B adds keyboard/mouse/gamepad/hover events, real Android IME
