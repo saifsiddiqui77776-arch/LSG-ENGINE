@@ -156,16 +156,28 @@ void handleCmd(android_app* app, int32_t cmd) {
         case APP_CMD_PAUSE:
             e->window.bResumed = false;
             e->input.Cancel();
+#if defined(LSG_INPUT_DEVICE_TESTS)
+            LSG_LOGI("diag lifecycle PAUSE");
+#endif
             break;
         case APP_CMD_RESUME:
             e->window.bResumed = true;
+#if defined(LSG_INPUT_DEVICE_TESTS)
+            LSG_LOGI("diag lifecycle RESUME");
+#endif
             break;
         case APP_CMD_GAINED_FOCUS:
             e->window.bFocused = true;
+#if defined(LSG_INPUT_DEVICE_TESTS)
+            LSG_LOGI("diag lifecycle FOCUS");
+#endif
             break;
         case APP_CMD_LOST_FOCUS:
             e->window.bFocused = false;
             e->input.Cancel();
+#if defined(LSG_INPUT_DEVICE_TESTS)
+            LSG_LOGI("diag lifecycle NOFOCUS");
+#endif
             break;
         default:
             break;

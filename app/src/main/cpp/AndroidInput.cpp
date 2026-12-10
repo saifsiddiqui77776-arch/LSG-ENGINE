@@ -1,10 +1,12 @@
 #include "AndroidInput.h"
 
 #include <android/input.h>
+#include <android/log.h>
 #include <time.h>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdarg>
 #include <cstdio>
 
 #include "AndroidMotionTime.h"
@@ -12,6 +14,15 @@
 #include "InputDiagnosticLayout.h"
 
 namespace {
+#if defined(LSG_INPUT_DEVICE_TESTS)
+void Diag(const char* Format, ...) {
+    va_list Args;
+    va_start(Args, Format);
+    __android_log_vprint(ANDROID_LOG_INFO, "LSGInputDiag", Format, Args);
+    va_end(Args);
+}
+#endif
+
 ETouchTool Tool(int Type) {
     switch (Type) {
         case AMOTION_EVENT_TOOL_TYPE_FINGER:
@@ -80,6 +91,8 @@ void FAndroidInput::Record(const FGestureEvents& Events) {
         for (std::size_t J = History.size() - 1; J > 0; --J) History[J] = History[J - 1];
         const auto& E = Events.Items[I];
 #if defined(LSG_INPUT_DEVICE_TESTS)
+        Diag("gesture type=%zu phase=%zu pointers=%d time=%.3f", static_cast<std::size_t>(E.Type),
+             static_cast<std::size_t>(E.Phase), E.PointerCount, E.Time);
         RecordDebugGesture(E);
 #endif
         ++GestureCount;
@@ -100,6 +113,15 @@ void FAndroidInput::Tick() { Record(Gestures.Tick(Now())); }
 void FAndroidInput::Process(const GameActivityMotionEvent& E, const FPlatformWindow& W) {
     ++PacketCount;
     const double EventTime = FAndroidMotionTime::CurrentSeconds(E.eventTime);
+#if defined(LSG_INPUT_DEVICE_TESTS)
+    static int DiagProcess = 0;
+    if (DiagProcess < 600) {
+        ++DiagProcess;
+        Diag("motion action=%d pointers=%d rawTime=%lld seconds=%.3f cancel=%.3f stale=%d",
+             E.action, E.pointerCount, static_cast<long long>(E.eventTime), EventTime,
+             LastCancelTime, EventTime < LastCancelTime ? 1 : 0);
+    }
+#endif
     if (EventTime < LastCancelTime) {
         ++StaleCount;
         return;

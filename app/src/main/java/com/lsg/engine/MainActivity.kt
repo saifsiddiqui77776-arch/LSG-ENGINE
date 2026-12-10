@@ -200,6 +200,8 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        android.util.Log.i("LSGKeyDiag", "key ${event.keyCode} action ${event.action} " +
+            "focus ${textEditor.hasFocus()} visibility ${textEditor.visibility} source ${event.source}")
         if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
             event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
         emit(if (event.isFromSource(InputDevice.SOURCE_GAMEPAD)) 1 else 0, event.deviceId,
