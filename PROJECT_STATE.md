@@ -1,9 +1,9 @@
 # LSG ENGINE — Project state
 
-**Current phase: 4.7 — JSON save/load (implemented; CI verification pending).**
+**Current phase: 4.7 — JSON save/load (implemented; CI green for `843ee64`).**
 Readable versioned UTF-8 JSON preserves reflected values and complete graphs through the binary
 archive's schema validation and staged loading. Exact integer tokens and nonfinite float bits survive.
-**Next: 4.8 — property metadata and undo hook**, after 4.7 CI passes. The 1M-object stress test remains in 4.9.
+**Next: 4.8 — property metadata and undo hook.** The 1M-object stress test remains in 4.9.
 
 ## Completed milestones
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
@@ -18,7 +18,7 @@ archive's schema validation and staged loading. Exact integer tokens and nonfini
 - 4.4: class default objects and weak/soft references; both workflows passed for `804b810`.
 - 4.5: reflected reference traversal and registry-local incremental mark-and-sweep, with child-before-outer destruction and 12 GC regression tests.
 - 4.6: bounded little-endian readers/writers, tagged versioned object graphs, schema compatibility, staged load and atomic disk save; 21 regression tests added. Host tests and Android APK passed for `52ac495`.
-- 4.7: `FJsonObjectArchive` adds deterministic readable JSON, strict bounded parsing, exact numeric conversion, Unicode escaping, binary-backed staged import and atomic file wrappers; 11 regression tests added, including truncated files and separate reflected-array/structural JSON limits. CI pending.
+- 4.7: `FJsonObjectArchive` adds deterministic readable JSON, strict bounded parsing, exact numeric conversion, Unicode escaping, binary-backed staged import and atomic file wrappers; 11 regression tests added, including truncated files and separate reflected-array/structural JSON limits. Host tests and Android APK passed for `843ee64`.
 
 ## Modules
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point.
@@ -42,6 +42,7 @@ Commands below describe the runners; do not run them on the phone.
   ```
   The Release benchmark log is uploaded as `benchmark-log-host`.
 - Phase 4.6 verification (`52ac495`): [Host tests, including Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48483018447) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48483018405) succeeded. Real-device Core validation remains open below.
+- Phase 4.7 verification (`843ee64`): [Host tests, including Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48485027846) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48485027896) succeeded.
 - Check: `gh run list --limit 3 --json status,conclusion,name`.
 - Failure log: `gh run view <id> --log-failed | tail -n 150`.
 
