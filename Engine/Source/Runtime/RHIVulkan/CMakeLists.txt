@@ -29,5 +29,8 @@ set_source_files_properties(Private/VulkanMemory.cpp PROPERTIES
 target_link_libraries(LSGRHIVulkan PUBLIC LSGCore LSGRHI PRIVATE ${CMAKE_DL_LIBS})
 if(ANDROID)
   target_link_libraries(LSGRHIVulkan PRIVATE android)
+elseif(UNIX)
+  # Host WSI exercises the same swapchain/recovery code on Lavapipe + Xvfb.
+  target_compile_definitions(LSGRHIVulkan PUBLIC LSG_VULKAN_XCB=1)
 endif()
 set_target_properties(LSGRHIVulkan PROPERTIES POSITION_INDEPENDENT_CODE ON)

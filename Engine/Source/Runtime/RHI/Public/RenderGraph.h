@@ -27,7 +27,7 @@ struct FRGBufferHandle {
     bool operator!=(const FRGBufferHandle& Other) const { return Index != Other.Index; }
 };
 
-/** Aliasing and lifetime details for a compiled transient resource. */
+/** Aliasing and lifetime details; byte counts are texel payload estimates, excluding driver padding. */
 struct FRGTransientAllocationInfo {
     LString Name;
     bool bIsTexture = true;
@@ -84,6 +84,8 @@ private:
 /**
  * Frame-scoped Render Graph with topological scheduling, dead-pass culling,
  * transient resource lifetime aliasing and automatic RHI barrier synthesis.
+ * Keep the graph alive until its command list completes. Reset/re-execute only
+ * after its fence signals. Compatible logical resources share one physical allocation.
  */
 class FRenderGraph {
 public:
@@ -133,7 +135,7 @@ private:
         EResourceState InitialState = EResourceState::Undefined;
         EResourceState FinalState = EResourceState::Undefined;
         TUniquePtr<IRHITexture> OwnedTransient;
-        IRHITexture* AliasTarget = nullptr;
+        int32 PhysicalIndex = -1;
         int32 FirstPassOrder = -1;
         int32 LastPassOrder = -1;
         int32 TransientAllocIndex = -1;
@@ -148,7 +150,7 @@ private:
         EResourceState InitialState = EResourceState::Undefined;
         EResourceState FinalState = EResourceState::Undefined;
         TUniquePtr<IRHIBuffer> OwnedTransient;
-        IRHIBuffer* AliasTarget = nullptr;
+        int32 PhysicalIndex = -1;
         int32 FirstPassOrder = -1;
         int32 LastPassOrder = -1;
         int32 TransientAllocIndex = -1;
@@ -158,15 +160,23 @@ private:
     struct FResourceAccess {
         bool bIsTexture = true;
         bool bIsWrite = false;
+        bool bIsRead = false;
         uint32 ResourceIndex = 0;
         EResourceState RequiredState = EResourceState::Undefined;
+    };
+
+    struct FBarrierOp {
+        bool bIsTexture = true;
+        uint32 ResourceIndex = 0;
+        EResourceState Before = EResourceState::Undefined;
+        EResourceState After = EResourceState::Undefined;
     };
 
     struct FPassNode {
         LString Name;
         FExecuteCallback Execute;
         TArray<FResourceAccess> Accesses;
-        TArray<FRHIBarrier> PreBarriers;
+        TArray<FBarrierOp> PreBarriers;
         bool bSideEffect = false;
         bool bCulled = false;
     };
@@ -174,6 +184,7 @@ private:
     void RecordAccess(uint32 PassIndex, bool bIsTexture, bool bIsWrite, uint32 ResourceIndex,
                       EResourceState State);
     void ComputeAliasing();
+    void ComputeBarriers();
     IRHITexture* ResolveTexture(uint32 Index) const;
     IRHIBuffer* ResolveBuffer(uint32 Index) const;
 
@@ -182,8 +193,9 @@ private:
     TArray<FPassNode> Passes;
     TArray<uint32> SortedPassIndices;
     TArray<LString> CompiledPassNames;
-    TArray<FRHIBarrier> FinalBarriers;
+    TArray<FBarrierOp> FinalBarriers;
     TArray<FRGTransientAllocationInfo> TransientAllocations;
     FRGCompileStats Stats;
     bool bCompiled = false;
+    bool bHasErrors = false;
 };

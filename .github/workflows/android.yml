@@ -48,13 +48,24 @@ jobs:
             exit 1
           fi
           cp "$VVL_SO" app/src/debug/jniLibs/arm64-v8a/libVkLayer_khronos_validation.so
+          mkdir -p app/src/debug/assets/licenses
+          curl -fsSL "https://raw.githubusercontent.com/KhronosGroup/Vulkan-ValidationLayers/${VVL_TAG}/LICENSE.txt" -o app/src/debug/assets/licenses/Vulkan-ValidationLayers.txt
           rm -rf "$VVL_ZIP" "$RUNNER_TEMP/vvl-extract"
+      - name: Bundle Vulkan memory and header notices
+        shell: bash
+        run: |
+          mkdir -p app/src/main/assets/licenses
+          cp Docs/Licenses/VMA.txt app/src/main/assets/licenses/VMA.txt
+          curl -fsSL "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Headers/vulkan-sdk-1.4.363.0/LICENSES/Apache-2.0.txt" -o app/src/main/assets/licenses/Apache-2.0.txt
+          curl -fsSL "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Headers/vulkan-sdk-1.4.363.0/LICENSES/MIT.txt" -o app/src/main/assets/licenses/Vulkan-Headers-MIT.txt
       - run: gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease
       - name: Verify validation layer is packaged in debug APK only
         shell: bash
         run: |
           unzip -l app/build/outputs/apk/debug/*.apk | grep -q "lib/arm64-v8a/libVkLayer_khronos_validation.so"
           ! unzip -l app/build/outputs/apk/release/*.apk | grep -q "libVkLayer_khronos_validation.so"
+          unzip -l app/build/outputs/apk/debug/*.apk | grep -q "assets/licenses/Vulkan-ValidationLayers.txt"
+          unzip -l app/build/outputs/apk/release/*.apk | grep -q "assets/licenses/VMA.txt"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -14,7 +14,6 @@ bool FVulkanCubeApp::InitializeDeviceAndScene(ANativeWindow* Window,
         return false;
     }
 
-    bValidationRequested = bEnableValidation;
     if (!InternalDataPath.IsEmpty()) {
         PipelineCachePath = FPlatformFile::CombinePaths(InternalDataPath, "lsg_vulkan_pipeline.cache");
     } else {
@@ -116,6 +115,7 @@ void FVulkanCubeApp::Shutdown() {
     CubeRenderer.Shutdown();
     for (uint32 I = 0; I < FLitCubeRenderer::MaxFramesInFlight; ++I) {
         CommandLists[I].reset();
+        bSlotSubmitted[I] = false;
     }
     Swapchain.reset();
     Device.reset();
@@ -151,6 +151,16 @@ bool FVulkanCubeApp::RenderFrame(ANativeWindow* Window, float TimeSeconds, int F
     }
 
     const uint32 FrameSlot = Swapchain->GetCurrentFrameIndex() % FLitCubeRenderer::MaxFramesInFlight;
+    // Acquire waited for this slot. Resolve its previous queries before recording a reset.
+    if (bLogStats && bSlotSubmitted[FrameSlot] && Device->GetCapabilities().bSupportsTimestamps) {
+        TArray<uint64> Ticks;
+        if (Device->ResolveTimestamps(FrameSlot * 2, 2, Ticks)) {
+            const uint32 Bits = Device->GetCapabilities().TimestampValidBits;
+            const uint64 Mask = Bits >= 64 ? UINT64_MAX : ((uint64{1} << Bits) - 1);
+            LastGpuTimeMs = static_cast<double>((Ticks[1] - Ticks[0]) & Mask) *
+                            Device->GetCapabilities().TimestampPeriodNs * 1e-6;
+        }
+    }
     IRHICommandList* Cmd = CommandLists[FrameSlot].get();
     if (Cmd == nullptr || !Cmd->Begin()) {
         return false;
@@ -168,29 +178,24 @@ bool FVulkanCubeApp::RenderFrame(ANativeWindow* Window, float TimeSeconds, int F
     if (!Device->SubmitToSwapchain(Cmd, Swapchain.get(), ImageIndex)) {
         return false;
     }
+    bSlotSubmitted[FrameSlot] = true;
 
     const ERHISwapchainStatus PresentStatus = Swapchain->Present(ImageIndex);
     if (PresentStatus == ERHISwapchainStatus::OutOfDate ||
-        PresentStatus == ERHISwapchainStatus::Suboptimal) {
+        PresentStatus == ERHISwapchainStatus::Suboptimal ||
+        (PresentStatus == ERHISwapchainStatus::Ok && AcquireStatus == ERHISwapchainStatus::Suboptimal)) {
         const uint32 W = static_cast<uint32>(std::max(1, ANativeWindow_getWidth(Window)));
         const uint32 H = static_cast<uint32>(std::max(1, ANativeWindow_getHeight(Window)));
-        Swapchain->Resize(W, H);
+        if (!Swapchain->Resize(W, H)) return false;
     } else if (PresentStatus == ERHISwapchainStatus::SurfaceLost) {
         const uint32 W = static_cast<uint32>(std::max(1, ANativeWindow_getWidth(Window)));
         const uint32 H = static_cast<uint32>(std::max(1, ANativeWindow_getHeight(Window)));
-        Swapchain->RecoverSurface(Window, W, H);
+        if (!Swapchain->RecoverSurface(Window, W, H)) return false;
+    } else if (PresentStatus == ERHISwapchainStatus::Error) {
+        return false;
     }
 
     if (bLogStats) {
-        if (Device->GetCapabilities().bSupportsTimestamps) {
-            TArray<uint64> Ticks;
-            if (Device->ResolveTimestamps(0, 2, Ticks) && Ticks.Num() == 2 &&
-                Ticks[1] >= Ticks[0]) {
-                LastGpuTimeMs = static_cast<double>(Ticks[1] - Ticks[0]) *
-                                static_cast<double>(Device->GetCapabilities().TimestampPeriodNs) *
-                                1e-6;
-            }
-        }
         LOG(LogRHI, Display,
             "Vulkan FPS: %d (%ux%u, preRot=%d, gpu=%.3f ms, validationErrors=%u, cache=%llu B)",
             FpsForLog, Swapchain->GetWidth(), Swapchain->GetHeight(),

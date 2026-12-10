@@ -43,6 +43,6 @@ private:
     FLitCubeRenderer CubeRenderer;
     LString PipelineCachePath;
     bool bHasSurface = false;
-    bool bValidationRequested = false;
+    bool bSlotSubmitted[FLitCubeRenderer::MaxFramesInFlight] = {};
     double LastGpuTimeMs = 0.0;
 };

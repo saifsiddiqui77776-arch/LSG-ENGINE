@@ -19,7 +19,7 @@
 
 - Phase 3 — Core ke phone tests baaki hain.
 - Phase 5 — Tablet aur asli input devices ke checks baaki hain.
-- Phase 6 — Graphics ka code aur tests poore karne hain.
+- Phase 6 — Graphics ke naye tests ka GitHub result baaki hai.
 - Phase 6 ko phone par chala kar dekhna baaki hai.
 
 ## ⬜ ABHI SHURU NAHI HUA

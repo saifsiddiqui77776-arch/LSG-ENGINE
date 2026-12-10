@@ -1,5 +1,7 @@
 #include "VulkanCommandList.h"
 
+#include <algorithm>
+
 #include "Assert.h"
 #include "Logging.h"
 #include "VulkanDevice.h"
@@ -45,9 +47,10 @@ FVkResourceStateInfo MapResourceState(EResourceState State) {
                         VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT};
         case EResourceState::DepthStencilRead:
             return {VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL,
-                    VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT,
+                    VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_SHADER_READ_BIT,
                     VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
-                        VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT};
+                        VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT |
+                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT};
         case EResourceState::TransferSrc:
             return {VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_ACCESS_TRANSFER_READ_BIT,
                     VK_PIPELINE_STAGE_TRANSFER_BIT};
@@ -102,7 +105,7 @@ bool FVulkanCommandList::Begin() {
         return false;
     }
     const auto& Vk = Device.GetVk();
-    Vk.ResetCommandBuffer(CommandBuffer, 0);
+    if (bRecording || Vk.ResetCommandBuffer(CommandBuffer, 0) != VK_SUCCESS) return false;
 
     VkCommandBufferBeginInfo BeginInfo{};
     BeginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -297,7 +300,8 @@ void FVulkanCommandList::CopyBuffer(IRHIBuffer* Src, IRHIBuffer* Dst, uint64 Siz
 }
 
 void FVulkanCommandList::CopyBufferToTexture(IRHIBuffer* Src, IRHITexture* Dst, uint32 MipLevel) {
-    if (Src == nullptr || Dst == nullptr || bInsideRenderPass) {
+    if (Src == nullptr || Dst == nullptr || bInsideRenderPass || !bRecording ||
+        MipLevel >= Dst->GetDesc().MipLevels) {
         return;
     }
     auto* VkSrc = static_cast<FVulkanBuffer*>(Src);
@@ -312,14 +316,16 @@ void FVulkanCommandList::CopyBufferToTexture(IRHIBuffer* Src, IRHITexture* Dst, 
     Region.imageSubresource.baseArrayLayer = 0;
     Region.imageSubresource.layerCount = 1;
     Region.imageOffset = {0, 0, 0};
-    Region.imageExtent = {VkDst->GetWidth(), VkDst->GetHeight(), 1};
+    Region.imageExtent = {std::max(1u, VkDst->GetWidth() >> MipLevel),
+                          std::max(1u, VkDst->GetHeight() >> MipLevel), 1};
 
     Device.GetVk().CmdCopyBufferToImage(CommandBuffer, VkSrc->GetHandle(), VkDst->GetImage(),
                                         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &Region);
 }
 
 void FVulkanCommandList::CopyTextureToBuffer(IRHITexture* Src, IRHIBuffer* Dst, uint32 MipLevel) {
-    if (Src == nullptr || Dst == nullptr || bInsideRenderPass) {
+    if (Src == nullptr || Dst == nullptr || bInsideRenderPass || !bRecording ||
+        MipLevel >= Src->GetDesc().MipLevels) {
         return;
     }
     auto* VkSrc = static_cast<FVulkanTexture*>(Src);
@@ -334,7 +340,8 @@ void FVulkanCommandList::CopyTextureToBuffer(IRHITexture* Src, IRHIBuffer* Dst, 
     Region.imageSubresource.baseArrayLayer = 0;
     Region.imageSubresource.layerCount = 1;
     Region.imageOffset = {0, 0, 0};
-    Region.imageExtent = {VkSrc->GetWidth(), VkSrc->GetHeight(), 1};
+    Region.imageExtent = {std::max(1u, VkSrc->GetWidth() >> MipLevel),
+                          std::max(1u, VkSrc->GetHeight() >> MipLevel), 1};
 
     Device.GetVk().CmdCopyImageToBuffer(CommandBuffer, VkSrc->GetImage(),
                                         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VkDst->GetHandle(), 1,
@@ -405,7 +412,7 @@ void FVulkanCommandList::ResourceBarrier(const FRHIBarrier* Barriers, uint32 Cou
 }
 
 void FVulkanCommandList::WriteTimestamp(uint32 QueryIndex) {
-    if (!bRecording || Device.GetTimestampQueryPool() == VK_NULL_HANDLE ||
+    if (!bRecording || bInsideRenderPass || Device.GetTimestampQueryPool() == VK_NULL_HANDLE ||
         QueryIndex >= Device.GetMaxTimestampQueries()) {
         return;
     }

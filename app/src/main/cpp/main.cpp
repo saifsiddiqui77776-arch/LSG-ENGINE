@@ -45,6 +45,7 @@ struct Engine {
     FVulkanCubeApp vulkan;
     LString internalDataPath;
     ERenderMode renderMode = ERenderMode::None;
+    bool bGlesDiagnostics = false;
     EGLDisplay display = EGL_NO_DISPLAY;
     EGLSurface surface = EGL_NO_SURFACE;
     EGLContext context = EGL_NO_CONTEXT;
@@ -204,7 +205,9 @@ void handleCmd(android_app* app, int32_t cmd) {
     switch (cmd) {
         case APP_CMD_INIT_WINDOW:
             if (app->window != nullptr) {
-                if (e->vulkan.OnWindowInitialized(app->window, e->internalDataPath,
+                // EGL and Vulkan may not own the same native window concurrently.
+                if (e->display != EGL_NO_DISPLAY) termEgl(*e);
+                if (!e->bGlesDiagnostics && e->vulkan.OnWindowInitialized(app->window, e->internalDataPath,
                                                   kEnableVulkanValidation)) {
                     e->renderMode = ERenderMode::Vulkan;
                     e->window.Attach(app->window);
@@ -259,6 +262,20 @@ extern "C" void android_main(android_app* app) {
     ResetDebugInput();
 #endif
     SetAndroidDeviceLooper(app->looper);
+    JNIEnv* Env = nullptr;
+    if (app->activity != nullptr && app->activity->vm != nullptr &&
+        app->activity->vm->AttachCurrentThread(&Env, nullptr) == JNI_OK) {
+        const jclass ActivityClass = Env->GetObjectClass(app->activity->javaGameActivity);
+        const jmethodID Method = Env->GetMethodID(ActivityClass, "useGlesDiagnostics", "()Z");
+        if (Method != nullptr)
+            engine.bGlesDiagnostics = Env->CallBooleanMethod(app->activity->javaGameActivity, Method) == JNI_TRUE;
+        if (Env->ExceptionCheck()) {
+            Env->ExceptionClear();
+            engine.bGlesDiagnostics = false;
+        }
+        Env->DeleteLocalRef(ActivityClass);
+        app->activity->vm->DetachCurrentThread();
+    }
     app->userData = &engine;
     app->onAppCmd = handleCmd;
     if (app->activity != nullptr && app->activity->internalDataPath != nullptr) {

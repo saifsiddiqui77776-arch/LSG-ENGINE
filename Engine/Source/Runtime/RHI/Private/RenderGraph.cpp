@@ -2,63 +2,20 @@
 
 #include <algorithm>
 
-#include "Assert.h"
 #include "Logging.h"
 
 namespace {
 
-uint64 AlignUp(uint64 Value, uint64 Alignment) {
-    if (Alignment <= 1) {
-        return Value;
-    }
-    return ((Value + Alignment - 1) / Alignment) * Alignment;
+bool IntervalsOverlap(int32 FirstA, int32 LastA, int32 FirstB, int32 LastB) {
+    return FirstA <= LastB && FirstB <= LastA;
 }
 
-struct FMemoryInterval {
-    uint32 FirstPass = 0;
-    uint32 LastPass = 0;
-    uint64 Offset = 0;
-    uint64 Size = 0;
-};
-
-bool IntervalsOverlap(uint32 FirstA, uint32 LastA, uint32 FirstB, uint32 LastB) {
-    return !(LastA < FirstB || LastB < FirstA);
-}
-
-uint64 FindFirstFitOffset(const TArray<FMemoryInterval>& Placed, uint32 FirstPass, uint32 LastPass,
-                          uint64 Size, uint64 Alignment) {
-    uint64 Candidate = 0;
-    for (;;) {
-        bool bConflict = false;
-        uint64 NextCandidate = Candidate;
-        for (int32 I = 0; I < Placed.Num(); ++I) {
-            const FMemoryInterval& Item = Placed[I];
-            if (!IntervalsOverlap(FirstPass, LastPass, Item.FirstPass, Item.LastPass)) {
-                continue;
-            }
-            const uint64 CandidateEnd = Candidate + Size;
-            const uint64 ItemEnd = Item.Offset + Item.Size;
-            if (Candidate < ItemEnd && Item.Offset < CandidateEnd) {
-                bConflict = true;
-                const uint64 AlignedEnd = AlignUp(ItemEnd, Alignment);
-                if (AlignedEnd > NextCandidate) {
-                    NextCandidate = AlignedEnd;
-                }
-            }
-        }
-        if (!bConflict) {
-            return Candidate;
-        }
-        Candidate = NextCandidate;
-    }
-}
-
-bool SameTransientTextureLayout(const FTextureDesc& A, const FTextureDesc& B) {
+bool SameLayout(const FTextureDesc& A, const FTextureDesc& B) {
     return A.Width == B.Width && A.Height == B.Height && A.MipLevels == B.MipLevels &&
            A.Format == B.Format && A.Usage == B.Usage;
 }
 
-bool SameTransientBufferLayout(const FBufferDesc& A, const FBufferDesc& B) {
+bool SameLayout(const FBufferDesc& A, const FBufferDesc& B) {
     return A.Size == B.Size && A.Usage == B.Usage && A.bHostVisible == B.bHostVisible;
 }
 
@@ -93,9 +50,7 @@ FRGBufferHandle FRGPassBuilder::WriteBuffer(FRGBufferHandle Handle, EResourceSta
 }
 
 void FRGPassBuilder::SetSideEffect(bool bInSideEffect) {
-    if (PassIndex < static_cast<uint32>(Graph.Passes.Num())) {
-        Graph.Passes[static_cast<int32>(PassIndex)].bSideEffect = bInSideEffect;
-    }
+    Graph.Passes[static_cast<int32>(PassIndex)].bSideEffect = bInSideEffect;
 }
 
 void FRenderGraph::Reset() {
@@ -106,8 +61,9 @@ void FRenderGraph::Reset() {
     CompiledPassNames.Empty();
     FinalBarriers.Empty();
     TransientAllocations.Empty();
-    Stats = FRGCompileStats{};
+    Stats = {};
     bCompiled = false;
+    bHasErrors = false;
 }
 
 FRGTextureHandle FRenderGraph::CreateTexture(const LString& Name, const FTextureDesc& Desc) {
@@ -115,17 +71,22 @@ FRGTextureHandle FRenderGraph::CreateTexture(const LString& Name, const FTexture
     FTextureNode Node;
     Node.Name = Name;
     Node.Desc = Desc;
-    if (Node.Desc.DebugName.IsEmpty()) {
-        Node.Desc.DebugName = Name;
-    }
-    Node.bImported = false;
-    Node.SizeBytes = ComputeImageDataSize(Desc.Format, Desc.Width, Desc.Height);
-    if (Node.SizeBytes == 0) {
-        Node.SizeBytes = 256;
+    if (Node.Desc.DebugName.IsEmpty()) Node.Desc.DebugName = Name;
+    uint32 W = Desc.Width;
+    uint32 H = Desc.Height;
+    if (W == 0 || H == 0 || Desc.MipLevels == 0 || Desc.MipLevels > 32 ||
+        ComputeImageDataSize(Desc.Format, W, H) == 0) {
+        bHasErrors = true;
+    } else {
+        for (uint32 Mip = 0; Mip < Desc.MipLevels; ++Mip) {
+            Node.SizeBytes += ComputeImageDataSize(Desc.Format, W, H);
+            W = std::max(1u, W / 2);
+            H = std::max(1u, H / 2);
+        }
     }
     const uint32 Index = static_cast<uint32>(Textures.Num());
     Textures.Add(std::move(Node));
-    return FRGTextureHandle{Index};
+    return {Index};
 }
 
 FRGBufferHandle FRenderGraph::CreateBuffer(const LString& Name, const FBufferDesc& Desc) {
@@ -133,51 +94,61 @@ FRGBufferHandle FRenderGraph::CreateBuffer(const LString& Name, const FBufferDes
     FBufferNode Node;
     Node.Name = Name;
     Node.Desc = Desc;
-    if (Node.Desc.DebugName.IsEmpty()) {
-        Node.Desc.DebugName = Name;
-    }
-    Node.bImported = false;
-    Node.SizeBytes = Desc.Size > 0 ? Desc.Size : 64;
+    if (Node.Desc.DebugName.IsEmpty()) Node.Desc.DebugName = Name;
+    Node.SizeBytes = Desc.Size;
+    if (Desc.Size == 0) bHasErrors = true;
     const uint32 Index = static_cast<uint32>(Buffers.Num());
     Buffers.Add(std::move(Node));
-    return FRGBufferHandle{Index};
+    return {Index};
 }
 
 FRGTextureHandle FRenderGraph::ImportTexture(const LString& Name, IRHITexture* ExternalTexture,
                                              EResourceState InitialState,
                                              EResourceState FinalState) {
     bCompiled = false;
+    for (int32 I = 0; I < Textures.Num(); ++I) {
+        if (Textures[I].bImported && Textures[I].ImportedPtr == ExternalTexture) {
+            if (Textures[I].InitialState != InitialState || Textures[I].FinalState != FinalState)
+                bHasErrors = true;
+            return {static_cast<uint32>(I)};
+        }
+    }
     FTextureNode Node;
     Node.Name = Name;
     Node.bImported = true;
     Node.ImportedPtr = ExternalTexture;
-    if (ExternalTexture != nullptr) {
-        Node.Desc = ExternalTexture->GetDesc();
-    }
+    if (ExternalTexture != nullptr) Node.Desc = ExternalTexture->GetDesc();
+    else bHasErrors = true;
     Node.InitialState = InitialState;
     Node.FinalState = FinalState;
     const uint32 Index = static_cast<uint32>(Textures.Num());
     Textures.Add(std::move(Node));
-    return FRGTextureHandle{Index};
+    return {Index};
 }
 
 FRGBufferHandle FRenderGraph::ImportBuffer(const LString& Name, IRHIBuffer* ExternalBuffer,
                                            EResourceState InitialState, EResourceState FinalState) {
     bCompiled = false;
+    for (int32 I = 0; I < Buffers.Num(); ++I) {
+        if (Buffers[I].bImported && Buffers[I].ImportedPtr == ExternalBuffer) {
+            if (Buffers[I].InitialState != InitialState || Buffers[I].FinalState != FinalState)
+                bHasErrors = true;
+            return {static_cast<uint32>(I)};
+        }
+    }
     FBufferNode Node;
     Node.Name = Name;
     Node.bImported = true;
     Node.ImportedPtr = ExternalBuffer;
     if (ExternalBuffer != nullptr) {
-        Node.Desc.Size = ExternalBuffer->GetSize();
-        Node.Desc.Usage = ExternalBuffer->GetUsage();
-        Node.Desc.bHostVisible = ExternalBuffer->IsHostVisible();
-    }
+        Node.Desc = {ExternalBuffer->GetSize(), ExternalBuffer->GetUsage(),
+                     ExternalBuffer->IsHostVisible(), Name};
+    } else bHasErrors = true;
     Node.InitialState = InitialState;
     Node.FinalState = FinalState;
     const uint32 Index = static_cast<uint32>(Buffers.Num());
     Buffers.Add(std::move(Node));
-    return FRGBufferHandle{Index};
+    return {Index};
 }
 
 void FRenderGraph::AddPass(const LString& Name, FSetupCallback Setup, FExecuteCallback Execute) {
@@ -185,596 +156,318 @@ void FRenderGraph::AddPass(const LString& Name, FSetupCallback Setup, FExecuteCa
     FPassNode Pass;
     Pass.Name = Name;
     Pass.Execute = std::move(Execute);
-    const uint32 PassIndex = static_cast<uint32>(Passes.Num());
+    const uint32 Index = static_cast<uint32>(Passes.Num());
     Passes.Add(std::move(Pass));
     if (Setup) {
-        FRGPassBuilder Builder(*this, PassIndex);
+        FRGPassBuilder Builder(*this, Index);
         Setup(Builder);
     }
 }
 
 void FRenderGraph::RecordAccess(uint32 PassIndex, bool bIsTexture, bool bIsWrite,
                                 uint32 ResourceIndex, EResourceState State) {
-    if (PassIndex >= static_cast<uint32>(Passes.Num())) {
-        return;
-    }
-    if (bIsTexture && ResourceIndex >= static_cast<uint32>(Textures.Num())) {
-        return;
-    }
-    if (!bIsTexture && ResourceIndex >= static_cast<uint32>(Buffers.Num())) {
+    if (PassIndex >= static_cast<uint32>(Passes.Num()) || State == EResourceState::Undefined ||
+        ResourceIndex >= static_cast<uint32>(bIsTexture ? Textures.Num() : Buffers.Num())) {
+        bHasErrors = true;
         return;
     }
     FPassNode& Pass = Passes[static_cast<int32>(PassIndex)];
-    for (int32 I = 0; I < Pass.Accesses.Num(); ++I) {
-        FResourceAccess& Existing = Pass.Accesses[I];
-        if (Existing.bIsTexture == bIsTexture && Existing.ResourceIndex == ResourceIndex) {
-            Existing.bIsWrite = Existing.bIsWrite || bIsWrite;
-            Existing.RequiredState = State;
+    for (auto& Access : Pass.Accesses) {
+        if (Access.bIsTexture == bIsTexture && Access.ResourceIndex == ResourceIndex) {
+            if (Access.RequiredState != State) bHasErrors = true;
+            Access.bIsWrite |= bIsWrite;
+            Access.bIsRead |= !bIsWrite;
             return;
         }
     }
     FResourceAccess Access;
     Access.bIsTexture = bIsTexture;
     Access.bIsWrite = bIsWrite;
+    Access.bIsRead = !bIsWrite;
     Access.ResourceIndex = ResourceIndex;
     Access.RequiredState = State;
     Pass.Accesses.Add(Access);
 }
 
 bool FRenderGraph::Compile() {
+    bCompiled = false;
     SortedPassIndices.Empty();
     CompiledPassNames.Empty();
     FinalBarriers.Empty();
     TransientAllocations.Empty();
-    Stats = FRGCompileStats{};
-    bCompiled = false;
-
-    const int32 NumPasses = Passes.Num();
-    Stats.TotalPasses = static_cast<uint32>(NumPasses);
-
-    for (int32 I = 0; I < NumPasses; ++I) {
-        Passes[I].PreBarriers.Empty();
-        Passes[I].bCulled = false;
-    }
-    for (int32 I = 0; I < Textures.Num(); ++I) {
-        Textures[I].FirstPassOrder = -1;
-        Textures[I].LastPassOrder = -1;
-        Textures[I].TransientAllocIndex = -1;
-        Textures[I].AliasTarget = nullptr;
-    }
-    for (int32 I = 0; I < Buffers.Num(); ++I) {
-        Buffers[I].FirstPassOrder = -1;
-        Buffers[I].LastPassOrder = -1;
-        Buffers[I].TransientAllocIndex = -1;
-        Buffers[I].AliasTarget = nullptr;
-    }
-
-    if (NumPasses == 0) {
-        bCompiled = true;
-        return true;
-    }
-
-    // Build pass DAG from resource read/write hazards in declaration order.
-    TArray<TArray<int32>> Edges;
-    Edges.SetNum(NumPasses);
-    TArray<int32> InDegree;
-    InDegree.SetNum(NumPasses);
-
-    auto AddEdge = [&](int32 From, int32 To) {
-        if (From < 0 || From == To) {
-            return;
-        }
-        TArray<int32>& Out = Edges[From];
-        for (int32 K = 0; K < Out.Num(); ++K) {
-            if (Out[K] == To) {
-                return;
-            }
-        }
-        Out.Add(To);
-        ++InDegree[To];
-    };
-
-    TArray<int32> TexLastWriter;
-    TexLastWriter.SetNum(Textures.Num());
-    for (int32 I = 0; I < TexLastWriter.Num(); ++I) TexLastWriter[I] = -1;
-
-    TArray<TArray<int32>> TexReadersSinceWrite;
-    TexReadersSinceWrite.SetNum(Textures.Num());
-
-    TArray<int32> BufLastWriter;
-    BufLastWriter.SetNum(Buffers.Num());
-    for (int32 I = 0; I < BufLastWriter.Num(); ++I) BufLastWriter[I] = -1;
-
-    TArray<TArray<int32>> BufReadersSinceWrite;
-    BufReadersSinceWrite.SetNum(Buffers.Num());
-
-    for (int32 P = 0; P < NumPasses; ++P) {
-        const FPassNode& Pass = Passes[P];
-        for (int32 A = 0; A < Pass.Accesses.Num(); ++A) {
-            const FResourceAccess& Access = Pass.Accesses[A];
-            if (Access.bIsTexture) {
-                const int32 ResIdx = static_cast<int32>(Access.ResourceIndex);
-                if (Access.bIsWrite) {
-                    AddEdge(TexLastWriter[ResIdx], P);
-                    for (int32 R = 0; R < TexReadersSinceWrite[ResIdx].Num(); ++R) {
-                        AddEdge(TexReadersSinceWrite[ResIdx][R], P);
-                    }
-                    TexLastWriter[ResIdx] = P;
-                    TexReadersSinceWrite[ResIdx].Empty();
-                } else {
-                    AddEdge(TexLastWriter[ResIdx], P);
-                    TexReadersSinceWrite[ResIdx].Add(P);
-                }
-            } else {
-                const int32 ResIdx = static_cast<int32>(Access.ResourceIndex);
-                if (Access.bIsWrite) {
-                    AddEdge(BufLastWriter[ResIdx], P);
-                    for (int32 R = 0; R < BufReadersSinceWrite[ResIdx].Num(); ++R) {
-                        AddEdge(BufReadersSinceWrite[ResIdx][R], P);
-                    }
-                    BufLastWriter[ResIdx] = P;
-                    BufReadersSinceWrite[ResIdx].Empty();
-                } else {
-                    AddEdge(BufLastWriter[ResIdx], P);
-                    BufReadersSinceWrite[ResIdx].Add(P);
-                }
-            }
-        }
-    }
-
-    // Dead-pass culling: keep passes with side effects or writing imported resources, and their producers.
-    TArray<bool> LivePass;
-    LivePass.SetNum(NumPasses);
-    TArray<int32> Worklist;
-    for (int32 P = 0; P < NumPasses; ++P) {
-        bool bKeep = Passes[P].bSideEffect;
-        if (!bKeep) {
-            for (int32 A = 0; A < Passes[P].Accesses.Num(); ++A) {
-                const FResourceAccess& Access = Passes[P].Accesses[A];
-                if (!Access.bIsWrite) {
-                    continue;
-                }
-                if (Access.bIsTexture && Textures[static_cast<int32>(Access.ResourceIndex)].bImported) {
-                    bKeep = true;
-                    break;
-                }
-                if (!Access.bIsTexture && Buffers[static_cast<int32>(Access.ResourceIndex)].bImported) {
-                    bKeep = true;
-                    break;
-                }
-            }
-        }
-        if (bKeep) {
-            LivePass[P] = true;
-            Worklist.Add(P);
-        }
-    }
-
-    // Build reverse dependency edges for backward liveness propagation.
-    TArray<TArray<int32>> ReverseEdges;
-    ReverseEdges.SetNum(NumPasses);
-    for (int32 U = 0; U < NumPasses; ++U) {
-        for (int32 K = 0; K < Edges[U].Num(); ++K) {
-            ReverseEdges[Edges[U][K]].Add(U);
-        }
-    }
-    for (int32 Cursor = 0; Cursor < Worklist.Num(); ++Cursor) {
-        const int32 PassIdx = Worklist[Cursor];
-        for (int32 K = 0; K < ReverseEdges[PassIdx].Num(); ++K) {
-            const int32 Producer = ReverseEdges[PassIdx][K];
-            if (!LivePass[Producer]) {
-                LivePass[Producer] = true;
-                Worklist.Add(Producer);
-            }
-        }
-    }
-
-    // Topological sort (Kahn's algorithm preserving declaration order tie-breaking).
-    TArray<int32> Ready;
-    for (int32 P = 0; P < NumPasses; ++P) {
-        if (InDegree[P] == 0) {
-            Ready.Add(P);
-        }
-    }
-
-    TArray<uint32> TopoOrder;
-    for (int32 Cursor = 0; Cursor < Ready.Num(); ++Cursor) {
-        // Pick smallest index among ready items to keep order deterministic.
-        int32 BestSlot = Cursor;
-        for (int32 J = Cursor + 1; J < Ready.Num(); ++J) {
-            if (Ready[J] < Ready[BestSlot]) {
-                BestSlot = J;
-            }
-        }
-        if (BestSlot != Cursor) {
-            const int32 Tmp = Ready[Cursor];
-            Ready[Cursor] = Ready[BestSlot];
-            Ready[BestSlot] = Tmp;
-        }
-        const int32 U = Ready[Cursor];
-        TopoOrder.Add(static_cast<uint32>(U));
-        for (int32 K = 0; K < Edges[U].Num(); ++K) {
-            const int32 V = Edges[U][K];
-            if (--InDegree[V] == 0) {
-                Ready.Add(V);
-            }
-        }
-    }
-
-    if (TopoOrder.Num() != NumPasses) {
-        LOG(LogRHI, Error, "RenderGraph compilation failed: cycle detected");
+    Stats = {};
+    Stats.TotalPasses = static_cast<uint32>(Passes.Num());
+    if (bHasErrors) {
+        LOG(LogRHI, Error, "RenderGraph has invalid resources, handles or conflicting pass states");
         return false;
     }
+    for (auto& Pass : Passes) {
+        Pass.PreBarriers.Empty();
+        Pass.bCulled = false;
+    }
+    for (auto& Tex : Textures) {
+        Tex.FirstPassOrder = Tex.LastPassOrder = Tex.TransientAllocIndex = Tex.PhysicalIndex = -1;
+        Tex.OwnedTransient.reset();
+    }
+    for (auto& Buf : Buffers) {
+        Buf.FirstPassOrder = Buf.LastPassOrder = Buf.TransientAllocIndex = Buf.PhysicalIndex = -1;
+        Buf.OwnedTransient.reset();
+    }
 
-    for (int32 I = 0; I < TopoOrder.Num(); ++I) {
-        const uint32 PassIdx = TopoOrder[I];
-        if (LivePass[static_cast<int32>(PassIdx)]) {
-            SortedPassIndices.Add(PassIdx);
-            CompiledPassNames.Add(Passes[static_cast<int32>(PassIdx)].Name);
-        } else {
-            Passes[static_cast<int32>(PassIdx)].bCulled = true;
-            ++Stats.CulledPasses;
+    const int32 Count = Passes.Num();
+    TArray<TArray<int32>> Edges;
+    TArray<TArray<int32>> Producers;
+    TArray<bool> Live;
+    Edges.SetNum(Count);
+    Producers.SetNum(Count);
+    Live.SetNum(Count);
+    auto AddEdge = [&](int32 From, int32 To, bool bDataDependency) {
+        if (From < 0 || From == To) return;
+        if (!Edges[From].Contains(To)) Edges[From].Add(To);
+        if (bDataDependency && !Producers[To].Contains(From)) Producers[To].Add(From);
+    };
+
+    // Writers define successive versions. A transient read before the first writer
+    // consumes that first version, allowing producer declarations after consumers.
+    auto BuildDependencies = [&](bool bTexture, int32 Resource, bool bImported,
+                                 EResourceState InitialState) {
+        TArray<int32> Writers;
+        TArray<int32> Readers;
+        for (int32 P = 0; P < Count; ++P) {
+            for (const auto& Access : Passes[P].Accesses) {
+                if (Access.bIsTexture == bTexture &&
+                    Access.ResourceIndex == static_cast<uint32>(Resource)) {
+                    if (Access.bIsWrite) Writers.Add(P);
+                    if (Access.bIsRead) Readers.Add(P);
+                }
+            }
         }
+        for (int32 W = 1; W < Writers.Num(); ++W) AddEdge(Writers[W - 1], Writers[W], false);
+        if (bImported && !Writers.IsEmpty()) Live[Writers.Last()] = true;
+        for (const int32 Reader : Readers) {
+            int32 Version = -1;
+            for (int32 W = 0; W < Writers.Num() && Writers[W] < Reader; ++W) Version = W;
+            if (Version < 0 && (!bImported || InitialState == EResourceState::Undefined)) {
+                if (Writers.IsEmpty() || Writers[0] == Reader) {
+                    LOG(LogRHI, Error, "RenderGraph reads an uninitialized resource");
+                    return false;
+                }
+                Version = 0;
+            }
+            if (Version >= 0) AddEdge(Writers[Version], Reader, true);
+            if (Version + 1 < Writers.Num()) AddEdge(Reader, Writers[Version + 1], false);
+        }
+        return true;
+    };
+    for (int32 I = 0; I < Textures.Num(); ++I)
+        if (!BuildDependencies(true, I, Textures[I].bImported, Textures[I].InitialState)) return false;
+    for (int32 I = 0; I < Buffers.Num(); ++I)
+        if (!BuildDependencies(false, I, Buffers[I].bImported, Buffers[I].InitialState)) return false;
+
+    TArray<int32> Work;
+    for (int32 P = 0; P < Count; ++P) {
+        Live[P] = Live[P] || Passes[P].bSideEffect;
+        if (Live[P]) Work.Add(P);
     }
-    Stats.ExecutedPasses = static_cast<uint32>(SortedPassIndices.Num());
-
-    // Track resource states across sorted live passes to synthesize barriers and lifetimes.
-    TArray<EResourceState> TexStates;
-    TexStates.SetNum(Textures.Num());
-    for (int32 I = 0; I < Textures.Num(); ++I) {
-        TexStates[I] = Textures[I].bImported ? Textures[I].InitialState : EResourceState::Undefined;
-    }
-
-    TArray<EResourceState> BufStates;
-    BufStates.SetNum(Buffers.Num());
-    for (int32 I = 0; I < Buffers.Num(); ++I) {
-        BufStates[I] = Buffers[I].bImported ? Buffers[I].InitialState : EResourceState::Undefined;
-    }
-
-    for (int32 Order = 0; Order < SortedPassIndices.Num(); ++Order) {
-        FPassNode& Pass = Passes[static_cast<int32>(SortedPassIndices[Order])];
-        for (int32 A = 0; A < Pass.Accesses.Num(); ++A) {
-            const FResourceAccess& Access = Pass.Accesses[A];
-            if (Access.bIsTexture) {
-                const int32 Idx = static_cast<int32>(Access.ResourceIndex);
-                FTextureNode& Tex = Textures[Idx];
-                if (Tex.FirstPassOrder < 0) {
-                    Tex.FirstPassOrder = Order;
-                }
-                Tex.LastPassOrder = Order;
-
-                if (TexStates[Idx] != Access.RequiredState) {
-                    FRHIBarrier Barrier;
-                    Barrier.Texture = Tex.bImported ? Tex.ImportedPtr : nullptr;
-                    Barrier.Before = TexStates[Idx];
-                    Barrier.After = Access.RequiredState;
-                    // Store resource index in Buffer pointer temporarily? No — resolve dynamically or
-                    // store target in PreBarriers when pointer is known; for transient textures we
-                    // patch the pointer right after allocation in Execute().
-                    Pass.PreBarriers.Add(Barrier);
-                    TexStates[Idx] = Access.RequiredState;
-                    ++Stats.SynthesizedBarriers;
-                }
-            } else {
-                const int32 Idx = static_cast<int32>(Access.ResourceIndex);
-                FBufferNode& Buf = Buffers[Idx];
-                if (Buf.FirstPassOrder < 0) {
-                    Buf.FirstPassOrder = Order;
-                }
-                Buf.LastPassOrder = Order;
-
-                if (BufStates[Idx] != Access.RequiredState) {
-                    FRHIBarrier Barrier;
-                    Barrier.Buffer = Buf.bImported ? Buf.ImportedPtr : nullptr;
-                    Barrier.Before = BufStates[Idx];
-                    Barrier.After = Access.RequiredState;
-                    Pass.PreBarriers.Add(Barrier);
-                    BufStates[Idx] = Access.RequiredState;
-                    ++Stats.SynthesizedBarriers;
-                }
+    for (int32 Cursor = 0; Cursor < Work.Num(); ++Cursor) {
+        for (const int32 Producer : Producers[Work[Cursor]]) {
+            if (!Live[Producer]) {
+                Live[Producer] = true;
+                Work.Add(Producer);
             }
         }
     }
 
-    for (int32 I = 0; I < Textures.Num(); ++I) {
-        if (Textures[I].bImported && Textures[I].FinalState != EResourceState::Undefined &&
-            TexStates[I] != Textures[I].FinalState) {
-            FRHIBarrier Barrier;
-            Barrier.Texture = Textures[I].ImportedPtr;
-            Barrier.Before = TexStates[I];
-            Barrier.After = Textures[I].FinalState;
-            FinalBarriers.Add(Barrier);
-            ++Stats.SynthesizedBarriers;
+    TArray<int32> InDegree;
+    InDegree.SetNum(Count);
+    for (int32 P = 0; P < Count; ++P) {
+        Passes[P].bCulled = !Live[P];
+        if (!Live[P]) { ++Stats.CulledPasses; continue; }
+        for (const int32 To : Edges[P]) if (Live[To]) ++InDegree[To];
+    }
+    // Stable Kahn sort over live passes only.
+    while (SortedPassIndices.Num() < Work.Num()) {
+        int32 Next = -1;
+        for (int32 P = 0; P < Count; ++P) {
+            if (Live[P] && InDegree[P] == 0) { Next = P; break; }
+        }
+        if (Next < 0) {
+            LOG(LogRHI, Error, "RenderGraph compilation failed: cycle detected");
+            return false;
+        }
+        InDegree[Next] = -1;
+        SortedPassIndices.Add(static_cast<uint32>(Next));
+        CompiledPassNames.Add(Passes[Next].Name);
+        for (const int32 To : Edges[Next]) if (Live[To]) --InDegree[To];
+    }
+    Stats.ExecutedPasses = static_cast<uint32>(SortedPassIndices.Num());
+    for (int32 Order = 0; Order < SortedPassIndices.Num(); ++Order) {
+        for (const auto& Access : Passes[static_cast<int32>(SortedPassIndices[Order])].Accesses) {
+            auto SetLifetime = [Order](auto& Node) {
+                if (Node.FirstPassOrder < 0) Node.FirstPassOrder = Order;
+                Node.LastPassOrder = Order;
+            };
+            if (Access.bIsTexture) SetLifetime(Textures[static_cast<int32>(Access.ResourceIndex)]);
+            else SetLifetime(Buffers[static_cast<int32>(Access.ResourceIndex)]);
         }
     }
-
-    for (int32 I = 0; I < Buffers.Num(); ++I) {
-        if (Buffers[I].bImported && Buffers[I].FinalState != EResourceState::Undefined &&
-            BufStates[I] != Buffers[I].FinalState) {
-            FRHIBarrier Barrier;
-            Barrier.Buffer = Buffers[I].ImportedPtr;
-            Barrier.Before = BufStates[I];
-            Barrier.After = Buffers[I].FinalState;
-            FinalBarriers.Add(Barrier);
-            ++Stats.SynthesizedBarriers;
-        }
-    }
-
     ComputeAliasing();
+    ComputeBarriers();
     bCompiled = true;
     return true;
 }
 
 void FRenderGraph::ComputeAliasing() {
-    TArray<FMemoryInterval> PlacedTexIntervals;
-    TArray<FMemoryInterval> PlacedBufIntervals;
-    uint64 TexPeakBytes = 0;
-    uint64 BufPeakBytes = 0;
-
-    // Pool index 0 = transient textures, pool index 1 = transient buffers.
-    for (int32 I = 0; I < Textures.Num(); ++I) {
-        FTextureNode& Tex = Textures[I];
-        if (Tex.bImported || Tex.FirstPassOrder < 0) {
-            continue;
+    // Each slot owns one physical resource. Check every occupant of a candidate
+    // slot; checking only its original owner can alias two overlapping successors.
+    auto Place = [&](auto& Nodes, bool bTexture, uint32 Pool) {
+        uint64 Peak = 0;
+        for (int32 I = 0; I < Nodes.Num(); ++I) {
+            auto& Node = Nodes[I];
+            Node.PhysicalIndex = I;
+            if (Node.bImported || Node.FirstPassOrder < 0) continue;
+            int32 Owner = -1;
+            for (int32 Candidate = 0; Candidate < I; ++Candidate) {
+                if (Nodes[Candidate].bImported || Nodes[Candidate].FirstPassOrder < 0 ||
+                    Nodes[Candidate].PhysicalIndex != Candidate ||
+                    !SameLayout(Node.Desc, Nodes[Candidate].Desc)) continue;
+                bool bConflict = false;
+                for (int32 Prev = Candidate; Prev < I; ++Prev) {
+                    if (Nodes[Prev].PhysicalIndex == Candidate &&
+                        IntervalsOverlap(Node.FirstPassOrder, Node.LastPassOrder,
+                                         Nodes[Prev].FirstPassOrder, Nodes[Prev].LastPassOrder)) {
+                        bConflict = true;
+                        break;
+                    }
+                }
+                if (!bConflict) { Owner = Candidate; break; }
+            }
+            FRGTransientAllocationInfo Info;
+            Info.Name = Node.Name;
+            Info.bIsTexture = bTexture;
+            Info.FirstPassIndex = static_cast<uint32>(Node.FirstPassOrder);
+            Info.LastPassIndex = static_cast<uint32>(Node.LastPassOrder);
+            Info.AliasPoolIndex = Pool;
+            Info.SizeBytes = Node.SizeBytes;
+            if (Owner >= 0) {
+                Node.PhysicalIndex = Owner;
+                Info.OffsetBytes = TransientAllocations[Nodes[Owner].TransientAllocIndex].OffsetBytes;
+            } else {
+                Info.OffsetBytes = Peak;
+                Peak += Node.SizeBytes;
+            }
+            Node.TransientAllocIndex = TransientAllocations.Num();
+            TransientAllocations.Add(std::move(Info));
+            ++Stats.TransientResourceCount;
+            Stats.UnaliasedTransientBytes += Node.SizeBytes;
         }
-        const uint32 FirstP = static_cast<uint32>(Tex.FirstPassOrder);
-        const uint32 LastP = static_cast<uint32>(Tex.LastPassOrder);
-        const uint64 Offset = FindFirstFitOffset(PlacedTexIntervals, FirstP, LastP, Tex.SizeBytes, 256);
+        Stats.AliasedTransientBytes += Peak;
+        if (Peak > 0) ++Stats.AliasPoolCount;
+    };
+    Place(Textures, true, 0);
+    Place(Buffers, false, 1);
+}
 
-        FMemoryInterval Interval;
-        Interval.FirstPass = FirstP;
-        Interval.LastPass = LastP;
-        Interval.Offset = Offset;
-        Interval.Size = Tex.SizeBytes;
-        PlacedTexIntervals.Add(Interval);
-
-        if (Offset + Tex.SizeBytes > TexPeakBytes) {
-            TexPeakBytes = Offset + Tex.SizeBytes;
+void FRenderGraph::ComputeBarriers() {
+    auto Track = [&](auto& Nodes, bool bTexture) {
+        TArray<EResourceState> States;
+        TArray<bool> Writes;
+        States.SetNum(Nodes.Num());
+        Writes.SetNum(Nodes.Num());
+        for (int32 I = 0; I < Nodes.Num(); ++I)
+            States[I] = Nodes[I].bImported ? Nodes[I].InitialState : EResourceState::Undefined;
+        for (const uint32 P : SortedPassIndices) {
+            auto& Pass = Passes[static_cast<int32>(P)];
+            for (const auto& Access : Pass.Accesses) {
+                if (Access.bIsTexture != bTexture) continue;
+                const int32 Physical = Nodes[static_cast<int32>(Access.ResourceIndex)].PhysicalIndex;
+                const EResourceState Before = States[Physical];
+                if (Before != Access.RequiredState ||
+                    (Before != EResourceState::Undefined && (Writes[Physical] || Access.bIsWrite))) {
+                    Pass.PreBarriers.Add({bTexture, Access.ResourceIndex, Before, Access.RequiredState});
+                    ++Stats.SynthesizedBarriers;
+                }
+                States[Physical] = Access.RequiredState;
+                Writes[Physical] = Access.bIsWrite;
+            }
         }
-
-        FRGTransientAllocationInfo Info;
-        Info.Name = Tex.Name;
-        Info.bIsTexture = true;
-        Info.FirstPassIndex = FirstP;
-        Info.LastPassIndex = LastP;
-        Info.AliasPoolIndex = 0;
-        Info.OffsetBytes = Offset;
-        Info.SizeBytes = Tex.SizeBytes;
-        Tex.TransientAllocIndex = TransientAllocations.Num();
-        TransientAllocations.Add(std::move(Info));
-
-        ++Stats.TransientResourceCount;
-        Stats.UnaliasedTransientBytes += Tex.SizeBytes;
-    }
-
-    for (int32 I = 0; I < Buffers.Num(); ++I) {
-        FBufferNode& Buf = Buffers[I];
-        if (Buf.bImported || Buf.FirstPassOrder < 0) {
-            continue;
+        for (int32 I = 0; I < Nodes.Num(); ++I) {
+            if (Nodes[I].bImported && Nodes[I].FirstPassOrder >= 0 &&
+                Nodes[I].FinalState != EResourceState::Undefined && States[I] != Nodes[I].FinalState) {
+                FinalBarriers.Add({bTexture, static_cast<uint32>(I), States[I], Nodes[I].FinalState});
+                ++Stats.SynthesizedBarriers;
+            }
         }
-        const uint32 FirstP = static_cast<uint32>(Buf.FirstPassOrder);
-        const uint32 LastP = static_cast<uint32>(Buf.LastPassOrder);
-        const uint64 Offset = FindFirstFitOffset(PlacedBufIntervals, FirstP, LastP, Buf.SizeBytes, 256);
-
-        FMemoryInterval Interval;
-        Interval.FirstPass = FirstP;
-        Interval.LastPass = LastP;
-        Interval.Offset = Offset;
-        Interval.Size = Buf.SizeBytes;
-        PlacedBufIntervals.Add(Interval);
-
-        if (Offset + Buf.SizeBytes > BufPeakBytes) {
-            BufPeakBytes = Offset + Buf.SizeBytes;
-        }
-
-        FRGTransientAllocationInfo Info;
-        Info.Name = Buf.Name;
-        Info.bIsTexture = false;
-        Info.FirstPassIndex = FirstP;
-        Info.LastPassIndex = LastP;
-        Info.AliasPoolIndex = 1;
-        Info.OffsetBytes = Offset;
-        Info.SizeBytes = Buf.SizeBytes;
-        Buf.TransientAllocIndex = TransientAllocations.Num();
-        TransientAllocations.Add(std::move(Info));
-
-        ++Stats.TransientResourceCount;
-        Stats.UnaliasedTransientBytes += Buf.SizeBytes;
-    }
-
-    Stats.AliasedTransientBytes = TexPeakBytes + BufPeakBytes;
-    Stats.AliasPoolCount = (TexPeakBytes > 0 ? 1u : 0u) + (BufPeakBytes > 0 ? 1u : 0u);
+    };
+    Track(Textures, true);
+    Track(Buffers, false);
 }
 
 bool FRenderGraph::Execute(IRHIDevice& Device, IRHICommandList& CommandList) {
-    if (!bCompiled && !Compile()) {
-        return false;
-    }
-
-    // Allocate or alias transient resources before executing passes.
+    if (!bCompiled && !Compile()) return false;
     for (int32 I = 0; I < Textures.Num(); ++I) {
-        FTextureNode& Tex = Textures[I];
-        if (Tex.bImported || Tex.FirstPassOrder < 0) {
-            continue;
-        }
-        IRHITexture* Reused = nullptr;
-        for (int32 Prev = 0; Prev < I; ++Prev) {
-            const FTextureNode& Candidate = Textures[Prev];
-            if (Candidate.bImported || Candidate.FirstPassOrder < 0) {
-                continue;
-            }
-            if (!IntervalsOverlap(static_cast<uint32>(Tex.FirstPassOrder),
-                                  static_cast<uint32>(Tex.LastPassOrder),
-                                  static_cast<uint32>(Candidate.FirstPassOrder),
-                                  static_cast<uint32>(Candidate.LastPassOrder)) &&
-                SameTransientTextureLayout(Tex.Desc, Candidate.Desc)) {
-                Reused = Candidate.OwnedTransient ? Candidate.OwnedTransient.get()
-                                                  : Candidate.AliasTarget;
-                if (Reused != nullptr) {
-                    break;
-                }
-            }
-        }
-        if (Reused != nullptr) {
-            Tex.AliasTarget = Reused;
-        } else {
-            Tex.OwnedTransient = Device.CreateTexture(Tex.Desc);
-            if (!Tex.OwnedTransient) {
-                LOG(LogRHI, Error, "RenderGraph failed to allocate transient texture '%s'",
-                    *Tex.Name);
-                return false;
-            }
+        auto& Node = Textures[I];
+        if (!Node.bImported && Node.FirstPassOrder >= 0 && Node.PhysicalIndex == I &&
+            !Node.OwnedTransient) {
+            Node.OwnedTransient = Device.CreateTexture(Node.Desc);
+            if (!Node.OwnedTransient) return false;
         }
     }
-
     for (int32 I = 0; I < Buffers.Num(); ++I) {
-        FBufferNode& Buf = Buffers[I];
-        if (Buf.bImported || Buf.FirstPassOrder < 0) {
-            continue;
-        }
-        IRHIBuffer* Reused = nullptr;
-        for (int32 Prev = 0; Prev < I; ++Prev) {
-            const FBufferNode& Candidate = Buffers[Prev];
-            if (Candidate.bImported || Candidate.FirstPassOrder < 0) {
-                continue;
-            }
-            if (!IntervalsOverlap(static_cast<uint32>(Buf.FirstPassOrder),
-                                  static_cast<uint32>(Buf.LastPassOrder),
-                                  static_cast<uint32>(Candidate.FirstPassOrder),
-                                  static_cast<uint32>(Candidate.LastPassOrder)) &&
-                SameTransientBufferLayout(Buf.Desc, Candidate.Desc)) {
-                Reused = Candidate.OwnedTransient ? Candidate.OwnedTransient.get()
-                                                  : Candidate.AliasTarget;
-                if (Reused != nullptr) {
-                    break;
-                }
-            }
-        }
-        if (Reused != nullptr) {
-            Buf.AliasTarget = Reused;
-        } else {
-            Buf.OwnedTransient = Device.CreateBuffer(Buf.Desc);
-            if (!Buf.OwnedTransient) {
-                LOG(LogRHI, Error, "RenderGraph failed to allocate transient buffer '%s'",
-                    *Buf.Name);
-                return false;
-            }
+        auto& Node = Buffers[I];
+        if (!Node.bImported && Node.FirstPassOrder >= 0 && Node.PhysicalIndex == I &&
+            !Node.OwnedTransient) {
+            Node.OwnedTransient = Device.CreateBuffer(Node.Desc);
+            if (!Node.OwnedTransient) return false;
         }
     }
-
-    // Track per-resource state during execution so transient resources resolve cleanly.
-    TArray<EResourceState> TexStates;
-    TexStates.SetNum(Textures.Num());
-    for (int32 I = 0; I < Textures.Num(); ++I) {
-        TexStates[I] = Textures[I].bImported ? Textures[I].InitialState : EResourceState::Undefined;
-    }
-    TArray<EResourceState> BufStates;
-    BufStates.SetNum(Buffers.Num());
-    for (int32 I = 0; I < Buffers.Num(); ++I) {
-        BufStates[I] = Buffers[I].bImported ? Buffers[I].InitialState : EResourceState::Undefined;
-    }
-
-    FRGPassContext Context(*this);
-    for (int32 Order = 0; Order < SortedPassIndices.Num(); ++Order) {
-        const FPassNode& Pass = Passes[static_cast<int32>(SortedPassIndices[Order])];
-        CommandList.BeginDebugMarker(*Pass.Name);
-
+    auto Emit = [&](const TArray<FBarrierOp>& Ops) {
         TArray<FRHIBarrier> Barriers;
-        for (int32 A = 0; A < Pass.Accesses.Num(); ++A) {
-            const FResourceAccess& Access = Pass.Accesses[A];
-            if (Access.bIsTexture) {
-                const int32 Idx = static_cast<int32>(Access.ResourceIndex);
-                if (TexStates[Idx] != Access.RequiredState) {
-                    FRHIBarrier Barrier;
-                    Barrier.Texture = ResolveTexture(Access.ResourceIndex);
-                    Barrier.Before = TexStates[Idx];
-                    Barrier.After = Access.RequiredState;
-                    if (Barrier.Texture != nullptr) {
-                        Barriers.Add(Barrier);
-                    }
-                    TexStates[Idx] = Access.RequiredState;
-                }
-            } else {
-                const int32 Idx = static_cast<int32>(Access.ResourceIndex);
-                if (BufStates[Idx] != Access.RequiredState) {
-                    FRHIBarrier Barrier;
-                    Barrier.Buffer = ResolveBuffer(Access.ResourceIndex);
-                    Barrier.Before = BufStates[Idx];
-                    Barrier.After = Access.RequiredState;
-                    if (Barrier.Buffer != nullptr) {
-                        Barriers.Add(Barrier);
-                    }
-                    BufStates[Idx] = Access.RequiredState;
-                }
-            }
+        for (const auto& Op : Ops) {
+            FRHIBarrier B;
+            if (Op.bIsTexture) B.Texture = ResolveTexture(Op.ResourceIndex);
+            else B.Buffer = ResolveBuffer(Op.ResourceIndex);
+            B.Before = Op.Before;
+            B.After = Op.After;
+            Barriers.Add(B);
         }
-
-        if (Barriers.Num() > 0) {
+        if (!Barriers.IsEmpty())
             CommandList.ResourceBarrier(Barriers.GetData(), static_cast<uint32>(Barriers.Num()));
-        }
-
-        if (Pass.Execute) {
-            Pass.Execute(Context, CommandList);
-        }
+    };
+    FRGPassContext Context(*this);
+    for (const uint32 P : SortedPassIndices) {
+        const auto& Pass = Passes[static_cast<int32>(P)];
+        CommandList.BeginDebugMarker(*Pass.Name);
+        Emit(Pass.PreBarriers);
+        if (Pass.Execute) Pass.Execute(Context, CommandList);
         CommandList.EndDebugMarker();
     }
-
-    if (FinalBarriers.Num() > 0) {
-        CommandList.ResourceBarrier(FinalBarriers.GetData(),
-                                    static_cast<uint32>(FinalBarriers.Num()));
-    }
-
+    Emit(FinalBarriers);
     return true;
 }
 
-const FRGTransientAllocationInfo* FRenderGraph::FindTransientAllocation(
-    FRGTextureHandle Handle) const {
-    if (Handle.Index >= static_cast<uint32>(Textures.Num())) {
-        return nullptr;
-    }
-    const int32 AllocIdx = Textures[static_cast<int32>(Handle.Index)].TransientAllocIndex;
-    if (AllocIdx < 0 || AllocIdx >= TransientAllocations.Num()) {
-        return nullptr;
-    }
-    return &TransientAllocations[AllocIdx];
+const FRGTransientAllocationInfo* FRenderGraph::FindTransientAllocation(FRGTextureHandle Handle) const {
+    if (Handle.Index >= static_cast<uint32>(Textures.Num())) return nullptr;
+    const int32 Index = Textures[static_cast<int32>(Handle.Index)].TransientAllocIndex;
+    return Index >= 0 ? &TransientAllocations[Index] : nullptr;
 }
 
-const FRGTransientAllocationInfo* FRenderGraph::FindTransientAllocation(
-    FRGBufferHandle Handle) const {
-    if (Handle.Index >= static_cast<uint32>(Buffers.Num())) {
-        return nullptr;
-    }
-    const int32 AllocIdx = Buffers[static_cast<int32>(Handle.Index)].TransientAllocIndex;
-    if (AllocIdx < 0 || AllocIdx >= TransientAllocations.Num()) {
-        return nullptr;
-    }
-    return &TransientAllocations[AllocIdx];
+const FRGTransientAllocationInfo* FRenderGraph::FindTransientAllocation(FRGBufferHandle Handle) const {
+    if (Handle.Index >= static_cast<uint32>(Buffers.Num())) return nullptr;
+    const int32 Index = Buffers[static_cast<int32>(Handle.Index)].TransientAllocIndex;
+    return Index >= 0 ? &TransientAllocations[Index] : nullptr;
 }
 
 IRHITexture* FRenderGraph::ResolveTexture(uint32 Index) const {
-    if (Index >= static_cast<uint32>(Textures.Num())) {
-        return nullptr;
-    }
-    const FTextureNode& Node = Textures[static_cast<int32>(Index)];
-    if (Node.bImported) {
-        return Node.ImportedPtr;
-    }
-    if (Node.OwnedTransient) {
-        return Node.OwnedTransient.get();
-    }
-    return Node.AliasTarget;
+    if (Index >= static_cast<uint32>(Textures.Num())) return nullptr;
+    const auto& Node = Textures[static_cast<int32>(Index)];
+    if (Node.bImported) return Node.ImportedPtr;
+    return Node.PhysicalIndex >= 0 ? Textures[Node.PhysicalIndex].OwnedTransient.get() : nullptr;
 }
 
 IRHIBuffer* FRenderGraph::ResolveBuffer(uint32 Index) const {
-    if (Index >= static_cast<uint32>(Buffers.Num())) {
-        return nullptr;
-    }
-    const FBufferNode& Node = Buffers[static_cast<int32>(Index)];
-    if (Node.bImported) {
-        return Node.ImportedPtr;
-    }
-    if (Node.OwnedTransient) {
-        return Node.OwnedTransient.get();
-    }
-    return Node.AliasTarget;
+    if (Index >= static_cast<uint32>(Buffers.Num())) return nullptr;
+    const auto& Node = Buffers[static_cast<int32>(Index)];
+    if (Node.bImported) return Node.ImportedPtr;
+    return Node.PhysicalIndex >= 0 ? Buffers[Node.PhysicalIndex].OwnedTransient.get() : nullptr;
 }

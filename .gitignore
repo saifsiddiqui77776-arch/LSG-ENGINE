@@ -10,3 +10,7 @@ build-rel/
 *.pfx
 *.keystore.base64
 app/src/debug/jniLibs/
+__pycache__/
+*.pyc
+app/src/main/assets/licenses/
+app/src/debug/assets/licenses/

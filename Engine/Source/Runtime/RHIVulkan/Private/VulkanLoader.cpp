@@ -85,7 +85,9 @@ bool FVulkanDispatch::LoadInstance(VkInstance Instance) {
                    "vkGetPhysicalDeviceSurfacePresentModesKHR");
 #if defined(__ANDROID__)
     LoadInstanceFn(GetInstanceProcAddr, Instance, CreateAndroidSurfaceKHR,
-                   "vkCreateAndroidSurfaceKHR");
+                    "vkCreateAndroidSurfaceKHR");
+#elif defined(LSG_VULKAN_XCB)
+    LoadInstanceFn(GetInstanceProcAddr, Instance, CreateXcbSurfaceKHR, "vkCreateXcbSurfaceKHR");
 #endif
 
     LoadInstanceFn(GetInstanceProcAddr, Instance, CreateDebugUtilsMessengerEXT,

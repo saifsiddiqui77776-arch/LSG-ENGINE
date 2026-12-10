@@ -30,6 +30,8 @@ void* FVulkanBuffer::Map() {
         return nullptr;
     }
     if (MappedPtr != nullptr) {
+        if (vmaInvalidateAllocation(Device.GetAllocator(), Allocation, 0, VK_WHOLE_SIZE) != VK_SUCCESS)
+            return nullptr;
         return MappedPtr;
     }
     void* Ptr = nullptr;
@@ -37,6 +39,11 @@ void* FVulkanBuffer::Map() {
         return nullptr;
     }
     bManuallyMapped = true;
+    MappedPtr = Ptr;
+    if (vmaInvalidateAllocation(Device.GetAllocator(), Allocation, 0, VK_WHOLE_SIZE) != VK_SUCCESS) {
+        Unmap();
+        return nullptr;
+    }
     return Ptr;
 }
 
@@ -44,11 +51,13 @@ void FVulkanBuffer::Unmap() {
     if (bManuallyMapped && Allocation != VK_NULL_HANDLE) {
         vmaUnmapMemory(Device.GetAllocator(), Allocation);
         bManuallyMapped = false;
+        MappedPtr = nullptr;
     }
 }
 
 bool FVulkanBuffer::Update(const void* Data, uint64 Size, uint64 Offset) {
-    if (Data == nullptr || Size == 0 || Offset + Size > Desc.Size || !Desc.bHostVisible) {
+    if (Data == nullptr || Size == 0 || Offset > Desc.Size || Size > Desc.Size - Offset ||
+        !Desc.bHostVisible) {
         return false;
     }
     const bool bWasMapped = (MappedPtr != nullptr) || bManuallyMapped;
@@ -57,11 +66,11 @@ bool FVulkanBuffer::Update(const void* Data, uint64 Size, uint64 Offset) {
         return false;
     }
     std::memcpy(static_cast<uint8*>(Base) + Offset, Data, static_cast<size_t>(Size));
-    vmaFlushAllocation(Device.GetAllocator(), Allocation, Offset, Size);
+    const VkResult Result = vmaFlushAllocation(Device.GetAllocator(), Allocation, Offset, Size);
     if (!bWasMapped) {
         Unmap();
     }
-    return true;
+    return Result == VK_SUCCESS;
 }
 
 FVulkanTexture::FVulkanTexture(FVulkanDevice& InDevice, const FTextureDesc& InDesc, VkImage InImage,

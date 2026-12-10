@@ -11,7 +11,8 @@
 namespace {
 
 constexpr uint32 kPipelineCacheMagic = 0x4347534Cu;  // "LSGC"
-constexpr uint32 kPipelineCacheVersion = 1u;
+constexpr uint32 kPipelineCacheVersion = 2u;
+constexpr uint64 kMaxPipelineCacheBytes = 64u * 1024u * 1024u;
 
 struct FPipelineCacheFileHeader {
     uint32 Magic = kPipelineCacheMagic;
@@ -20,7 +21,14 @@ struct FPipelineCacheFileHeader {
     uint32 DeviceId = 0;
     uint8 PipelineCacheUUID[VK_UUID_SIZE] = {};
     uint32 DataSize = 0;
+    uint32 DataHash = 0;
 };
+
+uint32 CacheDataHash(const uint8* Bytes, size_t Count) {
+    uint32 Hash = 2166136261u;
+    for (size_t I = 0; I < Count; ++I) Hash = (Hash ^ Bytes[I]) * 16777619u;
+    return Hash;
+}
 
 VKAPI_ATTR VkBool32 VKAPI_CALL VulkanDebugCallback(
     VkDebugUtilsMessageSeverityFlagBitsEXT Severity, VkDebugUtilsMessageTypeFlagsEXT,
@@ -400,6 +408,13 @@ bool FVulkanDevice::CreateInstance(const FVulkanRHICreateInfo& CreateInfo) {
             LOG(LogRHI, Error, "VK_KHR_android_surface extension missing");
             return false;
         }
+#elif defined(LSG_VULKAN_XCB)
+        if (HasExtension(AvailableExts, VK_KHR_XCB_SURFACE_EXTENSION_NAME)) {
+            EnabledExts.Add(VK_KHR_XCB_SURFACE_EXTENSION_NAME);
+        } else if (CreateInfo.bRequireSurfaceSupport) {
+            LOG(LogRHI, Error, "VK_KHR_xcb_surface extension missing");
+            return false;
+        }
 #endif
     } else if (CreateInfo.bRequireSurfaceSupport) {
         LOG(LogRHI, Error, "VK_KHR_surface extension missing");
@@ -407,6 +422,7 @@ bool FVulkanDevice::CreateInstance(const FVulkanRHICreateInfo& CreateInfo) {
     }
 
     TArray<const char*> EnabledLayers;
+    TArray<VkExtensionProperties> LayerExtensions;
     Capabilities.bValidationEnabled = false;
     bHasDebugUtils = false;
 
@@ -421,15 +437,31 @@ bool FVulkanDevice::CreateInstance(const FVulkanRHICreateInfo& CreateInfo) {
         if (HasLayer(AvailableLayers, "VK_LAYER_KHRONOS_validation")) {
             EnabledLayers.Add("VK_LAYER_KHRONOS_validation");
             Capabilities.bValidationEnabled = true;
+            uint32 LayerExtCount = 0;
+            Vk.EnumerateInstanceExtensionProperties("VK_LAYER_KHRONOS_validation", &LayerExtCount, nullptr);
+            LayerExtensions.SetNum(static_cast<int32>(LayerExtCount));
+            if (LayerExtCount > 0)
+                Vk.EnumerateInstanceExtensionProperties("VK_LAYER_KHRONOS_validation", &LayerExtCount,
+                                                        LayerExtensions.GetData());
         } else {
-            LOG(LogRHI, Warning, "VK_LAYER_KHRONOS_validation not found; running without validation");
+            LOG(LogRHI, Error, "Debug Vulkan requires VK_LAYER_KHRONOS_validation");
+            return false;
         }
     }
 
-    if (HasExtension(AvailableExts, VK_EXT_DEBUG_UTILS_EXTENSION_NAME)) {
+    if (HasExtension(AvailableExts, VK_EXT_DEBUG_UTILS_EXTENSION_NAME) ||
+        HasExtension(LayerExtensions, VK_EXT_DEBUG_UTILS_EXTENSION_NAME)) {
         EnabledExts.Add(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
         bHasDebugUtils = true;
     }
+    if (CreateInfo.bEnableValidation && !bHasDebugUtils) {
+        LOG(LogRHI, Error, "Debug Vulkan requires VK_EXT_debug_utils for validation reporting");
+        return false;
+    }
+    const bool bSyncValidation = Capabilities.bValidationEnabled &&
+        (HasExtension(LayerExtensions, VK_EXT_VALIDATION_FEATURES_EXTENSION_NAME) ||
+         HasExtension(AvailableExts, VK_EXT_VALIDATION_FEATURES_EXTENSION_NAME));
+    if (bSyncValidation) EnabledExts.Add(VK_EXT_VALIDATION_FEATURES_EXTENSION_NAME);
 
     VkApplicationInfo AppInfo{};
     AppInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
@@ -449,6 +481,13 @@ bool FVulkanDevice::CreateInstance(const FVulkanRHICreateInfo& CreateInfo) {
                                   VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
     DebugCreateInfo.pfnUserCallback = VulkanDebugCallback;
     DebugCreateInfo.pUserData = this;
+    const VkValidationFeatureEnableEXT SyncFeature =
+        VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT;
+    VkValidationFeaturesEXT ValidationFeatures{};
+    ValidationFeatures.sType = VK_STRUCTURE_TYPE_VALIDATION_FEATURES_EXT;
+    ValidationFeatures.enabledValidationFeatureCount = 1;
+    ValidationFeatures.pEnabledValidationFeatures = &SyncFeature;
+    if (bSyncValidation) DebugCreateInfo.pNext = &ValidationFeatures;
 
     VkInstanceCreateInfo InstInfo{};
     InstInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
@@ -469,12 +508,16 @@ bool FVulkanDevice::CreateInstance(const FVulkanRHICreateInfo& CreateInfo) {
 
     if (bHasDebugUtils && Capabilities.bValidationEnabled &&
         Vk.CreateDebugUtilsMessengerEXT != nullptr) {
-        Vk.CreateDebugUtilsMessengerEXT(Instance, &DebugCreateInfo, nullptr, &DebugMessenger);
+        DebugCreateInfo.pNext = nullptr;
+        if (Vk.CreateDebugUtilsMessengerEXT(Instance, &DebugCreateInfo, nullptr, &DebugMessenger) != VK_SUCCESS)
+            return false;
+    } else if (Capabilities.bValidationEnabled) {
+        return false;
     }
     return true;
 }
 
-bool FVulkanDevice::SelectPhysicalDevice(bool) {
+bool FVulkanDevice::SelectPhysicalDevice(bool bRequireSurfaceSupport) {
     uint32 Count = 0;
     Vk.EnumeratePhysicalDevices(Instance, &Count, nullptr);
     if (Count == 0) {
@@ -497,6 +540,15 @@ bool FVulkanDevice::SelectPhysicalDevice(bool) {
         Vk.GetPhysicalDeviceProperties(Candidate, &Props);
         if (Props.apiVersion < VK_API_VERSION_1_1) {
             continue;
+        }
+        if (bRequireSurfaceSupport) {
+            uint32 ExtensionCount = 0;
+            Vk.EnumerateDeviceExtensionProperties(Candidate, nullptr, &ExtensionCount, nullptr);
+            TArray<VkExtensionProperties> Extensions;
+            Extensions.SetNum(static_cast<int32>(ExtensionCount));
+            Vk.EnumerateDeviceExtensionProperties(Candidate, nullptr, &ExtensionCount,
+                                                   Extensions.GetData());
+            if (!HasExtension(Extensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) continue;
         }
         uint32 QCount = 0;
         Vk.GetPhysicalDeviceQueueFamilyProperties(Candidate, &QCount, nullptr);
@@ -549,6 +601,7 @@ bool FVulkanDevice::SelectPhysicalDevice(bool) {
     Capabilities.bSupportsTimestamps = (BestProps.limits.timestampComputeAndGraphics == VK_TRUE) &&
                                        (BestQueueProps.timestampValidBits > 0);
     Capabilities.TimestampPeriodNs = BestProps.limits.timestampPeriod;
+    Capabilities.TimestampValidBits = BestQueueProps.timestampValidBits;
     Capabilities.bSupportsPreRotation = true;
     Capabilities.MaxTextureDimension2D = BestProps.limits.maxImageDimension2D;
     Capabilities.MaxPushConstantsSize = BestProps.limits.maxPushConstantsSize;
@@ -707,7 +760,8 @@ TUniquePtr<IRHIBuffer> FVulkanDevice::CreateBuffer(const FBufferDesc& Desc) {
 
 TUniquePtr<IRHITexture> FVulkanDevice::CreateTexture(const FTextureDesc& Desc) {
     if (Device == VK_NULL_HANDLE || Allocator == VK_NULL_HANDLE || Desc.Width == 0 ||
-        Desc.Height == 0) {
+        Desc.Height == 0 || Desc.MipLevels == 0 || Desc.MipLevels > 32 ||
+        Desc.Width > Capabilities.MaxTextureDimension2D || Desc.Height > Capabilities.MaxTextureDimension2D) {
         return nullptr;
     }
     const VkFormat VkFmt = ToVkFormat(Desc.Format);
@@ -1192,7 +1246,7 @@ bool FVulkanDevice::SubmitToSwapchain(IRHICommandList* CommandList, IRHISwapchai
         return false;
     }
 
-    Vk.ResetFences(Device, 1, &InFlight);
+    if (Vk.ResetFences(Device, 1, &InFlight) != VK_SUCCESS) return false;
 
     VkCommandBuffer CmdHandle = VkCmd->GetHandle();
     const VkPipelineStageFlags WaitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -1226,14 +1280,16 @@ bool FVulkanDevice::ResolveTimestamps(uint32 FirstQuery, uint32 QueryCount,
                                       TArray<uint64>& OutTicks) {
     OutTicks.Empty();
     if (!Capabilities.bSupportsTimestamps || TimestampQueryPool == VK_NULL_HANDLE ||
-        QueryCount == 0 || FirstQuery + QueryCount > MaxTimestampQueries) {
+        QueryCount == 0 || FirstQuery >= MaxTimestampQueries ||
+        QueryCount > MaxTimestampQueries - FirstQuery) {
         return false;
     }
     OutTicks.SetNum(static_cast<int32>(QueryCount));
     const VkResult Res = Vk.GetQueryPoolResults(
         Device, TimestampQueryPool, FirstQuery, QueryCount,
         static_cast<size_t>(QueryCount) * sizeof(uint64), OutTicks.GetData(), sizeof(uint64),
-        VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
+        VK_QUERY_RESULT_64_BIT);
+    if (Res != VK_SUCCESS) OutTicks.Empty();
     return Res == VK_SUCCESS;
 }
 
@@ -1243,7 +1299,7 @@ bool FVulkanDevice::SavePipelineCache(const LString& FilePath) const {
     }
     size_t DataSize = 0;
     if (Vk.GetPipelineCacheData(Device, PipelineCache, &DataSize, nullptr) != VK_SUCCESS ||
-        DataSize == 0) {
+        DataSize == 0 || DataSize > kMaxPipelineCacheBytes) {
         return false;
     }
 
@@ -1255,19 +1311,29 @@ bool FVulkanDevice::SavePipelineCache(const LString& FilePath) const {
     Header.DeviceId = PhysicalProps.deviceID;
     std::memcpy(Header.PipelineCacheUUID, PhysicalProps.pipelineCacheUUID, VK_UUID_SIZE);
     Header.DataSize = static_cast<uint32>(DataSize);
-    std::memcpy(FileBytes.GetData(), &Header, sizeof(Header));
-
     if (Vk.GetPipelineCacheData(Device, PipelineCache, &DataSize,
                                 FileBytes.GetData() + sizeof(Header)) != VK_SUCCESS) {
         return false;
     }
-    return FPlatformFile::WriteFile(FilePath, FileBytes);
+    Header.DataSize = static_cast<uint32>(DataSize);
+    Header.DataHash = CacheDataHash(FileBytes.GetData() + sizeof(Header), DataSize);
+    std::memcpy(FileBytes.GetData(), &Header, sizeof(Header));
+    FileBytes.SetNum(static_cast<int32>(sizeof(Header) + DataSize));
+    const LString Temporary = FilePath + ".tmp";
+    if (!FPlatformFile::WriteFile(Temporary, FileBytes) || !FPlatformFile::Rename(Temporary, FilePath)) {
+        FPlatformFile::RemoveFile(Temporary);
+        return false;
+    }
+    return true;
 }
 
 bool FVulkanDevice::LoadPipelineCache(const LString& FilePath) {
     if (Device == VK_NULL_HANDLE || FilePath.IsEmpty()) {
         return false;
     }
+    const int64 FileSize = FPlatformFile::FileSize(FilePath);
+    if (FileSize < static_cast<int64>(sizeof(FPipelineCacheFileHeader)) ||
+        static_cast<uint64>(FileSize) > kMaxPipelineCacheBytes + sizeof(FPipelineCacheFileHeader)) return false;
     TArray<uint8> FileBytes;
     if (!FPlatformFile::ReadFile(FilePath, FileBytes) ||
         FileBytes.Num() < static_cast<int32>(sizeof(FPipelineCacheFileHeader))) {
@@ -1279,10 +1345,19 @@ bool FVulkanDevice::LoadPipelineCache(const LString& FilePath) {
     if (Header.Magic != kPipelineCacheMagic || Header.Version != kPipelineCacheVersion ||
         Header.VendorId != PhysicalProps.vendorID || Header.DeviceId != PhysicalProps.deviceID ||
         std::memcmp(Header.PipelineCacheUUID, PhysicalProps.pipelineCacheUUID, VK_UUID_SIZE) != 0 ||
-        static_cast<uint64>(FileBytes.Num()) != sizeof(Header) + Header.DataSize) {
+        static_cast<uint64>(FileBytes.Num()) != sizeof(Header) + Header.DataSize ||
+        Header.DataSize < sizeof(VkPipelineCacheHeaderVersionOne) ||
+        Header.DataHash != CacheDataHash(FileBytes.GetData() + sizeof(Header), Header.DataSize)) {
         LOG(LogRHI, Warning, "Ignoring incompatible pipeline cache at '%s'", *FilePath);
         return false;
     }
+    VkPipelineCacheHeaderVersionOne DriverHeader{};
+    std::memcpy(&DriverHeader, FileBytes.GetData() + sizeof(Header), sizeof(DriverHeader));
+    if (DriverHeader.headerSize < sizeof(DriverHeader) || DriverHeader.headerSize > Header.DataSize ||
+        DriverHeader.headerVersion != VK_PIPELINE_CACHE_HEADER_VERSION_ONE ||
+        DriverHeader.vendorID != PhysicalProps.vendorID || DriverHeader.deviceID != PhysicalProps.deviceID ||
+        std::memcmp(DriverHeader.pipelineCacheUUID, PhysicalProps.pipelineCacheUUID, VK_UUID_SIZE) != 0)
+        return false;
 
     VkPipelineCacheCreateInfo CacheInfo{};
     CacheInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO;

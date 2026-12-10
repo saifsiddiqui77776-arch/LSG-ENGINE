@@ -343,3 +343,153 @@ TEST(RenderGraphTests, TransientResourceAliasingReusesDisjointMemory) {
     EXPECT_EQ(PtrA, PtrC);
     EXPECT_NE(PtrA, PtrB);
 }
+
+TEST(RenderGraphTests, RejectsInvalidHandlesNullImportsUninitializedReadsAndCycles) {
+    FRenderGraph Graph;
+    Graph.AddPass("Invalid", [](FRGPassBuilder& B) {
+        B.ReadTexture({}, EResourceState::ShaderRead);
+        B.SetSideEffect();
+    }, {});
+    EXPECT_FALSE(Graph.Compile());
+    Graph.Reset();
+    Graph.ImportTexture("Null", nullptr, EResourceState::Undefined);
+    EXPECT_FALSE(Graph.Compile());
+    Graph.Reset();
+    const auto Uninitialized = Graph.CreateTexture("Uninitialized", FTextureDesc{});
+    Graph.AddPass("Read", [&](FRGPassBuilder& B) {
+        B.ReadTexture(Uninitialized, EResourceState::ShaderRead);
+        B.SetSideEffect();
+    }, {});
+    EXPECT_FALSE(Graph.Compile());
+    Graph.Reset();
+    const auto A = Graph.CreateBuffer("A", {64, EBufferUsage::Storage, false, {}});
+    const auto B = Graph.CreateBuffer("B", {64, EBufferUsage::Storage, false, {}});
+    Graph.AddPass("ReadBWriteA", [&](FRGPassBuilder& P) {
+        P.ReadBuffer(B, EResourceState::General);
+        P.WriteBuffer(A, EResourceState::General);
+        P.SetSideEffect();
+    }, {});
+    Graph.AddPass("ReadAWriteB", [&](FRGPassBuilder& P) {
+        P.ReadBuffer(A, EResourceState::General);
+        P.WriteBuffer(B, EResourceState::General);
+    }, {});
+    EXPECT_FALSE(Graph.Compile());
+}
+
+TEST(RenderGraphTests, AliasesUsePhysicalStateAndDoNotOverlapSuccessorLifetimes) {
+    FMockDevice Device;
+    FMockCommandList Cmd;
+    FRenderGraph Graph;
+    FTextureDesc Desc{32, 32, 1, EPixelFormat::R8G8B8A8_UNORM,
+                      ETextureUsage::ColorAttachment | ETextureUsage::Sampled, {}};
+    const auto A = Graph.CreateTexture("A", Desc);
+    const auto B = Graph.CreateTexture("B", Desc);
+    const auto C = Graph.CreateTexture("C", Desc);
+    IRHITexture* PtrA = nullptr;
+    IRHITexture* PtrB = nullptr;
+    IRHITexture* PtrC = nullptr;
+    Graph.AddPass("A", [&](FRGPassBuilder& P) {
+        P.WriteTexture(A, EResourceState::ColorAttachment);
+        P.SetSideEffect();
+    }, [&](FRGPassContext& Context, IRHICommandList&) { PtrA = Context.GetTexture(A); });
+    Graph.AddPass("B", [&](FRGPassBuilder& P) {
+        P.WriteTexture(B, EResourceState::ColorAttachment);
+        P.SetSideEffect();
+    }, [&](FRGPassContext& Context, IRHICommandList&) { PtrB = Context.GetTexture(B); });
+    Graph.AddPass("C", [&](FRGPassBuilder& P) {
+        P.WriteTexture(C, EResourceState::ColorAttachment);
+        P.SetSideEffect();
+    }, [&](FRGPassContext& Context, IRHICommandList&) { PtrC = Context.GetTexture(C); });
+    Graph.AddPass("ReadB", [&](FRGPassBuilder& P) {
+        P.ReadTexture(B, EResourceState::ShaderRead);
+        P.SetSideEffect();
+    }, {});
+    ASSERT_TRUE(Graph.Compile());
+    EXPECT_EQ(Graph.GetStats().AliasedTransientBytes, 32u * 32u * 4u * 2u);
+    ASSERT_TRUE(Graph.Execute(Device, Cmd));
+    EXPECT_EQ(Device.CreatedTextureCount, 2u);
+    EXPECT_EQ(PtrA, PtrB);
+    EXPECT_NE(PtrB, PtrC);
+    ASSERT_EQ(Cmd.RecordedBarriers.Num(), 4);
+    EXPECT_EQ(Cmd.RecordedBarriers[1].Texture, PtrB);
+    EXPECT_EQ(Cmd.RecordedBarriers[1].Before, EResourceState::ColorAttachment);
+    EXPECT_EQ(Cmd.RecordedBarriers[1].After, EResourceState::ColorAttachment);
+}
+
+TEST(RenderGraphTests, BufferAliasingAndSameStateWritesHaveMemoryDependencies) {
+    FMockDevice Device;
+    FMockCommandList Cmd;
+    FRenderGraph Graph;
+    const FBufferDesc Desc{256, EBufferUsage::Storage, false, {}};
+    const auto A = Graph.CreateBuffer("A", Desc);
+    const auto B = Graph.CreateBuffer("B", Desc);
+    IRHIBuffer* PtrA = nullptr;
+    IRHIBuffer* PtrB = nullptr;
+    Graph.AddPass("WriteA", [&](FRGPassBuilder& P) {
+        P.WriteBuffer(A, EResourceState::General);
+        P.SetSideEffect();
+    }, [&](FRGPassContext& C, IRHICommandList&) { PtrA = C.GetBuffer(A); });
+    Graph.AddPass("WriteAAgain", [&](FRGPassBuilder& P) {
+        P.WriteBuffer(A, EResourceState::General);
+        P.SetSideEffect();
+    }, {});
+    Graph.AddPass("WriteB", [&](FRGPassBuilder& P) {
+        P.WriteBuffer(B, EResourceState::General);
+        P.SetSideEffect();
+    }, [&](FRGPassContext& C, IRHICommandList&) { PtrB = C.GetBuffer(B); });
+    ASSERT_TRUE(Graph.Compile());
+    ASSERT_TRUE(Graph.Execute(Device, Cmd));
+    EXPECT_EQ(Device.CreatedBufferCount, 1u);
+    EXPECT_EQ(PtrA, PtrB);
+    ASSERT_EQ(Cmd.RecordedBarriers.Num(), 3);
+    EXPECT_EQ(Cmd.RecordedBarriers[1].Before, EResourceState::General);
+    EXPECT_EQ(Cmd.RecordedBarriers[1].After, EResourceState::General);
+    EXPECT_EQ(Cmd.RecordedBarriers[2].Before, EResourceState::General);
+    EXPECT_EQ(Graph.GetStats().SynthesizedBarriers, 3u);
+}
+
+TEST(RenderGraphTests, IncompatibleFormatsCannotSharePhysicalStorageAndMipsAreCounted) {
+    FMockDevice Device;
+    FMockCommandList Cmd;
+    FRenderGraph Graph;
+    FTextureDesc Desc{16, 16, 2, EPixelFormat::R8G8B8A8_UNORM, ETextureUsage::ColorAttachment, {}};
+    const auto A = Graph.CreateTexture("RGBA", Desc);
+    Desc.Format = EPixelFormat::R16G16B16A16_SFLOAT;
+    const auto B = Graph.CreateTexture("RGBA16", Desc);
+    Graph.AddPass("A", [&](FRGPassBuilder& P) {
+        P.WriteTexture(A, EResourceState::ColorAttachment);
+        P.SetSideEffect();
+    }, {});
+    Graph.AddPass("B", [&](FRGPassBuilder& P) {
+        P.WriteTexture(B, EResourceState::ColorAttachment);
+        P.SetSideEffect();
+    }, {});
+    ASSERT_TRUE(Graph.Compile());
+    ASSERT_TRUE(Graph.Execute(Device, Cmd));
+    EXPECT_EQ(Device.CreatedTextureCount, 2u);
+    EXPECT_EQ(Graph.GetStats().UnaliasedTransientBytes, (16u * 16u + 8u * 8u) * 12u);
+    EXPECT_EQ(Graph.GetStats().AliasedTransientBytes, Graph.GetStats().UnaliasedTransientBytes);
+}
+
+TEST(RenderGraphTests, OverwrittenPassIsCulledAndImportedReadsKeepTheirVersion) {
+    FMockDevice Device;
+    FMockCommandList Cmd;
+    FMockBuffer Buffer({64, EBufferUsage::Storage, false, {}});
+    FRenderGraph Graph;
+    const auto Handle = Graph.ImportBuffer("External", &Buffer, EResourceState::General);
+    TArray<LString> Executed;
+    Graph.AddPass("DeadWrite", [&](FRGPassBuilder& P) { P.WriteBuffer(Handle, EResourceState::General); },
+        [&](FRGPassContext&, IRHICommandList&) { Executed.Add("DeadWrite"); });
+    Graph.AddPass("LiveWrite", [&](FRGPassBuilder& P) { P.WriteBuffer(Handle, EResourceState::General); },
+        [&](FRGPassContext&, IRHICommandList&) { Executed.Add("LiveWrite"); });
+    Graph.AddPass("Read", [&](FRGPassBuilder& P) {
+        P.ReadBuffer(Handle, EResourceState::General);
+        P.SetSideEffect();
+    }, [&](FRGPassContext&, IRHICommandList&) { Executed.Add("Read"); });
+    ASSERT_TRUE(Graph.Compile());
+    EXPECT_EQ(Graph.GetStats().CulledPasses, 1u);
+    ASSERT_TRUE(Graph.Execute(Device, Cmd));
+    ASSERT_EQ(Executed.Num(), 2);
+    EXPECT_EQ(Executed[0], LString("LiveWrite"));
+    EXPECT_EQ(Executed[1], LString("Read"));
+}

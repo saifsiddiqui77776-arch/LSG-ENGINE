@@ -19,6 +19,7 @@ struct FRHIDeviceCapabilities {
     bool bValidationEnabled = false;
     bool bSupportsPreRotation = false;
     float TimestampPeriodNs = 0.0f;
+    uint32 TimestampValidBits = 0;
     uint32 MaxTextureDimension2D = 4096;
     uint32 MaxPushConstantsSize = 128;
 };

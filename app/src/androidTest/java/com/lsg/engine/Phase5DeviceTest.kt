@@ -1,6 +1,7 @@
 package com.lsg.engine
 
 import android.content.pm.ActivityInfo
+import android.content.Intent
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.text.Selection
@@ -38,7 +39,8 @@ class Phase5DeviceTest {
     private var density = 1f
 
     @Before fun launch() {
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario = ActivityScenario.launch(Intent(instrumentation.targetContext, MainActivity::class.java)
+            .putExtra("lsg.renderer", "gles"))
         scenario.onActivity { activity = it }
         await("native surface ready") { it[10] == 1L && it[6] > it[7] && it[0] > 3 }
         // The first injected event can be delayed while the window settles; never

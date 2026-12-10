@@ -80,7 +80,7 @@ public:
                      uint32 PixelHeight, ERHISurfaceTransform PreTransform, float TimeSeconds,
                      uint32 FrameSlot, bool bWriteTimestamps = true);
 
-    const FRGCompileStats& GetLastGraphStats() const { return RenderGraph.GetStats(); }
+    const FRGCompileStats& GetLastGraphStats() const { return LastGraphStats; }
 
 private:
     bool EnsurePipeline(IRHIDevice& Device, EPixelFormat ColorFormat, EPixelFormat DepthFormat);
@@ -102,5 +102,7 @@ private:
     TUniquePtr<IRHIPipeline> Pipeline;
     TUniquePtr<IRHIBuffer> UniformBuffers[MaxFramesInFlight];
     TUniquePtr<IRHIDescriptorSet> DescriptorSets[MaxFramesInFlight];
-    FRenderGraph RenderGraph;
+    TUniquePtr<IRHITexture> DepthTextures[MaxFramesInFlight];
+    FRenderGraph RenderGraphs[MaxFramesInFlight];
+    FRGCompileStats LastGraphStats;
 };

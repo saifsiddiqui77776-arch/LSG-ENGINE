@@ -21,6 +21,7 @@ import android.view.WindowManager
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
+import android.widget.Button
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -32,6 +33,10 @@ import java.io.File
 
 /** Thin platform bridge. The native queue is drained only on the game thread. */
 class MainActivity : GameActivity(), InputManager.InputDeviceListener {
+    /** Read once by the native loop; also used to keep Phase 5 device tests on their GLES overlay. */
+    @androidx.annotation.Keep
+    fun useGlesDiagnostics(): Boolean = intent.getStringExtra("lsg.renderer") == "gles"
+
     private external fun nativeDeviceEvent(kind: Int, device: Int, code: Int, value: Float,
         x: Float, y: Float, text: String, start: Int, end: Int, composeStart: Int, composeEnd: Int)
     private external fun nativeStorageResult(id: Int, kind: Int, ok: Boolean, uri: String,
@@ -82,6 +87,19 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
         addContentView(textEditor, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, (64 * resources.displayMetrics.density).toInt(),
             Gravity.TOP))
+        if (BuildConfig.DEBUG) {
+            val switch = Button(this).apply {
+                text = if (useGlesDiagnostics()) "CUBE" else "INPUT"
+                contentDescription = "Switch cube and input diagnostics"
+                setOnClickListener {
+                    intent.putExtra("lsg.renderer", if (useGlesDiagnostics()) "vulkan" else "gles")
+                    recreate()
+                }
+            }
+            addContentView(switch, FrameLayout.LayoutParams(
+                (88 * resources.displayMetrics.density).toInt(),
+                (40 * resources.displayMetrics.density).toInt(), Gravity.TOP or Gravity.END))
+        }
         window.decorView.viewTreeObserver.addOnGlobalLayoutListener {
             updateEditorLayout()
         }
