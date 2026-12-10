@@ -6,8 +6,14 @@
 
 ## ABHI KAHAN HO
 
-- Abhi: **Phase 5 — Batch A** 🟡 `feature/phase-5-input` par implement; CI check pending. Window/surface, DPI/safe areas, pressure/tilt touch stream, gestures aur simple bitmap debug overlay. Phone test pending.
-- Batch A ke CI ke baad rukna hai; **Batch B abhi shuru nahi hua**. User bole bina merge nahi karna.
+- Phone validation continue (2026-12-10): installed APK ka hash CI artifact `76f8d02` se match; agent ne RMX3785 / Android 15 par 60–61 FPS, drag end, ACTIVE 0, STALE 0 aur Latin Backspace observe kiya. 6 real-device instrumentation tests aur debug-only native snapshot add; CI build aur device suite result abhi pending. Tablet/physical peripherals ko injected events se pass nahi maana jayega.
+
+- Shizuku connection ✅ (2026-12-10): agent ne `rish -c 'id'` se `uid=2000(shell)` verify kiya. Yeh sirf shell access check hai; app touch/FPS, Backspace/layout aur peripheral tests abhi pending hain.
+
+- Phase 5 follow-up `f1f0e96`: soft Backspace routing, header/IME/footer layout aur confusing DEVICES label fix. API 28/35 ke 8 Android editable tests (zero failures/skips), 3 host layout regressions, Host/ASan/LSan/benchmarks aur signed APK green. Phone Backspace/layout retest pending; hardware pass claim nahi.
+
+- Abhi: **Phase 5 — Batch A/B code aur CI complete; hardware checks pending** 🟡 `feature/phase-5-input` par. User ne 2026-12-10 ko poora Phase 5 authorize kiya. Keyboard/mouse/gamepad/hover, IME composition, clipboard/haptics/Back, mapping aur memory/thermal callbacks implement; final code `bfb7852` Host/ASan/LSan/benchmarks/APK green.
+- Purana Batch A stop superseded; merge request abhi nahi hai. Touch/FPS phone retest bhi pending. Paused loop ko memory/thermal/device notifications par wake karna bhi implement hua.
 - **Phase 4 complete** ✅: object model, reflection, serialization aur 10 lakh objects ka stress test; CI/ASan/LSan green (`339dad6`).
 - **Android foundation fix main mein merge ho gaya (`b502120`)** ✅. App phone par landscape mein chal rahi hai (user confirmed). **Startup log check abhi pending hai**. Signing configured; NDK r29 pinned. [Phone test steps aur hardware pending list](Docs/Phase5InputValidation.md).
 
@@ -19,16 +25,6 @@
 **Phase 2 — Android app (blue screen + FPS)** ✅ (3 kaam baaki, neeche dekho)
 **Phase 3 — Core library** ✅ (3.1 se 3.12 + benchmark sab ho gaya)
 **Phase 4 — Objects aur reflection** ✅ (4.1–4.9; CI/stress/sanitizers green)
-
-## 🟡 KAAM BAAKI WALE
-
-**Phase 2** baaki:
-- 2.4 file picker (SAF)
-- 2.5 crash handler
-- 2.6 splash screen + release build
-
-**Phase 3** baaki:
-- 3.13 tests aur benchmark asli phone par chalana
 
 **Phase 4 — Completed steps** ✅
 - 4.1 ✅ LObject, registry
@@ -42,9 +38,20 @@
 - 4.8 ✅ Property info + Undo hook — 8 C++ aur 3 Python regression tests; Host tests aur Android APK CI green (`32f343a`)
 - 4.9 ✅ Final test — 1M objects ke do rings, payload/destructor/weak-reference checks aur binary/JSON/metadata/Modify/GC integration; Host CTest, ASan/LSan aur Android APK CI green (`339dad6`)
 
+## 🟡 KAAM BAAKI WALE
+
+**Phase 2** baaki:
+- 2.4 file picker (SAF)
+- 2.5 crash handler
+- 2.6 splash screen + release build
+
+**Phase 3** baaki:
+- 3.13 tests aur benchmark asli phone par chalana
+
 **Phase 5 — Platform aur input** 🟡
-- Batch A 🟡: surface lifecycle, DPI/safe areas, raw multi-touch pressure/tilt, tap/double-tap/long-press/drag/pinch/rotate/2–3 finger swipe; debug shapes/bitmap text; host tests added. CI aur phone check pending.
-- Batch B ⬜: keyboard/mouse/gamepad/hover, IME composition, clipboard/haptics/back, actions/axes/contexts, memory/thermal callbacks.
+- Batch A 🟡: surface lifecycle, DPI/safe areas, raw multi-touch pressure/tilt, tap/double-tap/long-press/drag/pinch/rotate/2–3 finger swipe; debug shapes/bitmap text. 21 naye host tests aur purane buffered packets ka lifecycle guard. [Host tests/ASan/LSan/benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857103) aur [signed APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857286) green (`3921fe7`). Phone test pending.
+- Phone feedback: landscape overlay ✅; touch/gestures **pass nahi**. Current eventTime milliseconds ko nanoseconds samajhne se touches reject hue. Explicit units + 3 regression tests, packet/stale counters, tap ka 0.75-second marker aur single-draw bitmap atlas add hua. Naye renderer ke 2 offscreen GLES tests bhi pass hue. Fix ke [Host tests/ASan/LSan/benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48500333216) aur [APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48500333134) green (`09a490f`); phone touch aur FPS retest **pending**.
+- Batch B code/CI ✅: keyboard/mouse/gamepad/hover, real Android IME composition/selection, clipboard/haptics/back, actions/axes/contexts, hotplug aur memory/thermal callbacks. 9 mapping/text regression tests; final `bfb7852` Host/ASan/LSan/benchmarks/APK green. Hardware checks pending.
 - Tablet, stylus, OTG/Bluetooth aur gamepad hardware checks **pending**, done nahi.
 - Core startup log observation **pending**; Phase 3 device tests/benchmarks bhi pending.
 

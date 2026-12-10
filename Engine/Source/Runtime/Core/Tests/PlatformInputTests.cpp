@@ -3,6 +3,7 @@
 #include <cmath>
 #include <limits>
 
+#include "AndroidMotionTime.h"
 #include "GestureRecognizer.h"
 #include "PlatformWindow.h"
 
@@ -277,4 +278,46 @@ TEST(GestureTests, SixteenPointersRemainBoundedAndDoNotGenerateGestures) {
         EXPECT_EQ(G.Process(F).Count, 0u);
     }
     EXPECT_EQ(G.Cancel(2).Count, 0u);
+}
+
+TEST(AndroidMotionTimeTests, CurrentMillisecondsSurviveLifecycleCutoffAndProduceTap) {
+    // Realistic uptime: old 1e-9 conversion made this 0.1 s instead of 100000 s,
+    // so every live event was rejected after a monotonic-clock cancellation.
+    FGestureRecognizer G;
+    G.Cancel(100000.0);
+    const double Down = FAndroidMotionTime::CurrentSeconds(100000010);
+    const double Up = FAndroidMotionTime::CurrentSeconds(100000110);
+    EXPECT_NEAR(Down, 100000.010, 1e-8);
+    EXPECT_GT(Down, 100000.0);
+    G.Process(Frame(ETouchPhase::Down, Down, {{1, 30, 40}}));
+    EXPECT_NE(Find(G.Process(Frame(ETouchPhase::Up, Up, {{1, 30, 40}})), EGestureType::Tap,
+                   EGesturePhase::End),
+              nullptr);
+}
+TEST(AndroidMotionTimeTests, HistoricalNanosecondsAndCurrentMillisecondsShareTimeline) {
+    FGestureRecognizer G;
+    const double Down = FAndroidMotionTime::CurrentSeconds(100000000);
+    const double Historical = FAndroidMotionTime::HistoricalSeconds(100000100000000);
+    const double Current = FAndroidMotionTime::CurrentSeconds(100000200);
+    EXPECT_NEAR(Historical - Down, 0.1, 1e-8);
+    EXPECT_NEAR(Current - Historical, 0.1, 1e-8);
+    G.Process(Frame(ETouchPhase::Down, Down, {{1, 0, 0}}));
+    EXPECT_NE(Find(G.Process(Frame(ETouchPhase::Move, Historical, {{1, 30, 0}})),
+                   EGestureType::Drag, EGesturePhase::Begin),
+              nullptr);
+    EXPECT_NE(Find(G.Process(Frame(ETouchPhase::Move, Current, {{1, 60, 0}})), EGestureType::Drag,
+                   EGesturePhase::Update),
+              nullptr);
+}
+TEST(AndroidMotionTimeTests, ConvertedEventsDriveLongPressAndRejectPreCancelPackets) {
+    FGestureRecognizer G;
+    G.Cancel(100000.0);
+    EXPECT_EQ(G.Process(Frame(ETouchPhase::Down, FAndroidMotionTime::CurrentSeconds(99999990),
+                              {{1, 0, 0}}))
+                  .Count,
+              0u);
+    EXPECT_EQ(G.Tick(100001).Count, 0u);
+    G.Process(Frame(ETouchPhase::Down, FAndroidMotionTime::CurrentSeconds(100001000), {{1, 0, 0}}));
+    EXPECT_EQ(G.Tick(100001.49).Count, 0u);
+    EXPECT_NE(Find(G.Tick(100001.51), EGestureType::LongPress, EGesturePhase::Begin), nullptr);
 }

@@ -9,7 +9,9 @@
 #include <cmath>
 #include <cstdint>
 
+#include "AndroidDeviceBridge.h"
 #include "AndroidInput.h"
+#include "DebugInputProbe.h"
 #include "Logging.h"
 
 extern "C" {
@@ -27,6 +29,7 @@ struct Engine {
     ~Engine();
     FPlatformWindow window;
     FAndroidInput input;
+    FInputDebugOverlay overlay;
     EGLDisplay display = EGL_NO_DISPLAY;
     EGLSurface surface = EGL_NO_SURFACE;
     EGLContext context = EGL_NO_CONTEXT;
@@ -39,6 +42,7 @@ struct Engine {
 void termEgl(Engine& e) {
     e.input.Cancel();
     e.window.Detach();
+    e.overlay.Release();
     if (e.display != EGL_NO_DISPLAY) {
         eglMakeCurrent(e.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
         if (e.context != EGL_NO_CONTEXT) eglDestroyContext(e.display, e.context);
@@ -96,7 +100,8 @@ void updateMetrics(Engine& e, android_app* app) {
     FSafeInsets safe;
     for (const auto type :
          {GAMECOMMON_INSETS_TYPE_DISPLAY_CUTOUT, GAMECOMMON_INSETS_TYPE_SYSTEM_BARS,
-          GAMECOMMON_INSETS_TYPE_MANDATORY_SYSTEM_GESTURES, GAMECOMMON_INSETS_TYPE_WATERFALL}) {
+          GAMECOMMON_INSETS_TYPE_MANDATORY_SYSTEM_GESTURES, GAMECOMMON_INSETS_TYPE_WATERFALL,
+          GAMECOMMON_INSETS_TYPE_IME}) {
         ARect insets{};
         GameActivity_getWindowInsets(app->activity, type, &insets);
         safe.Left = std::max(safe.Left, insets.left);
@@ -119,7 +124,7 @@ void renderFrame(Engine& e) {
                  0.60f + 0.20f * std::sin(t * 0.5f), 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    e.input.Draw(e.window, e.fps);
+    e.input.Draw(e.window, e.fps, e.overlay);
 
     if (!eglSwapBuffers(e.display, e.surface)) {
         LSG_LOGE("EGL swap failed: 0x%x", eglGetError());
@@ -151,16 +156,28 @@ void handleCmd(android_app* app, int32_t cmd) {
         case APP_CMD_PAUSE:
             e->window.bResumed = false;
             e->input.Cancel();
+#if defined(LSG_INPUT_DEVICE_TESTS)
+            LSG_LOGI("diag lifecycle PAUSE");
+#endif
             break;
         case APP_CMD_RESUME:
             e->window.bResumed = true;
+#if defined(LSG_INPUT_DEVICE_TESTS)
+            LSG_LOGI("diag lifecycle RESUME");
+#endif
             break;
         case APP_CMD_GAINED_FOCUS:
             e->window.bFocused = true;
+#if defined(LSG_INPUT_DEVICE_TESTS)
+            LSG_LOGI("diag lifecycle FOCUS");
+#endif
             break;
         case APP_CMD_LOST_FOCUS:
             e->window.bFocused = false;
             e->input.Cancel();
+#if defined(LSG_INPUT_DEVICE_TESTS)
+            LSG_LOGI("diag lifecycle NOFOCUS");
+#endif
             break;
         default:
             break;
@@ -171,6 +188,10 @@ void handleCmd(android_app* app, int32_t cmd) {
 
 extern "C" void android_main(android_app* app) {
     Engine engine;
+#if defined(LSG_INPUT_DEVICE_TESTS)
+    ResetDebugInput();
+#endif
+    SetAndroidDeviceLooper(app->looper);
     app->userData = &engine;
     app->onAppCmd = handleCmd;
     FAndroidInput::EnableAxes();
@@ -196,6 +217,14 @@ extern "C" void android_main(android_app* app) {
 
         const bool active =
             engine.surface != EGL_NO_SURFACE && engine.window.bResumed && engine.window.bFocused;
+        auto deviceBatch = DrainAndroidDeviceEvents();
+        if (deviceBatch.bOverflow) engine.input.Cancel();
+        for (const auto& event : deviceBatch.Events) {
+            if (active || event.Kind == EInputKind::Memory || event.Kind == EInputKind::Thermal ||
+                event.Kind == EInputKind::Device)
+                engine.input.ProcessDevice(event);
+        }
+        if (!active) engine.input.Mapping.Cancel();
         if (active) updateMetrics(engine, app);
         android_input_buffer* ib = android_app_swap_input_buffers(app);
         if (ib != nullptr) {
@@ -210,7 +239,11 @@ extern "C" void android_main(android_app* app) {
             engine.input.Tick();
             renderFrame(engine);
         }
+#if defined(LSG_INPUT_DEVICE_TESTS)
+        PublishDebugInput(engine.input, engine.window, engine.fps);
+#endif
     }
 
+    SetAndroidDeviceLooper(nullptr);
     LSG_LOGI("android_main finished");
 }

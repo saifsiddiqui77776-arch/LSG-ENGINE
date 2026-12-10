@@ -7,7 +7,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: HeaderTool scanner tests
         run: python3 Engine/Source/Programs/HeaderTool/HeaderToolTests.py
-      - run: cmake -S Engine -B build -DCMAKE_BUILD_TYPE=Debug
+      - name: Install offscreen input-overlay test dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y libegl1-mesa-dev libgles2-mesa-dev
+      - run: cmake -S Engine -B build -DCMAKE_BUILD_TYPE=Debug -DLSG_BUILD_INPUT_OVERLAY_TESTS=ON
       - run: cmake --build build -j
       - run: ctest --test-dir build --output-on-failure
       - uses: actions/upload-artifact@v4

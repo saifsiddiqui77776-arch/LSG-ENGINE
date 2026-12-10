@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(LSG_BUILD_TESTS "Build unit tests" ON)
+option(LSG_BUILD_INPUT_OVERLAY_TESTS "Build temporary input overlay offscreen GLES smoke tests" OFF)
 option(LSG_BUILD_BENCHMARKS "Build the LSGCoreBench micro-benchmarks" ON)
 option(LSG_ENABLE_ASAN "Instrument host code and tests with AddressSanitizer/LeakSanitizer" OFF)
 if(LSG_ENABLE_ASAN)

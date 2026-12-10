@@ -1,13 +1,62 @@
 # LSG ENGINE — Project state
 
-**Current phase: 5 — platform layer and input, Batch A implemented; CI pending.**
-Work is on `feature/phase-5-input`, based on latest main `b502120`. Do not merge
-without the user's request. Stop after Batch A CI and phone-test instructions;
-Batch B (devices/services/mapping/system callbacks) remains unstarted.
+**Current phase: 5 — Batch A/B implemented; code CI green, hardware validation pending.**
+Device validation continuation (2026-12-10): installed APK SHA-256 matches the
+CI artifact for `76f8d02` (same input implementation as `f1f0e96`). Agent observed
+60–61 FPS, drag end, ACTIVE 0, STALE 0 and Latin Backspace on RMX3785 / Android 15.
+Add a debug-only locked native snapshot and six physical-device instrumentation
+tests for gestures, Unicode/JNI, clipboard/Back/haptic requests, injected device
+mapping and 20 Home/resume/landscape cycles. CI builds the test APK; execution
+results are pending. Injected events do not certify tablet or physical peripherals.
+Device access checkpoint (2026-12-10): user authorized Shizuku testing;
+`rish -c 'id'` succeeded with `uid=2000(shell)`. Shell access is verified;
+app input, FPS, IME/layout and peripheral acceptance remain pending.
+Follow-up review: focused key dispatch and soft-IME DEL bypass GameActivity and
+reach the real editable. Robolectric regressions on API 28/35 cover Latin/Hindi,
+emoji, selection, composition and surrounding-text deletion. Native layout
+reserves the header, actual editable bottom and footer; three host regressions
+cover density/insets and small IME viewports. `DEVICES` was a processed-event
+counter, now named `PLATFORM EVENTS`; layout control messages are excluded.
+Follow-up code `f1f0e96` passed [Host tests, ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48506221156)
+and [Android editable tests + signed APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48506221134).
+Android XML confirms 8 tests, zero skipped/failures/errors across API 28/35.
+No new hardware pass is claimed; actual phone Backspace/layout retest is pending.
+User authorized completing all Phase 5 work on 2026-12-10. Work remains on
+`feature/phase-5-input`; no merge has been requested. The old Batch A stop is
+superseded. Batch B adds keyboard/mouse/gamepad/hover events, real Android IME
+composition/selection, clipboard/haptic diagnostic controls, system Back,
+device hotplug, memory and thermal events, and priority action/axis contexts.
+Nine regressions cover mapping edges, repeat, priorities, dead zones, cancellation
+and Hindi/emoji/NUL/malformed-surrogate text conversion. First Batch B commit
+`ac0ed5b` passed Host tests, object ASan/LSan, benchmarks and signed Android APK;
+Final code `bfb7852` passed [Host tests, object ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48503963884)
+and [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48503963889).
+Queued system notifications wake the paused native loop; device reconfiguration
+also resets mouse button history.
+Build only on GitHub Actions; physical phone/tablet/peripheral checks remain open.
 Batch A adds `LSGPlatform`: window/surface snapshots, density/safe areas, raw
 multi-touch with pressure/tilt, all eight gesture types and a bitmap diagnostic
 overlay. Platform-independent gestures/window metrics have host tests.
 Phone/tablet/stylus validation is pending; see [test steps and matrix](Docs/Phase5InputValidation.md).
+Batch A [Host tests, ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857103)
+and [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857286)
+passed for code commit `3921fe7` (21 new platform/gesture tests). Android discards
+packets predating lifecycle cancellation. Batch A is at the phone-test checkpoint;
+Phase 5 remains incomplete until its phone/tablet/peripheral hardware checks pass.
+Phone screenshots confirm landscape overlay, 2400x1080, DPI 480 and safe-area
+border, but show 12 FPS and RAW/GESTURES 0; the user reports no visible touch
+response. Root cause: GameActivity 3.0.5 current eventTime is milliseconds,
+while historicalEventTimesNanos is nanoseconds. The previous adapter treated
+both as nanoseconds, rejecting live touches after lifecycle cancellation.
+Fixes add explicit unit conversion with three host regressions, packet/stale
+counters, a release marker lasting 0.75 s and one atlas-backed GL draw for
+bitmap text/shapes instead of thousands of per-pixel clears. Host CI adds two
+Mesa offscreen GLES tests for actual shader/atlas rendering, safe-area clipping
+and resource recreation. Fix [Host tests, ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48500333216)
+and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48500333134)
+passed for `09a490f`, including all three timestamp and two offscreen rendering
+regressions. Actual phone responsiveness/FPS retest is pending; do not mark
+gestures device-passed. Batch B is now implemented; hardware retest remains open.
 **Phase 4 is complete** (`339dad6` CI/stress/sanitizers). Android foundation fix
 is merged into main as `b502120`; the user confirms the app runs landscape on
 the phone. Core startup log observation remains pending. Fixed signing secrets
