@@ -314,7 +314,7 @@ bool FVulkanDevice::Initialize(const FVulkanRHICreateInfo& CreateInfo) {
 
     LOG(LogRHI, Display,
         "Vulkan 1.1 RHI ready: %s | validation=%d | ASTC=%d | timestamps=%d",
-        Capabilities.DeviceName.c_str(), Capabilities.bValidationEnabled ? 1 : 0,
+        *Capabilities.DeviceName, Capabilities.bValidationEnabled ? 1 : 0,
         Capabilities.bSupportsASTC_LDR ? 1 : 0, Capabilities.bSupportsTimestamps ? 1 : 0);
     return true;
 }
@@ -434,7 +434,7 @@ bool FVulkanDevice::CreateInstance(const FVulkanRHICreateInfo& CreateInfo) {
     VkApplicationInfo AppInfo{};
     AppInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
     AppInfo.pApplicationName =
-        CreateInfo.AppName.IsEmpty() ? "LSG ENGINE" : CreateInfo.AppName.c_str();
+        CreateInfo.AppName.IsEmpty() ? "LSG ENGINE" : *CreateInfo.AppName;
     AppInfo.applicationVersion = VK_MAKE_VERSION(0, 1, 5);
     AppInfo.pEngineName = "LSG ENGINE";
     AppInfo.engineVersion = VK_MAKE_VERSION(0, 1, 5);
@@ -701,7 +701,7 @@ TUniquePtr<IRHIBuffer> FVulkanDevice::CreateBuffer(const FBufferDesc& Desc) {
         return nullptr;
     }
     SetObjectDebugName(VK_OBJECT_TYPE_BUFFER, reinterpret_cast<uint64>(Handle),
-                       Desc.DebugName.IsEmpty() ? nullptr : Desc.DebugName.c_str());
+                       Desc.DebugName.IsEmpty() ? nullptr : *Desc.DebugName);
     return MakeUnique<FVulkanBuffer>(*this, Desc, Handle, Allocation, OutInfo.pMappedData);
 }
 
@@ -778,7 +778,7 @@ TUniquePtr<IRHITexture> FVulkanDevice::CreateTexture(const FTextureDesc& Desc) {
         return nullptr;
     }
     SetObjectDebugName(VK_OBJECT_TYPE_IMAGE, reinterpret_cast<uint64>(Image),
-                       Desc.DebugName.IsEmpty() ? nullptr : Desc.DebugName.c_str());
+                       Desc.DebugName.IsEmpty() ? nullptr : *Desc.DebugName);
     return MakeUnique<FVulkanTexture>(*this, Desc, Image, Allocation, View);
 }
 
@@ -801,7 +801,7 @@ TUniquePtr<IRHISampler> FVulkanDevice::CreateSampler(const FSamplerDesc& Desc) {
         return nullptr;
     }
     SetObjectDebugName(VK_OBJECT_TYPE_SAMPLER, reinterpret_cast<uint64>(Sampler),
-                       Desc.DebugName.IsEmpty() ? nullptr : Desc.DebugName.c_str());
+                       Desc.DebugName.IsEmpty() ? nullptr : *Desc.DebugName);
     return MakeUnique<FVulkanSampler>(*this, Sampler);
 }
 
@@ -819,7 +819,7 @@ TUniquePtr<IRHIShader> FVulkanDevice::CreateShader(const FShaderDesc& Desc) {
         return nullptr;
     }
     SetObjectDebugName(VK_OBJECT_TYPE_SHADER_MODULE, reinterpret_cast<uint64>(Module),
-                       Desc.DebugName.IsEmpty() ? nullptr : Desc.DebugName.c_str());
+                       Desc.DebugName.IsEmpty() ? nullptr : *Desc.DebugName);
     return MakeUnique<FVulkanShader>(*this, Desc.Stage, Module,
                                      Desc.EntryPoint != nullptr ? Desc.EntryPoint : "main");
 }
@@ -1108,7 +1108,7 @@ TUniquePtr<IRHIPipeline> FVulkanDevice::CreateGraphicsPipeline(const FPipelineDe
         return nullptr;
     }
     SetObjectDebugName(VK_OBJECT_TYPE_PIPELINE, reinterpret_cast<uint64>(Pipeline),
-                       Desc.DebugName.IsEmpty() ? nullptr : Desc.DebugName.c_str());
+                       Desc.DebugName.IsEmpty() ? nullptr : *Desc.DebugName);
     return MakeUnique<FVulkanPipeline>(*this, Pipeline);
 }
 
@@ -1280,7 +1280,7 @@ bool FVulkanDevice::LoadPipelineCache(const LString& FilePath) {
         Header.VendorId != PhysicalProps.vendorID || Header.DeviceId != PhysicalProps.deviceID ||
         std::memcmp(Header.PipelineCacheUUID, PhysicalProps.pipelineCacheUUID, VK_UUID_SIZE) != 0 ||
         static_cast<uint64>(FileBytes.Num()) != sizeof(Header) + Header.DataSize) {
-        LOG(LogRHI, Warning, "Ignoring incompatible pipeline cache at '%s'", FilePath.c_str());
+        LOG(LogRHI, Warning, "Ignoring incompatible pipeline cache at '%s'", *FilePath);
         return false;
     }
 

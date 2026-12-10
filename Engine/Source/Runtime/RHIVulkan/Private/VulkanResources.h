@@ -77,7 +77,7 @@ public:
 
     EShaderStage GetStage() const override { return Stage; }
     VkShaderModule GetModule() const { return Module; }
-    const char* GetEntryPoint() const { return EntryPoint.c_str(); }
+    const char* GetEntryPoint() const { return *EntryPoint; }
 
 private:
     FVulkanDevice& Device;

@@ -18,7 +18,7 @@ bool FVulkanCubeApp::InitializeDeviceAndScene(ANativeWindow* Window,
     if (!InternalDataPath.IsEmpty()) {
         PipelineCachePath = FPlatformFile::CombinePaths(InternalDataPath, "lsg_vulkan_pipeline.cache");
     } else {
-        PipelineCachePath.Empty();
+        PipelineCachePath.Reset();
     }
 
     FVulkanRHICreateInfo Info;

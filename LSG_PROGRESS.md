@@ -1,95 +1,59 @@
 # LSG ENGINE — Simple Progress
 
 ✅ = ho gaya
-🟡 = chal raha hai / kuch kaam baaki
+🟡 = kuch kaam baaki
 ⬜ = abhi shuru nahi hua
 
 ## ABHI KAHAN HO
 
-- Abhi: **Phase 6** (Vulkan graphics aur RHI shuru)
-- Phase 1, 2 aur 4 poore ho gaye
-- Phase 3 phone tests aur Phase 5 hardware checks baaki
-
----
+- Phase 6 ka kaam chal raha hai.
+- GitHub par build aur tests theek karne hain.
 
 ## ✅ HO GAYA
 
-**Phase 1 — Repo aur docs** ✅
-**Phase 2 — Android app, file picker, crash report, splash** ✅
-**Phase 4 — Objects, reflection, GC, binary aur JSON save/load** ✅
+- Phase 1 — Repo aur docs ✅
+- Phase 2 — Android app ki buniyad ✅
+- Phase 4 — Objects aur save/load ✅
 
-## 🟡 KAAM BAAKI WALE
+## 🟡 KAAM BAAKI
 
-**Phase 3 — Core library** 🟡
-- 3.1 se 3.12 code aur benchmarks ✅
-- 3.13 tests aur benchmark asli phone par chalana baaki
-
-**Phase 5 — Touch, keyboard, gamepad input** 🟡
-- Phone par touch, gestures, IME aur lifecycle tests ✅
-- Tablet, stylus, keyboard, mouse aur gamepad asli hardware par check baaki
-
-**Phase 6 — Vulkan graphics base** 🟡
-- 6.1 RHI core aur Vulkan 1.1 device chal raha hai
-- 6.2 VMA memory, buffers, textures, samplers, ASTC
-- 6.3 Pipeline cache, shaders, swapchain pre-rotation aur recovery
-- 6.4 Render graph, GPU timestamps, debug markers
-- 6.5 Lit textured spinning cube aur tests
-
----
+- Phase 3 — Core ke phone tests baaki hain.
+- Phase 5 — Tablet aur asli input devices ke checks baaki hain.
+- Phase 6 — Graphics ka code aur tests poore karne hain.
+- Phase 6 ko phone par chala kar dekhna baaki hai.
 
 ## ⬜ ABHI SHURU NAHI HUA
 
-**Foundation (pehle yeh karna hai)**
-
-- Phase 7 — GLES backup + shaders (7.1–7.5)
-- Phase 8 — UI toolkit LSlate (8.1–8.9)
-- Phase 9 — UI look, theme, text (9.1–9.6)
-- Phase 10 — Docking, tabs, windows (10.1–10.5)
-- Phase 11 — Editor ka main frame (11.1–11.7)
-- Phase 12 — World, actors (12.1–12.6)
-- Phase 13 — Asset system (13.1–13.7)
-- Phase 14 — Content Browser (14.1–14.5)
-- Phase 15 — Viewport (15.1–15.6)
-- Phase 16 — Outliner aur Details (16.1–16.6)
-
-**Graphics aur content**
-
-- Phase 17 — Renderer 1: lighting, PBR (17.1–17.6)
-- Phase 18 — Renderer 2: shadows, post (18.1–18.6)
-- Phase 19 — Mesh import (19.1–19.5)
-- Phase 20 — Material Editor (20.1–20.7)
-
-**Gameplay**
-
-- Phase 21 — Blueprint VM (21.1–21.6)
-- Phase 22 — Blueprint Editor (22.1–22.6)
-- Phase 23 — Gameplay, Play button, templates (23.1–23.6)
-- Phase 24 — Physics (24.1–24.6)
-- Phase 25 — Character animation (25.1–25.6)
-- Phase 26 — Animation Blueprint editor (26.1–26.5)
-
-**World aur extras**
-
-- Phase 27 — Landscape (27.1–27.6)
-- Phase 28 — Foliage, sky, fog (28.1–28.5)
-- Phase 29 — VFX / particles (29.1–29.7)
-- Phase 30 — Audio (30.1–30.5)
-- Phase 31 — AI, Behavior Tree (31.1–31.6)
-- Phase 32 — Sequencer (cutscenes) (32.1–32.5)
-- Phase 33 — Modeling Mode (33.1–33.5)
-- Phase 34 — UI Designer (34.1–34.5)
-
-**Ship karna**
-
-- Phase 35 — C++, Python, plugins (35.1–35.5)
-- Phase 36 — Packaging, APK banana (36.1–36.6)
-- Phase 37 — Speed aur stability (37.1–37.5)
-- Phase 38 — Languages, accessibility (38.1–38.4)
-- Phase 39 — Testing aur release (39.1–39.5)
-
----
-
-## Note
-
-- Bracket me jo (7.1–7.5) likha hai, wahi us phase ke steps hain.
-- Pehle Phase 1 se 16 poore karo, uske baad hi fancy editors.
+- Phase 7 — Graphics ka backup raasta
+- Phase 8 — UI ki buniyad
+- Phase 9 — UI ka look aur text
+- Phase 10 — Tabs aur windows
+- Phase 11 — Editor ka main frame
+- Phase 12 — Duniya aur uske objects
+- Phase 13 — Assets sambhalna
+- Phase 14 — Content Browser
+- Phase 15 — Scene dekhne ki jagah
+- Phase 16 — Objects ki list aur details
+- Phase 17 — Roshni aur materials
+- Phase 18 — Shadows aur effects
+- Phase 19 — Models laana
+- Phase 20 — Material Editor
+- Phase 21 — Blueprint chalana
+- Phase 22 — Blueprint Editor
+- Phase 23 — Gameplay aur Play button
+- Phase 24 — Physics
+- Phase 25 — Character animation
+- Phase 26 — Animation Editor
+- Phase 27 — Zameen banana
+- Phase 28 — Ped, aasman aur dhund
+- Phase 29 — Particles aur effects
+- Phase 30 — Audio
+- Phase 31 — AI
+- Phase 32 — Cutscenes
+- Phase 33 — Modeling
+- Phase 34 — UI Designer
+- Phase 35 — Plugins aur scripting
+- Phase 36 — App package banana
+- Phase 37 — Speed aur stability
+- Phase 38 — Languages aur accessibility
+- Phase 39 — Final tests aur release

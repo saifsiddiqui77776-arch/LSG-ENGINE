@@ -457,9 +457,9 @@ bool FLitCubeRenderer::RenderFrame(IRHIDevice& Device, IRHICommandList& CommandL
     const uint32 Slot = FrameSlot % MaxFramesInFlight;
 
     // Spin the cube smoothly around Z and tilt around X/Y; camera sits at origin looking along +X.
-    const FQuat RotZ(FVector(0.0f, 0.0f, 1.0f), TimeSeconds * 1.05f);
-    const FQuat RotX(FVector(1.0f, 0.0f, 0.0f), TimeSeconds * 0.55f + 0.45f);
-    const FQuat RotY(FVector(0.0f, 1.0f, 0.0f), 0.35f);
+    const FQuat RotZ = FQuat::FromAxisAngle(FVector(0.0f, 0.0f, 1.0f), TimeSeconds * 1.05f);
+    const FQuat RotX = FQuat::FromAxisAngle(FVector(1.0f, 0.0f, 0.0f), TimeSeconds * 0.55f + 0.45f);
+    const FQuat RotY = FQuat::FromAxisAngle(FVector(0.0f, 1.0f, 0.0f), 0.35f);
     const FMatrix Model =
         FMatrix::MakeTranslation(FVector(3.1f, 0.0f, 0.0f)) * FMatrix::MakeRotation(RotZ * RotX * RotY);
     const float Aspect = static_cast<float>(LogicalWidth) / static_cast<float>(LogicalHeight);

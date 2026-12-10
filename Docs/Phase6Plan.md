@@ -30,3 +30,12 @@
 - `.github/workflows/android.yml`: download Khronos `Vulkan-ValidationLayers` (`vulkan-sdk-1.4.363.1`) into `app/src/debug/jniLibs/arm64-v8a/` so debug APK bundles `libVkLayer_khronos_validation.so` (excluded from release/profile APKs).
 - `.github/workflows/host-tests.yml`: install `libvulkan-dev`, `mesa-vulkan-drivers`, `vulkan-validationlayers`, and `glslang-tools` to compile shaders and run real Vulkan + RenderGraph tests on Lavapipe.
 - Update `THIRD_PARTY_LICENSES.md`, `PROJECT_STATE.md`, `CHANGELOG.md`, and `LSG_PROGRESS.md`.
+
+## 4. Continuation and acceptance (2026-12-10)
+- Continue the existing `feature/phase-6-rhi` implementation, based on current main; the working tree was clean. The first Host tests and Android APK runs failed compilation, so no runtime success is claimed yet.
+- First repair integration with the existing Core string and quaternion APIs, then review resource ownership, frame synchronization, aliasing barriers, query reuse, swapchain recovery and preserved input diagnostics.
+- Add regression coverage for invalid graph dependencies, resource reuse, queue submission/fences, pipeline cache rejection and real Vulkan rendering. Host CI must require the Lavapipe ICD and validation layer rather than silently skip the Vulkan suite.
+- Compile and validate Vulkan 1.1 SPIR-V during the build. Package the Khronos validation layer in the debug APK only; retain the GLES diagnostic route and Phase 5 unit, offscreen and instrumentation coverage.
+- Build exclusively on GitHub Actions. Read failed job logs and fix failures until Host tests (including stress, sanitizers, Vulkan and GLES) and Android APK succeed for the same final commit.
+- Record phone-only acceptance separately: sustained 60 FPS, zero validation errors, ASTC sampling, pre-rotation, cache warm restart and 20 background/rotation/surface recreation cycles remain pending until observed on hardware.
+- Finish with an open PR to main, no merge, a concise progress file, current license notices and a `CONTINUE FROM` entry in `PROJECT_STATE.md`.

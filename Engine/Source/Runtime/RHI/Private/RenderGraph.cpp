@@ -621,7 +621,7 @@ bool FRenderGraph::Execute(IRHIDevice& Device, IRHICommandList& CommandList) {
             Tex.OwnedTransient = Device.CreateTexture(Tex.Desc);
             if (!Tex.OwnedTransient) {
                 LOG(LogRHI, Error, "RenderGraph failed to allocate transient texture '%s'",
-                    Tex.Name.c_str());
+                    *Tex.Name);
                 return false;
             }
         }
@@ -656,7 +656,7 @@ bool FRenderGraph::Execute(IRHIDevice& Device, IRHICommandList& CommandList) {
             Buf.OwnedTransient = Device.CreateBuffer(Buf.Desc);
             if (!Buf.OwnedTransient) {
                 LOG(LogRHI, Error, "RenderGraph failed to allocate transient buffer '%s'",
-                    Buf.Name.c_str());
+                    *Buf.Name);
                 return false;
             }
         }
@@ -677,7 +677,7 @@ bool FRenderGraph::Execute(IRHIDevice& Device, IRHICommandList& CommandList) {
     FRGPassContext Context(*this);
     for (int32 Order = 0; Order < SortedPassIndices.Num(); ++Order) {
         const FPassNode& Pass = Passes[static_cast<int32>(SortedPassIndices[Order])];
-        CommandList.BeginDebugMarker(Pass.Name.c_str());
+        CommandList.BeginDebugMarker(*Pass.Name);
 
         TArray<FRHIBarrier> Barriers;
         for (int32 A = 0; A < Pass.Accesses.Num(); ++A) {
