@@ -91,8 +91,8 @@ void FAndroidInput::Record(const FGestureEvents& Events) {
         for (std::size_t J = History.size() - 1; J > 0; --J) History[J] = History[J - 1];
         const auto& E = Events.Items[I];
 #if defined(LSG_INPUT_DEVICE_TESTS)
-        Diag("gesture type=%zu phase=%zu pointers=%d time=%.3f", static_cast<std::size_t>(E.Type),
-             static_cast<std::size_t>(E.Phase), E.PointerCount, E.Time);
+        Diag("gesture type=%zu phase=%zu time=%.3f", static_cast<std::size_t>(E.Type),
+             static_cast<std::size_t>(E.Phase), E.Time);
         RecordDebugGesture(E);
 #endif
         ++GestureCount;
