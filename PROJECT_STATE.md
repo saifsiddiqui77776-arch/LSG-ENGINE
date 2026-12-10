@@ -6,8 +6,11 @@ An integration test covers binary/JSON, metadata, modification capture and GC to
 **Next: Phase 5 — platform layer and input.**
 Phase 5 has not started. Android foundation repairs are on `fix/android-foundation`:
 current `LSGCore` target linked with PIC and a Core startup log, fixed signing
-from required GitHub Secrets, and `sensorLandscape`. CI verification is pending;
-the repository had no signing secrets when this work began. See
+from required GitHub Secrets, and `sensorLandscape`. Signing secrets are now
+configured. Host tests (including ASan/LSan and benchmarks) passed for `57e603b`;
+signed Android APK verification is pending. Android pins NDK r29
+(`29.0.14206865`) for Core's floating-point `std::from_chars`; the previous
+implicit NDK 27 could not compile the restored Core. See
 [Termux key creation and secret setup](Docs/AndroidSigning.md).
 
 ## Completed milestones

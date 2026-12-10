@@ -15,8 +15,8 @@ extern "C" {
 #include <game-activity/native_app_glue/android_native_app_glue.c>
 }
 
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "LSG", __VA_ARGS__)
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "LSG", __VA_ARGS__)
+#define LSG_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "LSG", __VA_ARGS__)
+#define LSG_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "LSG", __VA_ARGS__)
 
 namespace {
 
@@ -63,7 +63,7 @@ bool initEgl(Engine& e, ANativeWindow* window) {
     if (!eglMakeCurrent(e.display, e.surface, e.surface, e.context)) return false;
 
     eglSwapInterval(e.display, 1);
-    LOGI("GL renderer: %s | %s", reinterpret_cast<const char*>(glGetString(GL_RENDERER)),
+    LSG_LOGI("GL renderer: %s | %s", reinterpret_cast<const char*>(glGetString(GL_RENDERER)),
          reinterpret_cast<const char*>(glGetString(GL_VERSION)));
     return true;
 }
@@ -129,7 +129,7 @@ void renderFrame(Engine& e) {
         e.fps = e.frames;
         e.frames = 0;
         e.lastFps = now;
-        LOGI("FPS: %d (%dx%d)", e.fps, w, h);
+        LSG_LOGI("FPS: %d (%dx%d)", e.fps, w, h);
     }
 }
 
@@ -138,7 +138,7 @@ void handleCmd(android_app* app, int32_t cmd) {
     switch (cmd) {
         case APP_CMD_INIT_WINDOW:
             if (app->window != nullptr && !initEgl(*e, app->window)) {
-                LOGE("EGL init failed");
+                LSG_LOGE("EGL init failed");
                 termEgl(*e);
             }
             break;
@@ -162,7 +162,7 @@ extern "C" void android_main(android_app* app) {
     Engine engine;
     app->userData = &engine;
     app->onAppCmd = handleCmd;
-    LOGI("android_main started");
+    LSG_LOGI("android_main started");
     LOG(LogCore, Display, "LSGCore successfully linked with Android application");
 
     while (!app->destroyRequested) {
@@ -187,5 +187,5 @@ extern "C" void android_main(android_app* app) {
     }
 
     termEgl(engine);
-    LOGI("android_main finished");
+    LSG_LOGI("android_main finished");
 }

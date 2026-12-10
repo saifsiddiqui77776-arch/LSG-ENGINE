@@ -18,6 +18,8 @@ if (!file(signingEnvironment.LSG_KEYSTORE_PATH).isFile()) {
 android {
     namespace 'com.lsg.engine'
     compileSdk 35
+    // Core metadata/JSON parsing requires floating-point std::from_chars.
+    ndkVersion '29.0.14206865'
 
     defaultConfig {
         applicationId 'com.lsg.engine'
