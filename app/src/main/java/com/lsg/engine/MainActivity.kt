@@ -45,6 +45,7 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     private var thermalListener: PowerManager.OnThermalStatusChangedListener? = null
     private var footerTouch = false
     private var footerAction = 0
+    private val mouseButtons = mutableMapOf<Int, Int>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -221,8 +222,14 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
         emit(if (hover) 5 else 3, event.deviceId, event.actionMasked,
             event.buttonState.toFloat(), event.x, event.y,
             "TOOL ${event.getToolType(0)} P ${event.pressure} T ${event.getAxisValue(MotionEvent.AXIS_TILT)}")
-        for (button in intArrayOf(1, 2, 4, 8, 16, 32, 64))
-            emit(1, event.deviceId, button, if ((event.buttonState and button) != 0) 1f else 0f)
+        val previous = mouseButtons[event.deviceId] ?: 0
+        val current = if (event.actionMasked == MotionEvent.ACTION_CANCEL) 0 else event.buttonState
+        for (button in intArrayOf(1, 2, 4, 8, 16, 32, 64)) {
+            if ((previous and button) != (current and button))
+                emit(1, event.deviceId, button, if ((current and button) != 0) 1f else 0f)
+        }
+        if (current == 0) mouseButtons.remove(event.deviceId)
+        else mouseButtons[event.deviceId] = current
         if (event.actionMasked == MotionEvent.ACTION_SCROLL) {
             emit(4, event.deviceId, MotionEvent.AXIS_VSCROLL,
                 event.getAxisValue(MotionEvent.AXIS_VSCROLL), event.x, event.y)
@@ -236,11 +243,12 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
         emit(10, deviceId, 1, text = InputDevice.getDevice(deviceId)?.name.orEmpty())
     }
     override fun onInputDeviceChanged(deviceId: Int) { emit(10, deviceId, 0); emit(10, deviceId, 2) }
-    override fun onInputDeviceRemoved(deviceId: Int) { emit(10, deviceId, 0) }
+    override fun onInputDeviceRemoved(deviceId: Int) { mouseButtons.remove(deviceId); emit(10, deviceId, 0) }
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); emit(8, code = level, value = level.toFloat()) }
     @Suppress("DEPRECATION")
     override fun onLowMemory() { super.onLowMemory(); emit(8, code = 80, value = 80f) }
     override fun onPause() {
+        mouseButtons.clear()
         emit(10, code = -1)
         if (::textEditor.isInitialized) hideEditor()
         super.onPause()

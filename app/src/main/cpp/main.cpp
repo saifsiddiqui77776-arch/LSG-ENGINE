@@ -99,7 +99,8 @@ void updateMetrics(Engine& e, android_app* app) {
     FSafeInsets safe;
     for (const auto type :
          {GAMECOMMON_INSETS_TYPE_DISPLAY_CUTOUT, GAMECOMMON_INSETS_TYPE_SYSTEM_BARS,
-          GAMECOMMON_INSETS_TYPE_MANDATORY_SYSTEM_GESTURES, GAMECOMMON_INSETS_TYPE_WATERFALL}) {
+          GAMECOMMON_INSETS_TYPE_MANDATORY_SYSTEM_GESTURES, GAMECOMMON_INSETS_TYPE_WATERFALL,
+          GAMECOMMON_INSETS_TYPE_IME}) {
         ARect insets{};
         GameActivity_getWindowInsets(app->activity, type, &insets);
         safe.Left = std::max(safe.Left, insets.left);

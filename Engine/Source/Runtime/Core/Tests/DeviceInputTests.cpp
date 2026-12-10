@@ -3,6 +3,7 @@
 #include <limits>
 
 #include "DeviceInput.h"
+#include "PlatformText.h"
 
 namespace {
 FDeviceEvent Key(int Device, int Code, float Value, EInputKind Kind = EInputKind::Key) {
@@ -95,4 +96,19 @@ TEST(DeviceInputTests, DuplicateActionBindingsReportOneFinalTransition) {
                     {{"Action", EInputKind::Key, 1, 1, 0}, {"Action", EInputKind::Key, 1, 1, 0}}}});
     EXPECT_EQ(M.Process(Key(1, 1, 1)).size(), 1u);
     EXPECT_EQ(M.Cancel().size(), 1u);
+}
+
+TEST(DeviceInputTests, ImeTextPreservesHindiEmojiAndEmbeddedNull) {
+    EXPECT_EQ(PlatformTextToUtf8(u"LSG \u0939\u093f\u0928\u094d\u0926\u0940 \U0001f600"),
+              "LSG \xe0\xa4\xb9\xe0\xa4\xbf\xe0\xa4\xa8\xe0\xa5\x8d\xe0\xa4\xa6\xe0\xa5\x80 "
+              "\xf0\x9f\x98\x80");
+    const char16_t Text[] = {u'A', 0, u'B'};
+    EXPECT_EQ(PlatformTextToUtf8(std::u16string_view(Text, 3)), std::string("A\0B", 3));
+}
+TEST(DeviceInputTests, ImeTextReplacesUnpairedSurrogates) {
+    const char16_t Text[] = {0xd800, u'A', 0xdc00};
+    EXPECT_EQ(PlatformTextToUtf8(std::u16string_view(Text, 3)),
+              "\xef\xbf\xbd"
+              "A"
+              "\xef\xbf\xbd");
 }
