@@ -105,8 +105,8 @@ void InstallNativeCrashHandler(const char* FilesDir) {
     Action.sa_sigaction = CrashHandler;
     Action.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_RESETHAND;
     (void)sigemptyset(&Action.sa_mask);
-    for (const int Signal : {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT})
-        (void)sigaction(Signal, &Action, nullptr);
+    constexpr int Signals[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT};
+    for (const int Signal : Signals) (void)sigaction(Signal, &Action, nullptr);
     __android_log_print(ANDROID_LOG_INFO, "LSG", "Native crash handler writes to %s",
                         CrashFilePath);
 }

@@ -12,7 +12,7 @@
 
 - Phase 5 follow-up `f1f0e96`: soft Backspace routing, header/IME/footer layout aur confusing DEVICES label fix. API 28/35 ke 8 Android editable tests (zero failures/skips), 3 host layout regressions, Host/ASan/LSan/benchmarks aur signed APK green. Phone device suite ne Unicode/Backspace aur editor layout path cover kiya; physical IME/peripheral hardware pass claim nahi.
 
-- Phase 2 shell leftovers (2026-12-10): SAF import/export/tree bridge, native+Java crash reports, splash theme aur debug/release/profile builds `feature/phase-2-shell` par implement ho gaye. Host crash-format tests + Robolectric storage/crash tests add hue; signed release APK bhi CI mein banta hai. CI result pending; details [Android shell](Docs/AndroidShell.md).
+- Phase 2 shell leftovers (2026-12-10): SAF import/export/tree bridge, native+Java crash reports, splash theme aur debug/release/profile builds `feature/phase-2-shell` par implement ho gaye. Host crash-format tests + Robolectric storage/crash tests add hue; signed release APK bhi CI mein banta hai. Host tests aur Android APK 2026-12-10 ko green hue; details [Android shell](Docs/AndroidShell.md).
 
 - Abhi: **Phase 5 — Batch A/B code aur CI complete; hardware checks pending** 🟡 `feature/phase-5-input` par. User ne 2026-12-10 ko poora Phase 5 authorize kiya. Keyboard/mouse/gamepad/hover, IME composition, clipboard/haptics/Back, mapping aur memory/thermal callbacks implement; final code `bfb7852` Host/ASan/LSan/benchmarks/APK green.
 - Purana Batch A stop superseded; merge request abhi nahi hai. Touch/FPS phone retest ✅ (`27873af` device suite). Paused loop ko memory/thermal/device notifications par wake karna bhi implement hua.
@@ -28,7 +28,7 @@
 **Phase 3 — Core library** ✅ (3.1 se 3.12 + benchmark sab ho gaya)
 **Phase 4 — Objects aur reflection** ✅ (4.1–4.9; CI/stress/sanitizers green)
 
-**Phase 2 — Shell leftovers** ✅ (code + tests; CI pending)
+**Phase 2 — Shell leftovers** ✅ (code + tests; Host tests aur Android APK green)
 - 2.4 ✅ SAF bridge: document import (app-private copy), text export, persistent folder tree
 - 2.5 ✅ Native signal + Java uncaught crash reports, startup replay
 - 2.6 ✅ Splash theme, debug/release/profile build types, signed release APK CI artifact
