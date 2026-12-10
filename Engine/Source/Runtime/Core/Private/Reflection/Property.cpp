@@ -1,6 +1,7 @@
 #include "Reflection/Property.h"
 
 #include <cctype>
+#include <charconv>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
@@ -367,6 +368,32 @@ void FProperty::SetMetaData(LName Key, const LString& Value) {
     }
     MetaData.emplace_back(Key, Value);
 }
+
+LString FProperty::GetCategory() const {
+    const LString Value = GetMetaData(LName("Category"));
+    return Value.IsEmpty() ? LString("Default") : Value;
+}
+
+LString FProperty::GetDisplayName() const {
+    const LString Value = GetMetaData(LName("DisplayName"));
+    return Value.IsEmpty() ? GetName().ToString() : Value;
+}
+
+LString FProperty::GetTooltip() const { return GetMetaData(LName("Tooltip")); }
+
+namespace {
+bool ReadClamp(const FProperty& Property, const char* Key, double& OutValue) {
+    const LString Text = Property.GetMetaData(LName(Key));
+    double Value = 0;
+    const auto Result = std::from_chars(*Text, *Text + Text.Len(), Value);
+    if (Result.ec != std::errc{} || Result.ptr != *Text + Text.Len() || !std::isfinite(Value)) { return false; }
+    OutValue = Value;
+    return true;
+}
+}  // namespace
+
+bool FProperty::GetClampMin(double& OutValue) const { return ReadClamp(*this, "ClampMin", OutValue); }
+bool FProperty::GetClampMax(double& OutValue) const { return ReadClamp(*this, "ClampMax", OutValue); }
 
 bool FProperty::HasMetaData(LName Key) const {
     for (const std::pair<LName, LString>& Entry : MetaData) {

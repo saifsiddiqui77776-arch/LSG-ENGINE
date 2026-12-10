@@ -7,7 +7,7 @@ enum class EGeneratedMode : uint8 { Idle = 0, Active = 2 };
 LSTRUCT()
 struct FGeneratedStats {
     FGeneratedStats_GENERATED_BODY()
-    LPROPERTY(SaveGame) int32 Count = 0;
+    LPROPERTY(EditAnywhere, SaveGame, Category="Stats", DisplayName="Item count", Tooltip="Count\nitems", ClampMin="0", ClampMax="100") int32 Count = 0;
 };
 
 LCLASS()

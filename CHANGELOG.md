@@ -1,4 +1,5 @@
 # Changelog
+- Phase 4.8: HeaderTool accepts quoted Category/DisplayName/Tooltip/ClampMin/ClampMax metadata with duplicate/unsafe annotation diagnostics. Property accessors expose Details hints and finite numeric bounds. `LObject::Modify()` forwards pre-edit capture for eligible Transactional objects through a scoped thread-local `IObjectModificationHandler`, with nested restoration, suspension and recursion suppression. Added 8 C++ and 3 Python tests plus editing API documentation. Full undo/redo remains Phase 11; CI pending.
 ## 0.1.0
 - Phase 2: Android skeleton, GLES3 clear screen, FPS counter
 ## 0.1.1

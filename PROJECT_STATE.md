@@ -1,9 +1,9 @@
 # LSG ENGINE — Project state
 
-**Current phase: 4.7 — JSON save/load (implemented; CI green for `843ee64`).**
-Readable versioned UTF-8 JSON preserves reflected values and complete graphs through the binary
-archive's schema validation and staged loading. Exact integer tokens and nonfinite float bits survive.
-**Next: 4.8 — property metadata and undo hook.** The 1M-object stress test remains in 4.9.
+**Current phase: 4.8 — property metadata and undo hook (implemented; CI pending).**
+HeaderTool generates property hints for Details; descriptors expose display/category/tooltip and
+finite clamp accessors. `Modify()` offers scoped pre-edit recording for Transactional objects.
+**Next: 4.9 — final object-model validation and 1M-object GC stress test**, after 4.8 CI passes.
 
 ## Completed milestones
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
@@ -19,6 +19,8 @@ archive's schema validation and staged loading. Exact integer tokens and nonfini
 - 4.5: reflected reference traversal and registry-local incremental mark-and-sweep, with child-before-outer destruction and 12 GC regression tests.
 - 4.6: bounded little-endian readers/writers, tagged versioned object graphs, schema compatibility, staged load and atomic disk save; 21 regression tests added. Host tests and Android APK passed for `52ac495`.
 - 4.7: `FJsonObjectArchive` adds deterministic readable JSON, strict bounded parsing, exact numeric conversion, Unicode escaping, binary-backed staged import and atomic file wrappers; 11 regression tests added, including truncated files and separate reflected-array/structural JSON limits. Host tests and Android APK passed for `843ee64`.
+
+- 4.8 implementation: metadata annotation generation/accessors and a thread-local RAII modification handler; 8 C++ and 3 Python regression tests. CI pending.
 
 ## Modules
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point.
@@ -56,7 +58,8 @@ Commands below describe the runners; do not run them on the phone.
 - Destructors run under the registry lock and must not reenter it or dereference other garbage. Local children are destroyed before their outers during sweep, subtree removal, clear and registry destruction.
 - Binary snapshots include persistent objects from one registry. External/omitted strong references fail; maps and weak/soft properties are not reflected yet. Runtime flags are excluded: root loaded objects before GC. Load adds objects and rejects path/GUID conflicts. Register native classes before loading; use game-thread safe points. See [binary format and API](Docs/BinarySerialization.md).
 - JSON shares binary graph limits and lifetime rules. Strings require valid UTF-8; integer-aware editors must preserve 64-bit tokens. Parsing and binary staging have separate allocation budgets. See [JSON format and API](Docs/JsonSerialization.md).
-- The scanner handles directly declared members and function names only. Invocation and undo are pending.
+- The scanner handles directly declared members and function names only. Function invocation remains pending.
+- Property hints do not enforce assignment/clamps. `Modify()` only forwards pre-edit capture to a scoped handler; snapshots, dirty state and undo/redo history remain Phase 11. Handlers manage GC retention; callers cancel GC before editing roots/links. See [property editing API](Docs/PropertyEditing.md).
 - Keep `LObject`-derived virtuals inline: the core uses `-fno-rtti` but tests and tools use RTTI. First-party warnings are errors.
 
 ## References and next step

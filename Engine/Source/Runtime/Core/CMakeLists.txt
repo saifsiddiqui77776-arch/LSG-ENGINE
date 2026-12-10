@@ -16,6 +16,7 @@ add_library(LSGCore STATIC
   Private/ConsoleManager.cpp
   Private/CommandLine.cpp
   Private/Objects/Object.cpp
+  Private/Objects/ObjectModification.cpp
   Private/Reflection/Enum.cpp
   Private/Reflection/Property.cpp
   Private/Reflection/Struct.cpp

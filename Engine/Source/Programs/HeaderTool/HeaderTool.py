@@ -8,6 +8,7 @@ IDENT = r'[A-Za-z_]\w*'
 TOKEN = re.compile(r'''//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\w+|::|[^\s]''')
 MARKERS = {'LCLASS', 'LSTRUCT', 'LENUM', 'LPROPERTY', 'LFUNCTION'}
 FLAGS = set('EditAnywhere VisibleAnywhere BlueprintReadWrite BlueprintReadOnly Transient SaveGame Config AdvancedDisplay'.split())
+METADATA = {'Category', 'DisplayName', 'Tooltip', 'ClampMin', 'ClampMax'}
 
 
 class Scanner:
@@ -65,6 +66,31 @@ class Scanner:
                 self.take()
         self.take(closing)
 
+    def property_arguments(self):
+        self.take('(')
+        flags, metadata, seen = [], [], set()
+        while self.peek() != ')':
+            key = self.take()
+            if key in seen:
+                self.fail('duplicate property argument')
+            seen.add(key)
+            if key in FLAGS:
+                flags.append(key)
+            elif key in METADATA:
+                self.take('=')
+                value = self.take()
+                if not re.fullmatch(r'"(?:[^"\\\n]|\\["\\nrt])*"', value):
+                    self.fail('metadata requires a quoted string with supported C++ escapes')
+                metadata.append((key, value))
+            else:
+                self.fail('unsupported property argument')
+            if self.peek() != ')':
+                self.take(',')
+                if self.peek() == ')':
+                    self.fail('trailing property argument comma')
+        self.take(')')
+        return flags, metadata
+
     def members(self, kind):
         lines = []
         while self.peek() != '}':
@@ -87,7 +113,7 @@ class Scanner:
                     self.fail('expected a named function')
                 lines.append(f'Owner.AddFunctionName(LName("{name}"));')
             elif marker == 'LPROPERTY':
-                flags = self.arguments(FLAGS)
+                flags, metadata = self.property_arguments()
                 declaration = []
                 while self.peek() not in ('=', '{', ';'):
                     if not re.fullmatch(IDENT + r'|::|[<>*]', self.peek()):
@@ -97,7 +123,12 @@ class Scanner:
                     self.fail('missing member name or type')
                 name = declaration[-1]
                 value = ' | '.join('EPropertyFlags::' + f for f in flags or ['None'])
-                lines.append(f'check(LSG_ADD_PROPERTY({name}, {value}) != nullptr);')
+                lines.append('{')
+                lines.append(f'auto* Property = LSG_ADD_PROPERTY({name}, {value});')
+                lines.append('check(Property != nullptr);')
+                for key, text in metadata:
+                    lines.append(f'LSG::Reflection::SetMeta(Property, "{key}", {text});')
+                lines.append('}')
                 while self.peek() != ';':
                     if self.peek() in ('{', '(', '['):
                         self.group()

@@ -166,6 +166,18 @@ public:
     LString GetMetaData(LName Key) const;
     const std::vector<std::pair<LName, LString>>& GetAllMetaData() const { return MetaData; }
 
+    /** Details hints; metadata does not constrain assignment or serialization. */
+    LString GetCategory() const;
+    LString GetDisplayName() const;
+    LString GetTooltip() const;
+    /** VisibleAnywhere wins if contradictory edit/visibility flags are present. */
+    bool IsEditable() const {
+        return HasAnyFlags(EPropertyFlags::EditAnywhere) && !HasAnyFlags(EPropertyFlags::VisibleAnywhere);
+    }
+    /** Finite locale-independent bounds. False leaves OutValue untouched. */
+    bool GetClampMin(double& OutValue) const;
+    bool GetClampMax(double& OutValue) const;
+
     // ----- Container based helpers (the container is the struct instance) -----
 
     LString ExportText(const void* Container) const {

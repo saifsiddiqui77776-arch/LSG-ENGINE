@@ -79,6 +79,13 @@ public:
     LString GetPathName() const;
     LString GetNameString() const { return ObjectName.ToString(); }
 
+    /** Before editing, ask the scoped handler to capture this Transactional object's old state.
+     * False means no capture (no handler, ineligible object, reentry, or handler failure).
+     * Game-thread only. Caller cancels registry GC before changing references/roots as usual.
+     * Does not dirty packages, mutate values, deduplicate records or retain objects for GC.
+     */
+    bool Modify();
+
     void SetFlags(EObjectFlags InFlags) {
         Flags = Flags | InFlags;
     }
