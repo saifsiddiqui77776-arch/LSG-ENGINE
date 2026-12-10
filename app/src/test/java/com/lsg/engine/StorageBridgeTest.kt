@@ -87,6 +87,8 @@ class StorageBridgeTest {
         bridge.request(StorageBridge.KindImport)
         bridge.onActivityResult(StorageBridge.RequestImport, Activity.RESULT_OK,
             resultIntent("content://provider/1"))
+        // Each picker opens the provider again; the fake needs a fresh stream too.
+        content.input = ByteArrayInputStream("a".toByteArray())
         bridge.request(StorageBridge.KindImport)
         bridge.onActivityResult(StorageBridge.RequestImport, Activity.RESULT_OK,
             resultIntent("content://provider/2"))
