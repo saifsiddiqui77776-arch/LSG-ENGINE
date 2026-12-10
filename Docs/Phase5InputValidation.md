@@ -1,0 +1,54 @@
+# Phase 5 input validation
+
+## Batch A checkpoint
+
+Branch: `feature/phase-5-input`, based on merged main `b502120`.
+Build only on GitHub Actions. Never merge this branch without the user's request.
+Batch B starts only after the Batch A checkpoint and user continuation.
+
+### Phone procedure
+
+1. Download `lsg-debug-apk` from the **Android APK** run for this branch's latest
+   commit. Install `app-debug.apk` over the existing signed app and launch it.
+2. Landscape screen should show FPS, DPI, dimensions, a green safe-area border,
+   raw event count and gesture history. Text must avoid the cutout/nav area.
+   Rotate to the other landscape side; dimensions/insets should refresh.
+3. Tap once: `TAP END`. Tap twice nearby within 0.3 s: `DOUBLE TAP END`.
+   Hold still for over 0.5 s: `LONG PRESS BEGIN`, then `END` on release.
+4. Drag one finger beyond 12 dp: `DRAG BEGIN/UPDATE/END`. Cross follows the
+   finger, with a stable ID. A moved finger returning to its start must not tap.
+5. Place two fingers, spread/close them: `PINCH` with scale above/below 1.
+   Twist: `ROTATE` with signed radians. Both may appear together.
+6. Move two fingers together at least 40 dp: `2 FINGER SWIPE`. Repeat with three
+   fingers: `3 FINGER SWIPE`. An OEM's three-finger screenshot gesture can
+   intercept this; temporarily disable that shortcut in system settings if needed.
+7. Lift fingers in different orders, add a finger mid-drag, cross fingers, then
+   start again. IDs must remain stable and no false tap/hold should follow multi-touch.
+   Touch contacts and `ACTIVE` count must return to zero on release.
+8. While holding/dragging, go Home and return, lock/unlock, open/close transient
+   system bars, then repeat background/foreground and landscape-side changes
+   for 20 cycles. No stuck touch/hold, crash or drawing with a destroyed surface.
+   Surface generation increments only when the native surface is recreated.
+9. If supported, use a pressure/tilt stylus: `P`, `T`, `O` and `TOOL` rows should
+   match contact changes. Unsupported tilt can stay zero; pressure may be fixed
+   on ordinary capacitive fingers. Stylus hover belongs to Batch B.
+10. Optional startup-log observation remains pending until the actual
+    `LSGCore successfully linked with Android application` line is seen.
+
+No device operations or root/ADB/Shizuku were performed by the agent.
+
+## Validation status
+
+| Check | Status |
+| --- | --- |
+| Phase 4 foundation landscape launch | User confirmed; fix merged to main `b502120` |
+| Core startup log observation | Pending |
+| Batch A Host tests and signed Android APK | Awaiting CI |
+| Batch A phone gestures, DPI/safe areas, lifecycle | Pending user phone test |
+| Tablet / foldable / split-screen | Pending hardware test |
+| Stylus pressure / tilt | Pending compatible hardware test |
+| OTG/Bluetooth keyboard and mouse | Pending Batch B and hardware test |
+| Gamepad / stylus hover | Pending Batch B and hardware test |
+| Batch B services, input mapping, memory/thermal callbacks | Not started |
+
+Phase 5 is not device-validated or complete at the Batch A checkpoint.

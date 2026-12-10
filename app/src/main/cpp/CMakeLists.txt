@@ -17,7 +17,11 @@ add_subdirectory(
     "${CMAKE_CURRENT_BINARY_DIR}/LSGCore"
 )
 set_target_properties(LSGCore PROPERTIES POSITION_INDEPENDENT_CODE ON)
+add_subdirectory(
+    "${CMAKE_CURRENT_LIST_DIR}/../../../../Engine/Source/Runtime/Platform"
+    "${CMAKE_CURRENT_BINARY_DIR}/LSGPlatform"
+)
 
-add_library(lsgengine SHARED main.cpp)
+add_library(lsgengine SHARED main.cpp AndroidInput.cpp)
 target_compile_options(lsgengine PRIVATE -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
-target_link_libraries(lsgengine LSGCore game-activity::game-activity_static EGL GLESv3 android log)
+target_link_libraries(lsgengine LSGCore LSGPlatform game-activity::game-activity_static EGL GLESv3 android log)

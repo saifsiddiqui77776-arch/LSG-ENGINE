@@ -1,17 +1,17 @@
 # LSG ENGINE — Project state
 
-**Current phase: 4.9 — final object-model validation and 1M-object GC stress test (implemented; CI green for `339dad6`).**
-Two-ring GC stress checks destruction, payloads, weak references and registry reuse at 1M objects.
-An integration test covers binary/JSON, metadata, modification capture and GC together; CI adds ASan/LSan.
-**Next: Phase 5 — platform layer and input.**
-Phase 5 has not started. Android foundation repairs are on `fix/android-foundation`:
-current `LSGCore` target linked with PIC and a Core startup log, fixed signing
-from required GitHub Secrets, and `sensorLandscape`. Signing secrets are now
-configured. Host tests (including ASan/LSan and benchmarks) and the signed
-Android APK passed for `c1ee7fc`. Android pins NDK r29
-(`29.0.14206865`) for Core's floating-point `std::from_chars`; the previous
-implicit NDK 27 could not compile the restored Core. See
-[Termux key creation and secret setup](Docs/AndroidSigning.md).
+**Current phase: 5 — platform layer and input, Batch A implemented; CI pending.**
+Work is on `feature/phase-5-input`, based on latest main `b502120`. Do not merge
+without the user's request. Stop after Batch A CI and phone-test instructions;
+Batch B (devices/services/mapping/system callbacks) remains unstarted.
+Batch A adds `LSGPlatform`: window/surface snapshots, density/safe areas, raw
+multi-touch with pressure/tilt, all eight gesture types and a bitmap diagnostic
+overlay. Platform-independent gestures/window metrics have host tests.
+Phone/tablet/stylus validation is pending; see [test steps and matrix](Docs/Phase5InputValidation.md).
+**Phase 4 is complete** (`339dad6` CI/stress/sanitizers). Android foundation fix
+is merged into main as `b502120`; the user confirms the app runs landscape on
+the phone. Core startup log observation remains pending. Fixed signing secrets
+are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md).
 
 ## Completed milestones
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
@@ -34,13 +34,14 @@ implicit NDK 27 could not compile the restored Core. See
 ## Modules
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point.
 - `LSGCore`: core runtime, jobs, I/O, config and console; `Objects` and `Reflection` implement Phase 4.
+- `LSGPlatform`: platform-independent surface metrics and touch gestures; Android adapter/debug drawing in `app/src/main/cpp/AndroidInput.*`.
 - `LSGCoreTests`: host unit tests. Register sources by hand in `Engine/Source/Runtime/Core/Tests/CMakeLists.txt`.
 - `LSGObjectModelStress`: separate CTest invocation of the stress/integration suite from `LSGCoreTests`.
 - `LSGCoreBench`: Release benchmark executable; [benchmark log](Docs/BenchmarkLog.md).
 
 ## Build and verification
 Build only on GitHub Actions. Pushes to any branch trigger both workflows;
-Android foundation repairs must stay on `fix/android-foundation`, not `main`.
+Phase 5 work stays on `feature/phase-5-input` until the user requests merging.
 Commands below describe the runners; do not run them on the phone.
 
 - [Android APK](.github/workflows/android.yml): `gradle assembleDebug` → `lsg-debug-apk`.
@@ -60,7 +61,7 @@ Commands below describe the runners; do not run them on the phone.
 - Phase 4.8 verification (`32f343a`): [Host tests, scanner tests and Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48486008990) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48486008957) succeeded.
 - Check: `gh run list --limit 3 --json status,conclusion,name`.
 - Phase 4.9 verification (`339dad6`): [Host tests, stress test, ASan/LSan and Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48487456234) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48487456362) succeeded. Sanitizers ran 100 tests from 12 suites with no memory errors or leaks reported.
-- Android foundation verification (`c1ee7fc`, branch `fix/android-foundation`): [Host tests, ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48492583094) and [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48492583177) succeeded. Missing-secret failure was also observed before secrets were configured. Native Core compilation/linking and APK signing passed; startup log observation and landscape rotation on hardware remain device checks.
+- Android foundation verification (`c1ee7fc`, merged into main as `b502120`): [Host tests, ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48492583094) and [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48492583177) succeeded. Main `b502120` also passed both workflows. User confirms landscape launch on the phone; startup log observation remains pending.
 - Failure log: `gh run view <id> --log-failed | tail -n 150`.
 
 ## Known issues
