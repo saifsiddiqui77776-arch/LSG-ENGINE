@@ -1,9 +1,9 @@
 # LSG ENGINE — Project state
 
-**Current phase: 4.9 — final object-model validation and 1M-object GC stress test (implemented; CI pending).**
+**Current phase: 4.9 — final object-model validation and 1M-object GC stress test (implemented; CI green for `339dad6`).**
 Two-ring GC stress checks destruction, payloads, weak references and registry reuse at 1M objects.
 An integration test covers binary/JSON, metadata, modification capture and GC together; CI adds ASan/LSan.
-**Next: Phase 5 — platform layer and input**, after 4.9 host/sanitizer and Android APK checks pass.
+**Next: Phase 5 — platform layer and input.**
 
 ## Completed milestones
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
@@ -21,7 +21,7 @@ An integration test covers binary/JSON, metadata, modification capture and GC to
 - 4.7: `FJsonObjectArchive` adds deterministic readable JSON, strict bounded parsing, exact numeric conversion, Unicode escaping, binary-backed staged import and atomic file wrappers; 11 regression tests added, including truncated files and separate reflected-array/structural JSON limits. Host tests and Android APK passed for `843ee64`.
 
 - 4.8: metadata annotation generation/accessors and a thread-local RAII modification handler; 8 C++ and 3 Python regression tests. Host tests and Android APK passed for `32f343a`.
-- 4.9 implementation: 1M-object incremental GC stress and cross-API integration tests, separate stress CTest process, host log artifact and instrumented object-model CI job. Verification pending; [validation scope](Docs/ObjectModelValidation.md).
+- 4.9: 1M-object incremental GC stress and cross-API integration tests, separate stress CTest process, host log artifact and instrumented object-model CI job. Host CTest, 100 ASan/LSan tests, Release benchmarks and Android APK passed for `339dad6`; [validation scope and timings](Docs/ObjectModelValidation.md).
 
 ## Modules
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point.
@@ -50,6 +50,7 @@ Commands below describe the runners; do not run them on the phone.
 - Phase 4.7 verification (`843ee64`): [Host tests, including Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48485027846) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48485027896) succeeded.
 - Phase 4.8 verification (`32f343a`): [Host tests, scanner tests and Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48486008990) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48486008957) succeeded.
 - Check: `gh run list --limit 3 --json status,conclusion,name`.
+- Phase 4.9 verification (`339dad6`): [Host tests, stress test, ASan/LSan and Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48487456234) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48487456362) succeeded. Sanitizers ran 100 tests from 12 suites with no memory errors or leaks reported.
 - Failure log: `gh run view <id> --log-failed | tail -n 150`.
 
 ## Known issues

@@ -54,6 +54,19 @@ shutdown; an empty registry does not imply that process RSS or allocator capacit
 its starting value. Passing these tests is evidence for the exercised paths, not a general
 proof that all future engine code is leak-free.
 
+## Verified run (`339dad6`)
+
+[Host tests and sanitizers](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48487456234)
+and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48487456362)
+passed. The regular stress CTest completed in 9.38 seconds. The instrumented job passed
+100 tests from 12 suites with no ASan/LSan errors reported. Its million-object diagnostic was:
+
+```text
+[Stress] objects=1000000 budget=4096 build=26.694s retain_and_verify=5.396s reclaim=0.933s steps=611/245
+```
+
+These are GitHub runner measurements with sanitizer overhead, not Android timings.
+
 ## Remaining limits
 
 The established phase scope covers the current reflected value types. Maps and weak/soft

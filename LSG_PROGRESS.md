@@ -6,8 +6,8 @@
 
 ## ABHI KAHAN HO
 
-- Abhi: **Phase 4.9 — 10 lakh objects ka GC stress test aur final integration checks tayyar; CI baaki**. Host CI mein memory errors/leaks ke liye ASan/LSan bhi chalega.
-- Next kaam: **Phase 5 — platform aur input**, 4.9 verification ke baad. Asli phone par Core validation abhi bhi baaki; poora undo/redo Phase 11 mein hoga.
+- Abhi: **Phase 4.9 — 10 lakh objects ka GC stress test poora; Host tests, ASan/LSan, Release benchmarks aur Android APK pass** (`339dad6`). 5 lakh unreachable objects aur phir baaki 5 lakh ki safai, payloads, weak refs aur destructor counts verify hue.
+- Next kaam: **Phase 5 — platform aur input**. Asli phone par Core validation abhi bhi baaki; poora undo/redo Phase 11 mein hoga.
 
 ---
 
@@ -37,7 +37,7 @@
 - 4.6 ✅ Versioned binary save/load — 21 regression tests, Host tests aur Android APK CI green (`52ac495`)
 - 4.7 ✅ JSON save/load — 11 regression tests (truncated files aur array limits bhi); Host tests aur Android APK CI green (`843ee64`)
 - 4.8 ✅ Property info + Undo hook — 8 C++ aur 3 Python regression tests; Host tests aur Android APK CI green (`32f343a`)
-- 4.9 🟡 Final test — 1M objects ke do rings, payload/destructor/weak-reference checks aur binary/JSON/metadata/Modify/GC integration; sanitizer CI baaki
+- 4.9 ✅ Final test — 1M objects ke do rings, payload/destructor/weak-reference checks aur binary/JSON/metadata/Modify/GC integration; Host CTest, ASan/LSan aur Android APK CI green (`339dad6`)
 
 ---
 
