@@ -4,7 +4,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      LSG_KEYSTORE_PATH: ${{ runner.temp }}/lsg-signing.p12
       LSG_KEYSTORE_BASE64: ${{ secrets.LSG_KEYSTORE_BASE64 }}
       LSG_KEYSTORE_PASSWORD: ${{ secrets.LSG_KEYSTORE_PASSWORD }}
       LSG_KEY_ALIAS: ${{ secrets.LSG_KEY_ALIAS }}
@@ -14,6 +13,8 @@ jobs:
       - name: Validate signing secrets and decode keystore
         shell: bash
         run: |
+          export LSG_KEYSTORE_PATH="$RUNNER_TEMP/lsg-signing.p12"
+          printf 'LSG_KEYSTORE_PATH=%s\n' "$LSG_KEYSTORE_PATH" >> "$GITHUB_ENV"
           for name in LSG_KEYSTORE_BASE64 LSG_KEYSTORE_PASSWORD LSG_KEY_ALIAS LSG_KEY_PASSWORD; do
             if [[ -z "${!name}" ]]; then
               echo "::error::Missing GitHub Secret: $name. See Docs/AndroidSigning.md"
