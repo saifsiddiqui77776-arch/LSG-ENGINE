@@ -2,6 +2,7 @@ package com.lsg.engine
 
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.text.Selection
@@ -40,11 +41,22 @@ class Phase5DeviceTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         scenario.onActivity { activity = it }
         await("native surface ready") { it[10] == 1L && it[6] > it[7] && it[0] > 3 }
-        main {
-            width = activity.window.decorView.width.toFloat()
-            height = activity.window.decorView.height.toFloat()
-            density = activity.resources.displayMetrics.density
-        }
+        // The first injected event can be delayed while the window settles; never
+        // inject into a decor that has no size or no window focus yet.
+        val deadline = SystemClock.uptimeMillis() + 8000
+        var focused = false
+        do {
+            main {
+                width = activity.window.decorView.width.toFloat()
+                height = activity.window.decorView.height.toFloat()
+                density = activity.resources.displayMetrics.density
+                focused = activity.window.decorView.hasWindowFocus() && activity.hasWindowFocus()
+            }
+            if (focused && width > 0 && height > 0) break
+            SystemClock.sleep(25)
+        } while (SystemClock.uptimeMillis() < deadline)
+        assertTrue("decor laid out and focused (${width}x$height focused=$focused)",
+            focused && width > 0 && height > 0)
     }
 
     @After fun close() {
@@ -106,7 +118,9 @@ class Phase5DeviceTest {
         }
         val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, points.size,
             properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
-        try { assertTrue("inject touch $action", automation.injectInputEvent(event, true)) }
+        // Async injection keeps down/up in one input batch; sync mode can wait a
+        // whole second on the first touch, which turns a tap into a long press.
+        try { assertTrue("inject touch $action", automation.injectInputEvent(event, false)) }
         finally { event.recycle() }
     }
 
@@ -204,7 +218,18 @@ class Phase5DeviceTest {
             edit.setText("Aहिन्दी😀B")
             edit.setSelection(1, edit.length() - 1)
         }
-        press(KeyEvent.KEYCODE_DEL)
+        // With a soft IME shown, system key injection is routed to the IME window,
+        // so drive the activity's own key path on the main thread instead.
+        main {
+            val edit = editor()
+            edit.requestFocus()
+            assertTrue(edit.hasFocus())
+            val now = SystemClock.uptimeMillis()
+            assertTrue(activity.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN,
+                KeyEvent.KEYCODE_DEL)))
+            assertTrue(activity.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP,
+                KeyEvent.KEYCODE_DEL)))
+        }
         main { assertEquals("AB", editor().text.toString()) }
         main {
             val edit = editor()
@@ -301,7 +326,8 @@ class Phase5DeviceTest {
                 val point = listOf(width * 0.4f to height * 0.6f)
                 begin(point)
                 await("held contact before cycle $cycle") { it[2] == 1L }
-                press(KeyEvent.KEYCODE_HOME)
+                assertTrue("Home action in cycle $cycle",
+                    automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME))
                 instrumentation.waitForIdleSync()
                 await("Home cancels held input $cycle") { it[10] == 0L && it[14] == 0L && it[2] == 0L }
                 activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(
