@@ -6,8 +6,11 @@ An integration test covers binary/JSON, metadata, modification capture and GC to
 **Next: Phase 5 — platform layer and input.**
 Phase 5 has not started. Android foundation repairs are on `fix/android-foundation`:
 current `LSGCore` target linked with PIC and a Core startup log, fixed signing
-from required GitHub Secrets, and `sensorLandscape`. CI verification is pending;
-the repository had no signing secrets when this work began. See
+from required GitHub Secrets, and `sensorLandscape`. Signing secrets are now
+configured. Host tests (including ASan/LSan and benchmarks) and the signed
+Android APK passed for `c1ee7fc`. Android pins NDK r29
+(`29.0.14206865`) for Core's floating-point `std::from_chars`; the previous
+implicit NDK 27 could not compile the restored Core. See
 [Termux key creation and secret setup](Docs/AndroidSigning.md).
 
 ## Completed milestones
@@ -57,6 +60,7 @@ Commands below describe the runners; do not run them on the phone.
 - Phase 4.8 verification (`32f343a`): [Host tests, scanner tests and Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48486008990) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48486008957) succeeded.
 - Check: `gh run list --limit 3 --json status,conclusion,name`.
 - Phase 4.9 verification (`339dad6`): [Host tests, stress test, ASan/LSan and Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48487456234) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48487456362) succeeded. Sanitizers ran 100 tests from 12 suites with no memory errors or leaks reported.
+- Android foundation verification (`c1ee7fc`, branch `fix/android-foundation`): [Host tests, ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48492583094) and [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48492583177) succeeded. Missing-secret failure was also observed before secrets were configured. Native Core compilation/linking and APK signing passed; startup log observation and landscape rotation on hardware remain device checks.
 - Failure log: `gh run view <id> --log-failed | tail -n 150`.
 
 ## Known issues

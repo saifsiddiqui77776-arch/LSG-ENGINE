@@ -58,6 +58,9 @@ can update each other subject to Android's version rules.
 
 ## Core and orientation verification
 
+Android pins NDK r29 (`29.0.14206865`) because the current Core uses
+floating-point `std::from_chars`, unavailable in the previous default NDK 27.
+Gradle installs the pinned NDK on the GitHub runner when needed.
 The native app now compiles and links the current `LSGCore` target with PIC;
 host tests and benchmarks stay out of the APK. On startup its Core logging call
 emits `LogCore: LSGCore successfully linked with Android application` in logcat.
