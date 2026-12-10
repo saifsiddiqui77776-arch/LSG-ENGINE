@@ -20,6 +20,7 @@ import androidx.lifecycle.Lifecycle
 import java.io.File
 import org.junit.After
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,13 +57,22 @@ class Phase5DeviceTest {
         } while (SystemClock.uptimeMillis() < deadline)
         assertTrue("decor laid out and focused (${width}x$height focused=$focused)",
             focused && width > 0 && height > 0)
-        // The first UiAutomation injection can block for about half a second
-        // before it reaches the window. Absorb it here so tap timestamps are real.
+        // The first UiAutomation injection can be dropped while the window's
+        // input channel is still registering, and can block for about half a
+        // second before it reaches the window. Retry here so tap timestamps in
+        // the tests reflect real input, not window startup.
         val warm = DebugInputProbe.snapshot()
-        val warmPoint = listOf(width * 0.5f to height * 0.5f)
-        begin(warmPoint)
-        end(warmPoint)
-        await("warm-up touch reaches native") { it[1] > warm[1] && it[2] == 0L }
+        var warmed = false
+        val warmDeadline = SystemClock.uptimeMillis() + 8000
+        while (!warmed && SystemClock.uptimeMillis() < warmDeadline) {
+            val warmPoint = listOf(width * 0.5f to height * 0.5f)
+            begin(warmPoint)
+            end(warmPoint)
+            SystemClock.sleep(100)
+            warmed = DebugInputProbe.snapshot()[1] > warm[1] && DebugInputProbe.snapshot()[2] == 0L
+        }
+        assertTrue("warm-up touch reaches native", warmed)
+        await("warm-up tap finishes") { it[2] == 0L }
         SystemClock.sleep(400)
     }
 
@@ -195,10 +205,29 @@ class Phase5DeviceTest {
             points = List(count) { index -> cx + index * 45 * density to cy }
             begin(points)
             points = points.map { it.first + 80 * density to it.second }
+            if (count == 3) {
+                // OplusUAH and similar OEM gesture monitors claim three-finger
+                // streams on the third pointer down, so the app receives
+                // ACTION_CANCEL before any move. Contacts must still clear.
+                SystemClock.sleep(100)
+                if (DebugInputProbe.snapshot()[2] == 0L) {
+                    await("canceled three-finger stream clears contacts") { it[2] == 0L }
+                    assertEquals(before[4], DebugInputProbe.snapshot()[4])
+                    assumeTrue("system gesture monitor canceled the three-finger stream", false)
+                }
+            }
             touch(MotionEvent.ACTION_MOVE, points)
-            assertGesture(if (count == 2) 6 else 7, 0, before)
+            val type = if (count == 2) 6 else 7
+            assertGesture(type, 0, before)
             end(points)
-            assertGesture(if (count == 2) 6 else 7, 2, before)
+            val after = DebugInputProbe.snapshot()
+            if (after[gestureCounter(type, 3)] > before[gestureCounter(type, 3)]) {
+                // OEM gesture monitors (for example OplusUAH) claim three-finger
+                // streams; the framework then cancels the app's touch stream.
+                assertEquals(0L, after[2])
+                assumeTrue("system gesture monitor stole the $count-finger swipe", false)
+            }
+            assertGesture(type, 2, before)
             assertEquals(before[4], DebugInputProbe.snapshot()[4])
             screenshot("$count-finger-swipe")
         }

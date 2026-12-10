@@ -6,7 +6,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
         android:label="@string/app_name"
-        android:theme="@style/Theme.LSG">
+        android:theme="@style/Theme.LSG.Splash">
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -4,6 +4,7 @@ target_link_libraries(LSGCoreTests PRIVATE LSGCore LSGPlatform GTest::gtest_main
 target_sources(LSGCoreTests PRIVATE PlatformInputTests.cpp)
 target_sources(LSGCoreTests PRIVATE DeviceInputTests.cpp)
 target_sources(LSGCoreTests PRIVATE InputDiagnosticLayoutTests.cpp)
+target_sources(LSGCoreTests PRIVATE CrashReportTests.cpp)
 include(../../../Programs/HeaderTool/HeaderTool.cmake)
 target_sources(LSGCoreTests PRIVATE HeaderToolTests.cpp ObjectReferenceTests.cpp GarbageCollectionTests.cpp BinaryArchiveTests.cpp JsonObjectArchiveTests.cpp ObjectModificationTests.cpp)
 lsg_generate_reflection(LSGCoreTests HeaderToolFixture HeaderToolFixture.h)

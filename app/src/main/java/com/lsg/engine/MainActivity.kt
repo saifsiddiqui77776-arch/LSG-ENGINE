@@ -1,8 +1,10 @@
 package com.lsg.engine
 
+import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.hardware.input.InputManager
 import android.os.Build
 import android.os.Bundle
@@ -19,16 +21,21 @@ import android.view.WindowManager
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.androidgamesdk.GameActivity
+import java.io.File
 
 /** Thin platform bridge. The native queue is drained only on the game thread. */
 class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     private external fun nativeDeviceEvent(kind: Int, device: Int, code: Int, value: Float,
         x: Float, y: Float, text: String, start: Int, end: Int, composeStart: Int, composeEnd: Int)
+    private external fun nativeStorageResult(id: Int, kind: Int, ok: Boolean, uri: String,
+        name: String, path: String, bytes: Long, error: String)
 
     private fun emit(kind: Int, device: Int = 0, code: Int = 0, value: Float = 0f,
         x: Float = 0f, y: Float = 0f, text: String = "", start: Int = -1, end: Int = -1,
@@ -38,6 +45,7 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
 
     private lateinit var textEditor: InputDiagnosticEditText
     private lateinit var inputManager: InputManager
+    private lateinit var storage: StorageBridge
     private var thermalListener: PowerManager.OnThermalStatusChangedListener? = null
     private var footerTouch = false
     private var footerAction = 0
@@ -46,11 +54,15 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     private var lastInsets: WindowInsetsCompat? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         super.onCreate(savedInstanceState)
+        JavaCrashHandler.install(this)
+        JavaCrashHandler.reportPrevious(filesDir)
+        storage = StorageBridge(this) { result -> deliverStorageResult(result) }
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         textEditor = InputDiagnosticEditText(this).apply {
             onSnapshot = { publishText() }
@@ -171,11 +183,57 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
                     android.view.HapticFeedbackConstants.LONG_PRESS)
                 emit(10, code = 3, value = if (performed) 1f else 0f, text = "HAPTIC")
             }
+            4 -> showStorageMenu()
         }
     }
 
+    private fun showStorageMenu() {
+        AlertDialog.Builder(this)
+            .setTitle("SAF FILES")
+            .setItems(arrayOf("Import document (F3)", "Export editor text (F4)",
+                "Choose folder (F5)")) { _, which -> requestStorage(which) }
+            .show()
+    }
+
+    private fun requestStorage(kind: Int) {
+        if (kind == StorageBridge.KindExport) {
+            val text = if (::textEditor.isInitialized && textEditor.visibility == View.VISIBLE)
+                textEditor.text.toString() else "LSG ENGINE export test\n"
+            val source = File(cacheDir, "lsg-export.txt")
+            if (!runCatching { source.writeText(text) }.isSuccess) {
+                Toast.makeText(this, "Cannot write export file", Toast.LENGTH_SHORT).show()
+                return
+            }
+            if (!storage.request(kind, source, source.name))
+                Toast.makeText(this, "Picker busy", Toast.LENGTH_SHORT).show()
+        } else if (!storage.request(kind)) {
+            Toast.makeText(this, "Picker busy", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun deliverStorageResult(result: StorageResult) {
+        nativeStorageResult(result.requestId, result.kind, result.ok, result.uri, result.name,
+            result.path, result.bytes, result.error)
+        val label = when (result.kind) {
+            StorageBridge.KindImport -> "IMPORT"
+            StorageBridge.KindExport -> "EXPORT"
+            StorageBridge.KindTree -> "TREE"
+            else -> "STORAGE"
+        }
+        val message = if (result.ok) "$label OK: ${result.name.ifEmpty { result.path }}"
+        else "$label FAILED: ${result.error}"
+        runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_SHORT).show() }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (::storage.isInitialized && storage.onActivityResult(requestCode, resultCode, data))
+            return
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        // Temporary native diagnostic footer, four equal cells. Respect system
+        // Temporary native diagnostic footer, five equal cells. Respect system
         // gesture/cutout insets; no Android UI toolkit is used for engine UI.
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             val insets = stableInsets()
@@ -187,8 +245,8 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
                 event.y < height - insets.bottom && event.x >= insets.left &&
                 event.x < window.decorView.width - insets.right && textEditor.visibility != View.VISIBLE
             footerAction = (((event.x - insets.left) /
-                (window.decorView.width - insets.left - insets.right).coerceAtLeast(1)) * 4)
-                .toInt().coerceIn(0, 3)
+                (window.decorView.width - insets.left - insets.right).coerceAtLeast(1)) * 5)
+                .toInt().coerceIn(0, 4)
         }
         if (footerTouch) {
             if (event.actionMasked == MotionEvent.ACTION_UP) { service(footerAction); footerTouch = false }
@@ -200,14 +258,17 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        android.util.Log.i("LSGKeyDiag", "key ${event.keyCode} action ${event.action} " +
-            "focus ${textEditor.hasFocus()} visibility ${textEditor.visibility} source ${event.source}")
         if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
             event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
         emit(if (event.isFromSource(InputDevice.SOURCE_GAMEPAD)) 1 else 0, event.deviceId,
             event.keyCode, if (event.action == KeyEvent.ACTION_UP) 0f else 1f,
             event.metaState.toFloat(), event.repeatCount.toFloat())
-        if (event.action == KeyEvent.ACTION_UP && event.keyCode == KeyEvent.KEYCODE_F2) service(0)
+        if (event.action == KeyEvent.ACTION_UP) when (event.keyCode) {
+            KeyEvent.KEYCODE_F2 -> service(0)
+            KeyEvent.KEYCODE_F3 -> requestStorage(StorageBridge.KindImport)
+            KeyEvent.KEYCODE_F4 -> requestStorage(StorageBridge.KindExport)
+            KeyEvent.KEYCODE_F5 -> requestStorage(StorageBridge.KindTree)
+        }
         return if (textEditor.hasFocus()) textEditor.dispatchKeyEvent(event) else true
     }
 
@@ -264,6 +325,7 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
         super.onPause()
     }
     override fun onDestroy() {
+        if (::storage.isInitialized) storage.close()
         inputManager.unregisterInputDeviceListener(this)
         if (Build.VERSION.SDK_INT >= 29) thermalListener?.let {
             (getSystemService(Context.POWER_SERVICE) as PowerManager).removeThermalStatusListener(it)
