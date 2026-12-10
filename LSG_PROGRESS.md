@@ -6,8 +6,8 @@
 
 ## ABHI KAHAN HO
 
-- Abhi: **Phase 4.8 — property info + Modify undo hook poora; Host tests aur Android APK pass** (`32f343a`). Property ka naam/category/tooltip/clamp annotation se aata hai; edit se pehle handler purana data record kar sakta hai.
-- Next kaam: **4.9 — final checks aur 1M objects ka GC stress test**. Poora undo/redo system Phase 11 mein hoga.
+- Abhi: **Phase 4.9 — 10 lakh objects ka GC stress test aur final integration checks tayyar; CI baaki**. Host CI mein memory errors/leaks ke liye ASan/LSan bhi chalega.
+- Next kaam: **Phase 5 — platform aur input**, 4.9 verification ke baad. Asli phone par Core validation abhi bhi baaki; poora undo/redo Phase 11 mein hoga.
 
 ---
 
@@ -37,7 +37,7 @@
 - 4.6 ✅ Versioned binary save/load — 21 regression tests, Host tests aur Android APK CI green (`52ac495`)
 - 4.7 ✅ JSON save/load — 11 regression tests (truncated files aur array limits bhi); Host tests aur Android APK CI green (`843ee64`)
 - 4.8 ✅ Property info + Undo hook — 8 C++ aur 3 Python regression tests; Host tests aur Android APK CI green (`32f343a`)
-- 4.9 ⬜ Final test (1M objects)
+- 4.9 🟡 Final test — 1M objects ke do rings, payload/destructor/weak-reference checks aur binary/JSON/metadata/Modify/GC integration; sanitizer CI baaki
 
 ---
 

@@ -1,9 +1,9 @@
 # LSG ENGINE — Project state
 
-**Current phase: 4.8 — property metadata and undo hook (implemented; CI green for `32f343a`).**
-HeaderTool generates property hints for Details; descriptors expose display/category/tooltip and
-finite clamp accessors. `Modify()` offers scoped pre-edit recording for Transactional objects.
-**Next: 4.9 — final object-model validation and 1M-object GC stress test.**
+**Current phase: 4.9 — final object-model validation and 1M-object GC stress test (implemented; CI pending).**
+Two-ring GC stress checks destruction, payloads, weak references and registry reuse at 1M objects.
+An integration test covers binary/JSON, metadata, modification capture and GC together; CI adds ASan/LSan.
+**Next: Phase 5 — platform layer and input**, after 4.9 host/sanitizer and Android APK checks pass.
 
 ## Completed milestones
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
@@ -21,11 +21,13 @@ finite clamp accessors. `Modify()` offers scoped pre-edit recording for Transact
 - 4.7: `FJsonObjectArchive` adds deterministic readable JSON, strict bounded parsing, exact numeric conversion, Unicode escaping, binary-backed staged import and atomic file wrappers; 11 regression tests added, including truncated files and separate reflected-array/structural JSON limits. Host tests and Android APK passed for `843ee64`.
 
 - 4.8: metadata annotation generation/accessors and a thread-local RAII modification handler; 8 C++ and 3 Python regression tests. Host tests and Android APK passed for `32f343a`.
+- 4.9 implementation: 1M-object incremental GC stress and cross-API integration tests, separate stress CTest process, host log artifact and instrumented object-model CI job. Verification pending; [validation scope](Docs/ObjectModelValidation.md).
 
 ## Modules
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point.
 - `LSGCore`: core runtime, jobs, I/O, config and console; `Objects` and `Reflection` implement Phase 4.
 - `LSGCoreTests`: host unit tests. Register sources by hand in `Engine/Source/Runtime/Core/Tests/CMakeLists.txt`.
+- `LSGObjectModelStress`: separate CTest invocation of the stress/integration suite from `LSGCoreTests`.
 - `LSGCoreBench`: Release benchmark executable; [benchmark log](Docs/BenchmarkLog.md).
 
 ## Build and verification
@@ -43,6 +45,7 @@ Commands below describe the runners; do not run them on the phone.
   build-rel/Source/Runtime/Core/Benchmarks/LSGCoreBench --out=benchmark-log.md
   ```
   The Release benchmark log is uploaded as `benchmark-log-host`.
+- Host tests also runs `object-sanitizers`: host Debug with `-DLSG_ENABLE_ASAN=ON -DLSG_BUILD_BENCHMARKS=OFF`, then selected object-model tests including 1M GC with AddressSanitizer/LeakSanitizer. Artifacts: `host-test-log`, `object-sanitizers`.
 - Phase 4.6 verification (`52ac495`): [Host tests, including Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48483018447) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48483018405) succeeded. Real-device Core validation remains open below.
 - Phase 4.7 verification (`843ee64`): [Host tests, including Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48485027846) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48485027896) succeeded.
 - Phase 4.8 verification (`32f343a`): [Host tests, scanner tests and Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48486008990) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48486008957) succeeded.
