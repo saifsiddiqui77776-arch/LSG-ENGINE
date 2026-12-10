@@ -1,6 +1,6 @@
 # LSG ENGINE — Project state
 
-**Current phase: 5 — Batch B implementation; CI and hardware validation pending.**
+**Current phase: 5 — Batch A/B implemented; code CI green, hardware validation pending.**
 User authorized completing all Phase 5 work on 2026-12-10. Work remains on
 `feature/phase-5-input`; no merge has been requested. The old Batch A stop is
 superseded. Batch B adds keyboard/mouse/gamepad/hover events, real Android IME
@@ -9,7 +9,8 @@ device hotplug, memory and thermal events, and priority action/axis contexts.
 Nine regressions cover mapping edges, repeat, priorities, dead zones, cancellation
 and Hindi/emoji/NUL/malformed-surrogate text conversion. First Batch B commit
 `ac0ed5b` passed Host tests, object ASan/LSan, benchmarks and signed Android APK;
-Unicode/IME review APK `78dda2c` also passed; the final looper wake fix awaits CI.
+Final code `bfb7852` passed [Host tests, object ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48503963884)
+and [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48503963889).
 Queued system notifications wake the paused native loop; device reconfiguration
 also resets mouse button history.
 Build only on GitHub Actions; physical phone/tablet/peripheral checks remain open.
@@ -21,7 +22,7 @@ Batch A [Host tests, ASan/LSan and benchmarks](https://github.com/saifsiddiqui77
 and [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857286)
 passed for code commit `3921fe7` (21 new platform/gesture tests). Android discards
 packets predating lifecycle cancellation. Batch A is at the phone-test checkpoint;
-Phase 5 remains incomplete until hardware checks and Batch B are finished.
+Phase 5 remains incomplete until its phone/tablet/peripheral hardware checks pass.
 Phone screenshots confirm landscape overlay, 2400x1080, DPI 480 and safe-area
 border, but show 12 FPS and RAW/GESTURES 0; the user reports no visible touch
 response. Root cause: GameActivity 3.0.5 current eventTime is milliseconds,

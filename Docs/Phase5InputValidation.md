@@ -5,7 +5,8 @@
 Branch: `feature/phase-5-input`, based on merged main `b502120`.
 Build only on GitHub Actions. Never merge this branch without the user's request.
 User authorized full Phase 5 continuation on 2026-12-10. Batch B is implemented;
-its CI and the hardware matrix below must pass before declaring Phase 5 done.
+code `bfb7852` passed Host tests and signed APK CI. The hardware matrix below
+must pass before declaring Phase 5 done.
 
 ### Phone procedure
 
@@ -53,9 +54,9 @@ No device operations or root/ADB/Shizuku were performed by the agent.
 | Batch A phone gestures, DPI/safe areas, lifecycle | Pending user phone test |
 | Tablet / foldable / split-screen | Pending hardware test |
 | Stylus pressure / tilt | Pending compatible hardware test |
-| OTG/Bluetooth keyboard and mouse | Pending Batch B and hardware test |
-| Gamepad / stylus hover | Pending Batch B and hardware test |
-| Batch B services, input mapping, memory/thermal callbacks | Implemented; CI and hardware checks pending |
+| OTG/Bluetooth keyboard and mouse | Implemented and CI green; hardware test pending |
+| Gamepad / stylus hover | Implemented and CI green; hardware test pending |
+| Batch B services, input mapping, memory/thermal callbacks | Code `bfb7852`: [Host](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48503963884) and [APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48503963889) passed; hardware checks pending |
 
 Phase 5 is not device-validated or complete at the Batch A checkpoint.
 
