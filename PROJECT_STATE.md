@@ -1,6 +1,9 @@
 # LSG ENGINE — Project state
 
 **Current phase: 5 — Batch A/B implemented; code CI green, hardware validation pending.**
+Device access checkpoint (2026-12-10): user authorized Shizuku testing;
+`rish -c 'id'` succeeded with `uid=2000(shell)`. Shell access is verified;
+app input, FPS, IME/layout and peripheral acceptance remain pending.
 Follow-up review: focused key dispatch and soft-IME DEL bypass GameActivity and
 reach the real editable. Robolectric regressions on API 28/35 cover Latin/Hindi,
 emoji, selection, composition and surrounding-text deletion. Native layout

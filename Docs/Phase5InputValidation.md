@@ -39,12 +39,15 @@ must pass before declaring Phase 5 done.
 10. Optional startup-log observation remains pending until the actual
     `LSGCore successfully linked with Android application` line is seen.
 
-No device operations or root/ADB/Shizuku were performed by the agent.
+On 2026-12-10, the user authorized Shizuku testing. The agent ran
+`rish -c 'id'` and received `uid=2000(shell)`, confirming shell access.
+This connectivity check does not validate app input, rendering or peripherals.
 
 ## Validation status
 
 | Check | Status |
 | --- | --- |
+| Shizuku shell connectivity | Verified by agent on 2026-12-10: `rish -c 'id'` returned `uid=2000(shell)`; app acceptance tests still pending |
 | Phase 4 foundation landscape launch | User confirmed; fix merged to main `b502120` |
 | Core startup log observation | Pending |
 | User's first Batch A phone feedback | Landscape bitmap overlay/DPI/safe border visible; 12 FPS, RAW/GESTURES 0 and no apparent touch response. Gesture validation failed/pending fix retest |
