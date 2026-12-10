@@ -7,7 +7,7 @@
 ## ABHI KAHAN HO
 
 - Abhi: **Phase 5 — Batch B implementation** 🟡 `feature/phase-5-input` par. User ne 2026-12-10 ko poora Phase 5 authorize kiya. Keyboard/mouse/gamepad/hover, IME composition, clipboard/haptics/Back, mapping aur memory/thermal callbacks implement; CI aur hardware checks pending.
-- Purana Batch A stop superseded; merge request abhi nahi hai. Touch/FPS phone retest bhi pending.
+- Purana Batch A stop superseded; merge request abhi nahi hai. Touch/FPS phone retest bhi pending. Paused loop ko memory/thermal/device notifications par wake karna bhi implement hua.
 - **Phase 4 complete** ✅: object model, reflection, serialization aur 10 lakh objects ka stress test; CI/ASan/LSan green (`339dad6`).
 - **Android foundation fix main mein merge ho gaya (`b502120`)** ✅. App phone par landscape mein chal rahi hai (user confirmed). **Startup log check abhi pending hai**. Signing configured; NDK r29 pinned. [Phone test steps aur hardware pending list](Docs/Phase5InputValidation.md).
 

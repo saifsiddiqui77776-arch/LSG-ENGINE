@@ -1,5 +1,7 @@
 #pragma once
 
+#include <android/looper.h>
+
 #include <vector>
 
 #include "DeviceInput.h"
@@ -10,3 +12,5 @@ struct FAndroidDeviceBatch {
     bool bOverflow = false;
 };
 FAndroidDeviceBatch DrainAndroidDeviceEvents();
+/** Retains the looper while callbacks can wake the paused native loop. */
+void SetAndroidDeviceLooper(ALooper* Looper);

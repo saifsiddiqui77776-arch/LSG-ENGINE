@@ -9,7 +9,9 @@ device hotplug, memory and thermal events, and priority action/axis contexts.
 Nine regressions cover mapping edges, repeat, priorities, dead zones, cancellation
 and Hindi/emoji/NUL/malformed-surrogate text conversion. First Batch B commit
 `ac0ed5b` passed Host tests, object ASan/LSan, benchmarks and signed Android APK;
-final review changes await CI.
+Unicode/IME review APK `78dda2c` also passed; the final looper wake fix awaits CI.
+Queued system notifications wake the paused native loop; device reconfiguration
+also resets mouse button history.
 Build only on GitHub Actions; physical phone/tablet/peripheral checks remain open.
 Batch A adds `LSGPlatform`: window/surface snapshots, density/safe areas, raw
 multi-touch with pressure/tilt, all eight gesture types and a bitmap diagnostic

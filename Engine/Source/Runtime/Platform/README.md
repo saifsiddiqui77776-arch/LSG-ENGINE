@@ -1,6 +1,8 @@
-# LSGPlatform — Phase 5, Batch A
+# LSGPlatform — Phase 5
 
-Allocation-free, platform-independent window metrics and touch recognition.
+Platform-independent window metrics, touch recognition and input mapping.
+Window metrics and touch recognition are allocation-free; mapping owns contexts
+and per-device held state.
 Android glue lives in `app/src/main/cpp/AndroidInput.*`; no dependency on Slate or
 future RHI modules. Both host tests and the Android app link `LSGPlatform`.
 
@@ -32,7 +34,7 @@ Drag/swipe displacement, scale and rotation in Begin/Update are cumulative from
 the current cohort anchor; End/Cancel are lifecycle notifications.
 
 Android supplies density from `AConfiguration` and combines cutout, system-bar,
-mandatory-navigation-gesture and waterfall insets by per-edge maximum. Touch
+mandatory-navigation-gesture, waterfall and IME insets by per-edge maximum. Touch
 coordinates remain surface-relative even inside an inset. Safe areas affect
 diagnostic layout only. Resize/density changes, focus loss, pause and surface
 loss cancel recognition; input received while inactive is discarded. EGL

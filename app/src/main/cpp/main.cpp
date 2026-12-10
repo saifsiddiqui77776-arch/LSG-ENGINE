@@ -175,6 +175,7 @@ void handleCmd(android_app* app, int32_t cmd) {
 
 extern "C" void android_main(android_app* app) {
     Engine engine;
+    SetAndroidDeviceLooper(app->looper);
     app->userData = &engine;
     app->onAppCmd = handleCmd;
     FAndroidInput::EnableAxes();
@@ -224,5 +225,6 @@ extern "C" void android_main(android_app* app) {
         }
     }
 
+    SetAndroidDeviceLooper(nullptr);
     LSG_LOGI("android_main finished");
 }

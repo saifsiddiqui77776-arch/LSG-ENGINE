@@ -242,7 +242,11 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     override fun onInputDeviceAdded(deviceId: Int) {
         emit(10, deviceId, 1, text = InputDevice.getDevice(deviceId)?.name.orEmpty())
     }
-    override fun onInputDeviceChanged(deviceId: Int) { emit(10, deviceId, 0); emit(10, deviceId, 2) }
+    override fun onInputDeviceChanged(deviceId: Int) {
+        mouseButtons.remove(deviceId)
+        emit(10, deviceId, 0)
+        emit(10, deviceId, 2)
+    }
     override fun onInputDeviceRemoved(deviceId: Int) { mouseButtons.remove(deviceId); emit(10, deviceId, 0) }
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); emit(8, code = level, value = level.toFloat()) }
     @Suppress("DEPRECATION")

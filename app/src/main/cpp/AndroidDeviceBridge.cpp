@@ -11,7 +11,20 @@ namespace {
 std::mutex QueueMutex;
 FAndroidDeviceBatch Queue;
 constexpr std::size_t QueueLimit = 512;
+struct FLooperWake {
+    ALooper* Handle = nullptr;
+    ~FLooperWake() {
+        if (Handle != nullptr) ALooper_release(Handle);
+    }
+} Wake;
 }  // namespace
+
+void SetAndroidDeviceLooper(ALooper* Looper) {
+    std::lock_guard Lock(QueueMutex);
+    if (Looper != nullptr) ALooper_acquire(Looper);
+    if (Wake.Handle != nullptr) ALooper_release(Wake.Handle);
+    Wake.Handle = Looper;
+}
 
 extern "C" JNIEXPORT void JNICALL Java_com_lsg_engine_MainActivity_nativeDeviceEvent(
     JNIEnv* Env, jobject, jint Kind, jint Device, jint Code, jfloat Value, jfloat X, jfloat Y,
@@ -47,6 +60,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_lsg_engine_MainActivity_nativeDeviceE
         Queue.bOverflow = true;
     }
     Queue.Events.push_back(std::move(Event));
+    if (Wake.Handle != nullptr) ALooper_wake(Wake.Handle);
 }
 
 FAndroidDeviceBatch DrainAndroidDeviceEvents() {
