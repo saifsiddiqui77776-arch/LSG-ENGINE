@@ -1,7 +1,8 @@
 # LSG ENGINE — Project state
 
 **Current phase: 6 — continue the RHI/Vulkan implementation on `feature/phase-6-rhi`.
-Core API fixes build on host and Android. Android APK is green; graph-order regression failed on host and is being repaired.**
+Core/graph fixes build on host and Android; graph tests and repeated frame slots pass.
+Android APK is green; cache reload and swapchain synchronization regressions are being repaired.**
 Phase 1, 2 and 4 are complete. Phase 3 phone tests and Phase 5 hardware checks remain pending.
 The Phase 6 scope, implementation and acceptance plan is in [Phase 6 plan](Docs/Phase6Plan.md).
 Build only on GitHub Actions; create a PR after both workflows succeed and do not merge it.
@@ -9,6 +10,8 @@ Build only on GitHub Actions; create a PR after both workflows succeed and do no
 ## CONTINUE FROM
 - Continue `feature/phase-6-rhi`; repair the failed CI, review frame/resource synchronization and swapchain recovery, then verify both workflows on the final pushed commit.
 - Current review adds physical-resource graph state tracking, lifetime-safe alias slots, per-frame depth/graphs/queries, synchronized validation, cache integrity and a selectable GLES diagnostic route; run the new regressions on GitHub Actions.
+- Queue interfaces and real alias-render/readback regressions are added; graphics and transfer share one ordered Vulkan queue family, with compute advertised only if supported by that family.
+- Remote main changed during this session: PR #7 was merged externally with the earlier Core API fixes. Keep the remaining changes on the feature branch, integrate that main history, and create a new unmerged PR after both final workflows pass.
 - Phone verification for the Vulkan cube, sustained 60 FPS, validation errors, ASTC, pre-rotation, pipeline cache and surface recreation remains pending.
 
 ## Previous phase verification

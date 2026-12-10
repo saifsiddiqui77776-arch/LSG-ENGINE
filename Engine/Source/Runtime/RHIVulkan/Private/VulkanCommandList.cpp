@@ -89,8 +89,9 @@ VkShaderStageFlags ToVkShaderStages(EShaderStageFlags Flags) {
 
 }  // namespace
 
-FVulkanCommandList::FVulkanCommandList(FVulkanDevice& InDevice, VkCommandBuffer InCommandBuffer)
-    : Device(InDevice), CommandBuffer(InCommandBuffer) {}
+FVulkanCommandList::FVulkanCommandList(FVulkanDevice& InDevice, VkCommandBuffer InCommandBuffer,
+                                       EQueueType InQueue)
+    : Device(InDevice), CommandBuffer(InCommandBuffer), Queue(InQueue) {}
 
 FVulkanCommandList::~FVulkanCommandList() {
     if (CommandBuffer != VK_NULL_HANDLE && Device.GetCommandPool() != VK_NULL_HANDLE) {

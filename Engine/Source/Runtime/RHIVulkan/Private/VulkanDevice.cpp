@@ -296,6 +296,27 @@ TUniquePtr<IRHIDevice> CreateVulkanRHIDevice(const FVulkanRHICreateInfo& CreateI
 
 FVulkanDevice::~FVulkanDevice() { Shutdown(); }
 
+bool FVulkanQueue::Submit(IRHICommandList* Commands, IRHIFence* SignalFence) {
+    return Commands != nullptr && Commands->GetQueueType() == Type && Device.Submit(Commands, SignalFence);
+}
+
+bool FVulkanQueue::WaitIdle() {
+    if (Device.GetDevice() == VK_NULL_HANDLE || Device.IsDeviceLost()) return false;
+    const VkResult Result = Device.GetVk().QueueWaitIdle(Device.GetGraphicsQueue());
+    if (Result == VK_ERROR_DEVICE_LOST) Device.MarkDeviceLost();
+    return Result == VK_SUCCESS;
+}
+
+IRHIQueue* FVulkanDevice::GetQueue(EQueueType Type) {
+    if (Device == VK_NULL_HANDLE) return nullptr;
+    switch (Type) {
+        case EQueueType::Graphics: return &GraphicsSubmission;
+        case EQueueType::Transfer: return &TransferSubmission;
+        case EQueueType::Compute: return Capabilities.bSupportsComputeQueue ? &ComputeSubmission : nullptr;
+    }
+    return nullptr;
+}
+
 bool FVulkanDevice::Initialize(const FVulkanRHICreateInfo& CreateInfo) {
     Shutdown();
     AutoPipelineCachePath = CreateInfo.PipelineCachePath;
@@ -603,6 +624,7 @@ bool FVulkanDevice::SelectPhysicalDevice(bool bRequireSurfaceSupport) {
     Capabilities.TimestampPeriodNs = BestProps.limits.timestampPeriod;
     Capabilities.TimestampValidBits = BestQueueProps.timestampValidBits;
     Capabilities.bSupportsPreRotation = true;
+    Capabilities.bSupportsComputeQueue = (BestQueueProps.queueFlags & VK_QUEUE_COMPUTE_BIT) != 0;
     Capabilities.MaxTextureDimension2D = BestProps.limits.maxImageDimension2D;
     Capabilities.MaxPushConstantsSize = BestProps.limits.maxPushConstantsSize;
     return true;
@@ -956,7 +978,8 @@ void FVulkanDevice::UpdateDescriptorSet(IRHIDescriptorSet* Set, const FRHIDescri
                 continue;
             }
             ImgInfos[static_cast<int32>(I)] = {VkSamp->GetHandle(), VkTex->GetView(),
-                                               VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+                IsDepthFormat(VkTex->GetFormat()) ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
+                                                : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
             Write.pImageInfo = &ImgInfos[static_cast<int32>(I)];
         } else {
             auto* VkBuf = static_cast<FVulkanBuffer*>(W.Buffer);
@@ -1193,8 +1216,8 @@ TUniquePtr<IRHISwapchain> FVulkanDevice::CreateSwapchain(const FRHISwapchainDesc
     return Swapchain;
 }
 
-TUniquePtr<IRHICommandList> FVulkanDevice::CreateCommandList(EQueueType) {
-    if (Device == VK_NULL_HANDLE || CommandPool == VK_NULL_HANDLE) {
+TUniquePtr<IRHICommandList> FVulkanDevice::CreateCommandList(EQueueType Queue) {
+    if (Device == VK_NULL_HANDLE || CommandPool == VK_NULL_HANDLE || GetQueue(Queue) == nullptr) {
         return nullptr;
     }
     VkCommandBufferAllocateInfo Info{};
@@ -1207,11 +1230,11 @@ TUniquePtr<IRHICommandList> FVulkanDevice::CreateCommandList(EQueueType) {
     if (Vk.AllocateCommandBuffers(Device, &Info, &Cmd) != VK_SUCCESS) {
         return nullptr;
     }
-    return MakeUnique<FVulkanCommandList>(*this, Cmd);
+    return MakeUnique<FVulkanCommandList>(*this, Cmd, Queue);
 }
 
 bool FVulkanDevice::Submit(IRHICommandList* CommandList, IRHIFence* SignalFence) {
-    if (Device == VK_NULL_HANDLE || CommandList == nullptr) {
+    if (Device == VK_NULL_HANDLE || CommandList == nullptr || bDeviceLost.load()) {
         return false;
     }
     auto* VkCmd = static_cast<FVulkanCommandList*>(CommandList);
@@ -1233,7 +1256,8 @@ bool FVulkanDevice::Submit(IRHICommandList* CommandList, IRHIFence* SignalFence)
 
 bool FVulkanDevice::SubmitToSwapchain(IRHICommandList* CommandList, IRHISwapchain* Swapchain,
                                       uint32 ImageIndex) {
-    if (Device == VK_NULL_HANDLE || CommandList == nullptr || Swapchain == nullptr) {
+    if (Device == VK_NULL_HANDLE || CommandList == nullptr || Swapchain == nullptr ||
+        CommandList->GetQueueType() != EQueueType::Graphics || bDeviceLost.load()) {
         return false;
     }
     auto* VkCmd = static_cast<FVulkanCommandList*>(CommandList);
@@ -1249,7 +1273,9 @@ bool FVulkanDevice::SubmitToSwapchain(IRHICommandList* CommandList, IRHISwapchai
     if (Vk.ResetFences(Device, 1, &InFlight) != VK_SUCCESS) return false;
 
     VkCommandBuffer CmdHandle = VkCmd->GetHandle();
-    const VkPipelineStageFlags WaitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    // Acquire also protects the image's initial layout transition, which may
+    // execute before color output. Cover every possible first use in this list.
+    const VkPipelineStageFlags WaitStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
     VkSubmitInfo SubmitInfo{};
     SubmitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     SubmitInfo.waitSemaphoreCount = 1;
@@ -1348,7 +1374,14 @@ bool FVulkanDevice::LoadPipelineCache(const LString& FilePath) {
         static_cast<uint64>(FileBytes.Num()) != sizeof(Header) + Header.DataSize ||
         Header.DataSize < sizeof(VkPipelineCacheHeaderVersionOne) ||
         Header.DataHash != CacheDataHash(FileBytes.GetData() + sizeof(Header), Header.DataSize)) {
-        LOG(LogRHI, Warning, "Ignoring incompatible pipeline cache at '%s'", *FilePath);
+        LOG(LogRHI, Warning,
+            "Ignoring pipeline cache '%s': magic=%x version=%u vendor=%u/%u device=%u/%u "
+            "uuid=%d bytes=%d payload=%u checksum=%u/%u",
+            *FilePath, Header.Magic, Header.Version, Header.VendorId, PhysicalProps.vendorID,
+            Header.DeviceId, PhysicalProps.deviceID,
+            std::memcmp(Header.PipelineCacheUUID, PhysicalProps.pipelineCacheUUID, VK_UUID_SIZE) == 0,
+            FileBytes.Num(), Header.DataSize, Header.DataHash,
+            CacheDataHash(FileBytes.GetData() + sizeof(Header), FileBytes.Num() - sizeof(Header)));
         return false;
     }
     VkPipelineCacheHeaderVersionOne DriverHeader{};
@@ -1356,8 +1389,12 @@ bool FVulkanDevice::LoadPipelineCache(const LString& FilePath) {
     if (DriverHeader.headerSize < sizeof(DriverHeader) || DriverHeader.headerSize > Header.DataSize ||
         DriverHeader.headerVersion != VK_PIPELINE_CACHE_HEADER_VERSION_ONE ||
         DriverHeader.vendorID != PhysicalProps.vendorID || DriverHeader.deviceID != PhysicalProps.deviceID ||
-        std::memcmp(DriverHeader.pipelineCacheUUID, PhysicalProps.pipelineCacheUUID, VK_UUID_SIZE) != 0)
+        std::memcmp(DriverHeader.pipelineCacheUUID, PhysicalProps.pipelineCacheUUID, VK_UUID_SIZE) != 0) {
+        LOG(LogRHI, Warning, "Pipeline cache driver header incompatible: size=%u version=%u vendor=%u device=%u",
+            DriverHeader.headerSize, static_cast<uint32>(DriverHeader.headerVersion),
+            DriverHeader.vendorID, DriverHeader.deviceID);
         return false;
+    }
 
     VkPipelineCacheCreateInfo CacheInfo{};
     CacheInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO;

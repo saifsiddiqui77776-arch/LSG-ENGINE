@@ -38,6 +38,7 @@ private:
 
 class FMockCommandList final : public IRHICommandList {
 public:
+    EQueueType GetQueueType() const override { return EQueueType::Graphics; }
     TArray<FRHIBarrier> RecordedBarriers;
     TArray<LString> Markers;
 
@@ -80,6 +81,7 @@ public:
 
     ERHIBackend GetBackend() const override { return ERHIBackend::Null; }
     const FRHIDeviceCapabilities& GetCapabilities() const override { return Caps; }
+    IRHIQueue* GetQueue(EQueueType) override { return nullptr; }
     TUniquePtr<IRHIBuffer> CreateBuffer(const FBufferDesc& Desc) override {
         ++CreatedBufferCount;
         return MakeUnique<FMockBuffer>(Desc);

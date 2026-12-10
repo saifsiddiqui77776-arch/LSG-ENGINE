@@ -46,3 +46,4 @@
 - Linux XCB WSI under Xvfb exercises the same swapchain implementation through acquire/submit/present, resize and 20 surface detach/recover cycles with synchronization validation enabled. It does not certify Android's compositor or driver.
 - Debug shell provides INPUT/CUBE switching. The `lsg.renderer=gles` intent extra explicitly selects the preserved GLES overlay; Phase 5 instrumentation selects this path.
 - Pipeline cache envelopes carry size, adapter identity, UUID and payload integrity, validate the driver's header, and replace files by rename. Unknown/corrupt files rebuild an empty cache.
+- RHI exposes graphics/transfer/compute submission queues. Phase 6 maps them to one ordered Vulkan graphics family; compute is advertised only when that family supports it. Queue/fence reuse and actual transient alias render/readback have Vulkan regressions.

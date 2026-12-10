@@ -281,3 +281,98 @@ TEST(VulkanRHITests, TwoFrameSlotsReuseResourcesOnlyAfterTheirFences) {
     Renderer.Shutdown();
     EXPECT_EQ(Device->GetValidationErrorCount(), 0u);
 }
+
+TEST(VulkanRHITests, QueueSubmissionFenceReuseAndTransferReadback) {
+    auto Device = CreateVulkanRHIDevice(MakeTestCreateInfo());
+    ASSERT_NE(Device, nullptr);
+    IRHIQueue* Queue = Device->GetQueue(EQueueType::Transfer);
+    ASSERT_NE(Queue, nullptr);
+    EXPECT_EQ(Queue->GetType(), EQueueType::Transfer);
+    auto Source = Device->CreateBuffer({64, EBufferUsage::TransferSrc, true, "QueueSource"});
+    auto Target = Device->CreateBuffer({64, EBufferUsage::TransferDst, true, "QueueTarget"});
+    auto Cmd = Device->CreateCommandList(EQueueType::Transfer);
+    auto Fence = Device->CreateFence(true);
+    ASSERT_NE(Source, nullptr);
+    ASSERT_NE(Target, nullptr);
+    ASSERT_NE(Cmd, nullptr);
+    ASSERT_NE(Fence, nullptr);
+    EXPECT_TRUE(Fence->IsSignaled());
+    for (uint32 Iteration = 0; Iteration < 3; ++Iteration) {
+        const uint32 Value = 0xabcdef00u + Iteration;
+        ASSERT_TRUE(Fence->Wait());
+        Fence->Reset();
+        EXPECT_FALSE(Fence->IsSignaled());
+        EXPECT_FALSE(Fence->Wait(0));
+        ASSERT_TRUE(Source->Update(&Value, sizeof(Value)));
+        EXPECT_FALSE(Source->Update(&Value, 8, UINT64_MAX - 3));
+        ASSERT_TRUE(Cmd->Begin());
+        Cmd->CopyBuffer(Source.get(), Target.get(), sizeof(Value));
+        ASSERT_TRUE(Cmd->End());
+        EXPECT_FALSE(Device->GetQueue()->Submit(Cmd.get(), Fence.get()));
+        ASSERT_TRUE(Queue->Submit(Cmd.get(), Fence.get()));
+        ASSERT_TRUE(Fence->Wait());
+        const void* Bytes = Target->Map();
+        ASSERT_NE(Bytes, nullptr);
+        uint32 Actual = 0;
+        std::memcpy(&Actual, Bytes, sizeof(Actual));
+        Target->Unmap();
+        EXPECT_EQ(Actual, Value);
+    }
+    EXPECT_TRUE(Queue->WaitIdle());
+    EXPECT_EQ(Device->GetValidationErrorCount(), 0u);
+}
+
+TEST(VulkanRHITests, TransientAliasesRenderAndReadBackDistinctContents) {
+    auto Device = CreateVulkanRHIDevice(MakeTestCreateInfo());
+    ASSERT_NE(Device, nullptr);
+    TUniquePtr<IRHIBuffer> Readbacks[3];
+    FRenderGraph Graph;
+    IRHITexture* Physical[3] = {};
+    for (uint32 I = 0; I < 3; ++I) {
+        Readbacks[I] = Device->CreateBuffer({16 * 16 * 4, EBufferUsage::TransferDst, true, "AliasReadback"});
+        ASSERT_NE(Readbacks[I], nullptr);
+        const auto Output = Graph.ImportBuffer("Output", Readbacks[I].get(), EResourceState::Undefined);
+        const auto Texture = Graph.CreateTexture("Alias", {16, 16, 1, EPixelFormat::R8G8B8A8_UNORM,
+            ETextureUsage::ColorAttachment | ETextureUsage::TransferSrc, "AliasColor"});
+        Graph.AddPass("Clear", [=](FRGPassBuilder& B) {
+            B.WriteTexture(Texture, EResourceState::ColorAttachment);
+        }, [&, I, Texture](FRGPassContext& Context, IRHICommandList& Cmd) {
+            Physical[I] = Context.GetTexture(Texture);
+            FRHIRenderPassDesc Pass;
+            Pass.Width = Pass.Height = 16;
+            FRHIColorAttachment Color;
+            Color.Texture = Physical[I];
+            Color.ClearColor = FLinearColor(I == 0 ? 1.0f : 0.0f,
+                                            I == 1 ? 1.0f : 0.0f,
+                                            I == 2 ? 1.0f : 0.0f, 1.0f);
+            Pass.ColorAttachments.Add(Color);
+            Cmd.BeginRenderPass(Pass);
+            Cmd.EndRenderPass();
+        });
+        Graph.AddPass("Readback", [=](FRGPassBuilder& B) {
+            B.ReadTexture(Texture, EResourceState::TransferSrc);
+            B.WriteBuffer(Output, EResourceState::TransferDst);
+        }, [=](FRGPassContext& Context, IRHICommandList& Cmd) {
+            Cmd.CopyTextureToBuffer(Context.GetTexture(Texture), Context.GetBuffer(Output));
+        });
+    }
+    ASSERT_TRUE(Graph.Compile());
+    EXPECT_EQ(Graph.GetStats().AliasedTransientBytes, 16u * 16u * 4u);
+    auto Cmd = Device->CreateCommandList();
+    auto Fence = Device->CreateFence();
+    ASSERT_TRUE(Cmd->Begin());
+    ASSERT_TRUE(Graph.Execute(*Device, *Cmd));
+    ASSERT_TRUE(Cmd->End());
+    ASSERT_TRUE(Device->Submit(Cmd.get(), Fence.get()));
+    ASSERT_TRUE(Fence->Wait());
+    EXPECT_EQ(Physical[0], Physical[1]);
+    EXPECT_EQ(Physical[0], Physical[2]);
+    for (uint32 I = 0; I < 3; ++I) {
+        const auto* Bytes = static_cast<const uint8*>(Readbacks[I]->Map());
+        ASSERT_NE(Bytes, nullptr);
+        for (uint32 C = 0; C < 3; ++C) EXPECT_EQ(Bytes[C], I == C ? 255u : 0u);
+        EXPECT_EQ(Bytes[3], 255u);
+        Readbacks[I]->Unmap();
+    }
+    EXPECT_EQ(Device->GetValidationErrorCount(), 0u);
+}

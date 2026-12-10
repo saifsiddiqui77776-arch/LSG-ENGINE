@@ -7,8 +7,9 @@ class FVulkanDevice;
 
 class FVulkanCommandList final : public IRHICommandList {
 public:
-    FVulkanCommandList(FVulkanDevice& InDevice, VkCommandBuffer InCommandBuffer);
+    FVulkanCommandList(FVulkanDevice& InDevice, VkCommandBuffer InCommandBuffer, EQueueType InQueue);
     ~FVulkanCommandList() override;
+    EQueueType GetQueueType() const override { return Queue; }
 
     bool Begin() override;
     bool End() override;
@@ -51,6 +52,7 @@ public:
 private:
     FVulkanDevice& Device;
     VkCommandBuffer CommandBuffer = VK_NULL_HANDLE;
+    EQueueType Queue;
     bool bInsideRenderPass = false;
     bool bRecording = false;
 };

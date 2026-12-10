@@ -15,6 +15,18 @@
 #include "VulkanRHI.h"
 
 class FVulkanTexture;
+class FVulkanDevice;
+
+class FVulkanQueue final : public IRHIQueue {
+public:
+    FVulkanQueue(FVulkanDevice& InDevice, EQueueType InType) : Device(InDevice), Type(InType) {}
+    EQueueType GetType() const override { return Type; }
+    bool Submit(IRHICommandList* Commands, IRHIFence* SignalFence) override;
+    bool WaitIdle() override;
+private:
+    FVulkanDevice& Device;
+    EQueueType Type;
+};
 
 struct FVulkanRenderPassKey {
     TArray<EPixelFormat> ColorFormats;
@@ -50,6 +62,7 @@ public:
     // IRHIDevice
     ERHIBackend GetBackend() const override { return ERHIBackend::Vulkan; }
     const FRHIDeviceCapabilities& GetCapabilities() const override { return Capabilities; }
+    IRHIQueue* GetQueue(EQueueType Type = EQueueType::Graphics) override;
 
     TUniquePtr<IRHIBuffer> CreateBuffer(const FBufferDesc& Desc) override;
     TUniquePtr<IRHITexture> CreateTexture(const FTextureDesc& Desc) override;
@@ -120,6 +133,9 @@ private:
     VkPhysicalDevice PhysicalDevice = VK_NULL_HANDLE;
     VkDevice Device = VK_NULL_HANDLE;
     VkQueue GraphicsQueue = VK_NULL_HANDLE;
+    FVulkanQueue GraphicsSubmission{*this, EQueueType::Graphics};
+    FVulkanQueue TransferSubmission{*this, EQueueType::Transfer};
+    FVulkanQueue ComputeSubmission{*this, EQueueType::Compute};
     uint32 GraphicsQueueFamily = UINT32_MAX;
     VkCommandPool CommandPool = VK_NULL_HANDLE;
     VkDescriptorPool DescriptorPool = VK_NULL_HANDLE;

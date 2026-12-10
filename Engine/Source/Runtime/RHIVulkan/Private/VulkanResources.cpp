@@ -48,6 +48,9 @@ void* FVulkanBuffer::Map() {
 }
 
 void FVulkanBuffer::Unmap() {
+    // VMA may keep the allocation persistently mapped; API Unmap still publishes CPU writes.
+    if (MappedPtr != nullptr && Allocation != VK_NULL_HANDLE)
+        vmaFlushAllocation(Device.GetAllocator(), Allocation, 0, VK_WHOLE_SIZE);
     if (bManuallyMapped && Allocation != VK_NULL_HANDLE) {
         vmaUnmapMemory(Device.GetAllocator(), Allocation);
         bManuallyMapped = false;

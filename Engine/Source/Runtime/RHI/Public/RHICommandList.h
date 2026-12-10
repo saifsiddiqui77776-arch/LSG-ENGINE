@@ -8,6 +8,7 @@
 class IRHICommandList {
 public:
     virtual ~IRHICommandList() = default;
+    virtual EQueueType GetQueueType() const = 0;
 
     virtual bool Begin() = 0;
     virtual bool End() = 0;
