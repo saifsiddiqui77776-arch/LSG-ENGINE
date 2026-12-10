@@ -15,13 +15,14 @@ struct FAndroidInput {
     FTouchFrame ActiveTouches;
     std::uint64_t RawCount = 0;
     std::uint64_t GestureCount = 0;
+    double LastCancelTime = 0;
     std::array<std::array<char, 120>, 8> History{};
 
     static double Now();
     static void EnableAxes();
     void Process(const GameActivityMotionEvent& Event, const FPlatformWindow& Window);
     void Tick();
-    void Cancel();
+    void Cancel(double Time = Now());
     void Record(const FGestureEvents& Events);
     void Draw(const FPlatformWindow& Window, int Fps) const;
 };

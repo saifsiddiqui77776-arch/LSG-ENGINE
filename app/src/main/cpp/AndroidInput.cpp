@@ -86,8 +86,8 @@ void FAndroidInput::Record(const FGestureEvents& Events) {
                       E.DeltaX, E.DeltaY, E.Scale, E.Rotation);
     }
 }
-void FAndroidInput::Cancel() {
-    const double Time = Now();
+void FAndroidInput::Cancel(double Time) {
+    LastCancelTime = Time;
     Record(Gestures.Cancel(Time));
     Raw.Phase = ETouchPhase::Cancel;
     Raw.Time = Time;
@@ -95,10 +95,12 @@ void FAndroidInput::Cancel() {
 }
 void FAndroidInput::Tick() { Record(Gestures.Tick(Now())); }
 void FAndroidInput::Process(const GameActivityMotionEvent& E, const FPlatformWindow& W) {
+    const double EventTime = static_cast<double>(E.eventTime) * 1e-9;
+    if (EventTime < LastCancelTime) return;
     const int Action = E.action & AMOTION_EVENT_ACTION_MASK;
     if (Action == AMOTION_EVENT_ACTION_CANCEL) {
         ++RawCount;
-        Cancel();
+        Cancel(EventTime);
         return;
     }
     if (Action != AMOTION_EVENT_ACTION_DOWN && Action != AMOTION_EVENT_ACTION_POINTER_DOWN &&
@@ -106,13 +108,13 @@ void FAndroidInput::Process(const GameActivityMotionEvent& E, const FPlatformWin
         Action != AMOTION_EVENT_ACTION_MOVE)
         return;
     if (E.pointerCount == 0 || E.pointerCount > MaxTouchPoints) {
-        Cancel();
+        Cancel(EventTime);
         return;
     }
     const std::size_t Index = (E.action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >>
                               AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT;
     if (Index >= E.pointerCount) {
-        Cancel();
+        Cancel(EventTime);
         return;
     }
     auto Sample = [&](int HistoryIndex) {
@@ -130,6 +132,8 @@ void FAndroidInput::Process(const GameActivityMotionEvent& E, const FPlatformWin
             static_cast<double>(HistoryIndex < 0 ? E.eventTime
                                                  : E.historicalEventTimesNanos[HistoryIndex]) *
             1e-9;
+        // Old buffered packets must not restore markers after focus/surface loss.
+        if (Frame.Time < LastCancelTime) return;
         for (std::size_t I = 0; I < Frame.Count; ++I) {
             const auto& P = E.pointers[I];
             auto Axis = [&](int A) {
