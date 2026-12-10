@@ -1,7 +1,16 @@
 # LSG ENGINE — Project state
 
-**Current phase: 5 — Batch A/B implemented; code CI green, hardware validation pending.
-Phase 2 shell leftovers implemented on `feature/phase-2-shell`; Host tests and Android APK green (2026-12-10).**
+**Current phase: 6 — continue the RHI/Vulkan implementation on `feature/phase-6-rhi`.
+Initial Host tests and Android APK failed compilation; fixes and validation are in progress.**
+Phase 1, 2 and 4 are complete. Phase 3 phone tests and Phase 5 hardware checks remain pending.
+The Phase 6 scope, implementation and acceptance plan is in [Phase 6 plan](Docs/Phase6Plan.md).
+Build only on GitHub Actions; create a PR after both workflows succeed and do not merge it.
+
+## CONTINUE FROM
+- Continue `feature/phase-6-rhi`; repair the failed CI, review frame/resource synchronization and swapchain recovery, then verify both workflows on the final pushed commit.
+- Phone verification for the Vulkan cube, sustained 60 FPS, validation errors, ASTC, pre-rotation, pipeline cache and surface recreation remains pending.
+
+## Previous phase verification
 Phase 2 shell closure (2026-12-10): the SAF bridge imports a picked document
 into `files/imported`, exports editor text through `ACTION_CREATE_DOCUMENT` and
 persists a document-tree grant; native and Java crash handlers write bounded
@@ -105,7 +114,7 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 
 ## Build and verification
 Build only on GitHub Actions. Pushes to any branch trigger both workflows;
-Phase 5 work stays on `feature/phase-5-input` until the user requests merging.
+Phase 6 work stays on `feature/phase-6-rhi`; finish with a PR and do not merge.
 Commands below describe the runners; do not run them on the phone.
 
 - [Android APK](.github/workflows/android.yml): `gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease` → `lsg-debug-apk`, `lsg-release-apk`, `lsg-input-device-tests-apk` and unit-test XML.

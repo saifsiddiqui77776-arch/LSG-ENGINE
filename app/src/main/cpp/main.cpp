@@ -1,7 +1,8 @@
-// LSG ENGINE - Android surface lifecycle and temporary Phase 5 input diagnostics.
+// LSG ENGINE - Android surface lifecycle, Vulkan 1.1 primary renderer, GLES3 fallback and Phase 5 input diagnostics.
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
 #include <android/log.h>
+#include <android/native_window.h>
 #include <game-activity/native_app_glue/android_native_app_glue.h>
 
 #include <algorithm>
@@ -15,6 +16,7 @@
 #include "DebugInputProbe.h"
 #include "Logging.h"
 #include "NativeCrashHandler.h"
+#include "VulkanCubeRenderer.h"
 
 extern "C" {
 #include <game-activity/native_app_glue/android_native_app_glue.c>
@@ -27,11 +29,22 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
+enum class ERenderMode : uint8 { None, Vulkan, Gles };
+
+#if !defined(NDEBUG)
+constexpr bool kEnableVulkanValidation = true;
+#else
+constexpr bool kEnableVulkanValidation = false;
+#endif
+
 struct Engine {
     ~Engine();
     FPlatformWindow window;
     FAndroidInput input;
     FInputDebugOverlay overlay;
+    FVulkanCubeApp vulkan;
+    LString internalDataPath;
+    ERenderMode renderMode = ERenderMode::None;
     EGLDisplay display = EGL_NO_DISPLAY;
     EGLSurface surface = EGL_NO_SURFACE;
     EGLContext context = EGL_NO_CONTEXT;
@@ -54,9 +67,15 @@ void termEgl(Engine& e) {
     e.display = EGL_NO_DISPLAY;
     e.surface = EGL_NO_SURFACE;
     e.context = EGL_NO_CONTEXT;
+    if (e.renderMode == ERenderMode::Gles) {
+        e.renderMode = ERenderMode::None;
+    }
 }
 
-Engine::~Engine() { termEgl(*this); }
+Engine::~Engine() {
+    termEgl(*this);
+    vulkan.Shutdown();
+}
 
 bool initEgl(Engine& e, ANativeWindow* window) {
     termEgl(e);
@@ -86,15 +105,37 @@ bool initEgl(Engine& e, ANativeWindow* window) {
 
     eglSwapInterval(e.display, 1);
     e.window.Attach(window);
+    e.renderMode = ERenderMode::Gles;
     LSG_LOGI("GL renderer: %s | %s", reinterpret_cast<const char*>(glGetString(GL_RENDERER)),
              reinterpret_cast<const char*>(glGetString(GL_VERSION)));
     return true;
 }
 
+bool hasActiveRenderSurface(const Engine& e) {
+    return (e.renderMode == ERenderMode::Vulkan && e.vulkan.CanRender()) ||
+           (e.renderMode == ERenderMode::Gles && e.surface != EGL_NO_SURFACE);
+}
+
 void updateMetrics(Engine& e, android_app* app) {
-    EGLint w = 0, h = 0;
-    eglQuerySurface(e.display, e.surface, EGL_WIDTH, &w);
-    eglQuerySurface(e.display, e.surface, EGL_HEIGHT, &h);
+    int w = 0;
+    int h = 0;
+    if (e.renderMode == ERenderMode::Vulkan) {
+        if (app->window != nullptr) {
+            w = ANativeWindow_getWidth(app->window);
+            h = ANativeWindow_getHeight(app->window);
+        }
+        if (w <= 0 || h <= 0) {
+            w = static_cast<int>(e.vulkan.GetLogicalWidth());
+            h = static_cast<int>(e.vulkan.GetLogicalHeight());
+        }
+    } else if (e.surface != EGL_NO_SURFACE) {
+        EGLint ew = 0, eh = 0;
+        eglQuerySurface(e.display, e.surface, EGL_WIDTH, &ew);
+        eglQuerySurface(e.display, e.surface, EGL_HEIGHT, &eh);
+        w = static_cast<int>(ew);
+        h = static_cast<int>(eh);
+    }
+
     const int density = AConfiguration_getDensity(app->config);
     const float scale = density > 0 && density < ACONFIGURATION_DENSITY_ANY
                             ? static_cast<float>(density) / 160.0f
@@ -115,12 +156,32 @@ void updateMetrics(Engine& e, android_app* app) {
     e.window.SetMetrics(w, h, scale, safe);
 }
 
-void renderFrame(Engine& e) {
+void renderFrame(Engine& e, android_app* app) {
     const int w = e.window.Width;
     const int h = e.window.Height;
-    glViewport(0, 0, w, h);
-
     const float t = std::chrono::duration<float>(Clock::now() - e.start).count();
+
+    ++e.frames;
+    const auto now = Clock::now();
+    bool bLogSecond = false;
+    if (now - e.lastFps >= std::chrono::seconds(1)) {
+        e.fps = e.frames;
+        e.frames = 0;
+        e.lastFps = now;
+        bLogSecond = true;
+    }
+
+    if (e.renderMode == ERenderMode::Vulkan) {
+        if (!e.vulkan.RenderFrame(app->window, t, e.fps, bLogSecond)) {
+            LSG_LOGE("Vulkan frame failed; attempting GLES fallback");
+            e.vulkan.Shutdown();
+            e.renderMode = ERenderMode::None;
+            if (app->window != nullptr) initEgl(e, app->window);
+        }
+        return;
+    }
+
+    glViewport(0, 0, w, h);
     glDisable(GL_SCISSOR_TEST);
     glClearColor(0.05f + 0.05f * std::sin(t), 0.25f + 0.10f * std::sin(t * 0.7f),
                  0.60f + 0.20f * std::sin(t * 0.5f), 1.0f);
@@ -133,12 +194,7 @@ void renderFrame(Engine& e) {
         termEgl(e);
     }
 
-    ++e.frames;
-    const auto now = Clock::now();
-    if (now - e.lastFps >= std::chrono::seconds(1)) {
-        e.fps = e.frames;
-        e.frames = 0;
-        e.lastFps = now;
+    if (bLogSecond) {
         LSG_LOGI("FPS: %d (%dx%d)", e.fps, w, h);
     }
 }
@@ -147,13 +203,29 @@ void handleCmd(android_app* app, int32_t cmd) {
     auto* e = static_cast<Engine*>(app->userData);
     switch (cmd) {
         case APP_CMD_INIT_WINDOW:
-            if (app->window != nullptr && !initEgl(*e, app->window)) {
-                LSG_LOGE("EGL init failed");
-                termEgl(*e);
+            if (app->window != nullptr) {
+                if (e->vulkan.OnWindowInitialized(app->window, e->internalDataPath,
+                                                  kEnableVulkanValidation)) {
+                    e->renderMode = ERenderMode::Vulkan;
+                    e->window.Attach(app->window);
+                } else {
+                    LSG_LOGI("Vulkan unavailable; initializing GLES3 fallback");
+                    e->vulkan.Shutdown();
+                    if (!initEgl(*e, app->window)) {
+                        LSG_LOGE("EGL init failed");
+                        termEgl(*e);
+                    }
+                }
             }
             break;
         case APP_CMD_TERM_WINDOW:
-            termEgl(*e);
+            if (e->renderMode == ERenderMode::Vulkan) {
+                e->input.Cancel();
+                e->window.Detach();
+                e->vulkan.OnWindowTerminated();
+            } else {
+                termEgl(*e);
+            }
             break;
         case APP_CMD_PAUSE:
             e->window.bResumed = false;
@@ -190,6 +262,7 @@ extern "C" void android_main(android_app* app) {
     app->userData = &engine;
     app->onAppCmd = handleCmd;
     if (app->activity != nullptr && app->activity->internalDataPath != nullptr) {
+        engine.internalDataPath = app->activity->internalDataPath;
         InstallNativeCrashHandler(app->activity->internalDataPath);
         ReportPreviousNativeCrash(app->activity->internalDataPath);
     }
@@ -203,8 +276,8 @@ extern "C" void android_main(android_app* app) {
 
     while (!app->destroyRequested) {
         for (;;) {
-            const bool canRender = engine.surface != EGL_NO_SURFACE && engine.window.bResumed &&
-                                   engine.window.bFocused;
+            const bool canRender =
+                hasActiveRenderSurface(engine) && engine.window.bResumed && engine.window.bFocused;
             int events = 0;
             android_poll_source* source = nullptr;
             const int id = ALooper_pollOnce(canRender ? 0 : -1, nullptr, &events,
@@ -215,7 +288,7 @@ extern "C" void android_main(android_app* app) {
         }
 
         const bool active =
-            engine.surface != EGL_NO_SURFACE && engine.window.bResumed && engine.window.bFocused;
+            hasActiveRenderSurface(engine) && engine.window.bResumed && engine.window.bFocused;
         auto deviceBatch = DrainAndroidDeviceEvents();
         if (deviceBatch.bOverflow) engine.input.Cancel();
         for (const auto& event : deviceBatch.Events) {
@@ -242,7 +315,7 @@ extern "C" void android_main(android_app* app) {
 
         if (!app->destroyRequested && engine.window.CanRender()) {
             engine.input.Tick();
-            renderFrame(engine);
+            renderFrame(engine, app);
         }
 #if defined(LSG_INPUT_DEVICE_TESTS)
         PublishDebugInput(engine.input, engine.window, engine.fps);

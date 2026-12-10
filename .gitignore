@@ -9,3 +9,4 @@ build-rel/
 *.p12
 *.pfx
 *.keystore.base64
+app/src/debug/jniLibs/
