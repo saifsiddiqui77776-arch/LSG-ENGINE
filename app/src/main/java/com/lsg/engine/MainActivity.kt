@@ -43,6 +43,7 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     private var footerAction = 0
     private val mouseButtons = mutableMapOf<Int, Int>()
     private var lastEditorBottom = -1
+    private var lastInsets: WindowInsetsCompat? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -100,8 +101,16 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
             composeEnd = BaseInputConnection.getComposingSpanEnd(text))
     }
 
+    /** rootWindowInsets is null while the decor detaches (for example during onPause teardown). */
+    private fun stableInsets(): WindowInsetsCompat {
+        val current = window.decorView.rootWindowInsets?.let {
+            WindowInsetsCompat.toWindowInsetsCompat(it).also { compat -> lastInsets = compat }
+        }
+        return current ?: lastInsets ?: WindowInsetsCompat.CONSUMED
+    }
+
     private fun updateEditorLayout() {
-        val insets = WindowInsetsCompat.toWindowInsetsCompat(window.decorView.rootWindowInsets)
+        val insets = stableInsets()
             .getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or
                 WindowInsetsCompat.Type.mandatorySystemGestures())
         val scale = kotlin.math.floor(1.5f * resources.displayMetrics.density + 0.5f).toInt().coerceAtLeast(1)
@@ -169,7 +178,7 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
         // Temporary native diagnostic footer, four equal cells. Respect system
         // gesture/cutout insets; no Android UI toolkit is used for engine UI.
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            val insets = WindowInsetsCompat.toWindowInsetsCompat(window.decorView.rootWindowInsets)
+            val insets = stableInsets()
                 .getInsets(WindowInsetsCompat.Type.systemBars() or
                     WindowInsetsCompat.Type.displayCutout() or
                     WindowInsetsCompat.Type.mandatorySystemGestures())
