@@ -49,6 +49,22 @@ taps are visible. History is bounded and can roll over during continuous motion;
 sensor values remain visible after lift. FPS improvement needs phone retesting.
 
 Host coverage lives in `Core/Tests/PlatformInputTests.cpp`, manually registered.
-See [phone validation](../../../../Docs/Phase5InputValidation.md). Batch B
-(keyboard/mouse/gamepad/hover, IME, clipboard/haptics/back, mapping, memory and
-thermal notifications) is deliberately pending at the Batch A checkpoint.
+See [phone validation](../../../../Docs/Phase5InputValidation.md).
+
+## Device input and mapping
+
+`DeviceInput.h` exposes game-thread device events and `FInputMapper`. Contexts
+are sorted by descending priority; consuming contexts stop lower matching
+bindings. Values sum per action and clamp to [-1,1]; digital changes report
+pressed/released edges, repeats do not retrigger. Axes rescale their dead zone.
+Call `Cancel(device)` on disconnect and `Cancel()` on focus loss or before
+replacing contexts to deliver release edges. Bindings use Android key/axis
+codes in the Android adapter, with device IDs separating held state.
+
+The Android shell forwards events through a bounded mutex-protected JNI queue;
+overflow resets held state. The native loop processes diagnostics and mappings.
+IME text is standard UTF-8, selections/composing ranges use Android UTF-16
+offsets. The temporary Android editable supplies the actual InputConnection;
+its visual replacement belongs to the later LSlate text phases. Clipboard and
+haptics are explicit user actions in the native diagnostic footer. API 29+
+thermal notifications and all-API memory warnings reach the same event stream.

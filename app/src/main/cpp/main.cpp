@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 
+#include "AndroidDeviceBridge.h"
 #include "AndroidInput.h"
 #include "Logging.h"
 
@@ -198,6 +199,14 @@ extern "C" void android_main(android_app* app) {
 
         const bool active =
             engine.surface != EGL_NO_SURFACE && engine.window.bResumed && engine.window.bFocused;
+        auto deviceBatch = DrainAndroidDeviceEvents();
+        if (deviceBatch.bOverflow) engine.input.Cancel();
+        for (const auto& event : deviceBatch.Events) {
+            if (active || event.Kind == EInputKind::Memory || event.Kind == EInputKind::Thermal ||
+                event.Kind == EInputKind::Device)
+                engine.input.ProcessDevice(event);
+        }
+        if (!active) engine.input.Mapping.Cancel();
         if (active) updateMetrics(engine, app);
         android_input_buffer* ib = android_app_swap_input_buffers(app);
         if (ib != nullptr) {

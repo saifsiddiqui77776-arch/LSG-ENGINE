@@ -1,31 +1,266 @@
 package com.lsg.engine
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.hardware.input.InputManager
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.text.Editable
+import android.text.InputFilter
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
+import android.widget.EditText
+import android.widget.FrameLayout
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.androidgamesdk.GameActivity
 
-class MainActivity : GameActivity() {
+/** Thin platform bridge. The native queue is drained only on the game thread. */
+class MainActivity : GameActivity(), InputManager.InputDeviceListener {
+    private external fun nativeDeviceEvent(kind: Int, device: Int, code: Int, value: Float,
+        x: Float, y: Float, text: String, start: Int, end: Int, composeStart: Int, composeEnd: Int)
+
+    private fun emit(kind: Int, device: Int = 0, code: Int = 0, value: Float = 0f,
+        x: Float = 0f, y: Float = 0f, text: String = "", start: Int = -1, end: Int = -1,
+        composeStart: Int = -1, composeEnd: Int = -1) {
+        nativeDeviceEvent(kind, device, code, value, x, y, text, start, end, composeStart, composeEnd)
+    }
+
+    private lateinit var textEditor: EditText
+    private lateinit var inputManager: InputManager
+    private var thermalListener: PowerManager.OnThermalStatusChangedListener? = null
+    private var footerTouch = false
+    private var footerAction = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         super.onCreate(savedInstanceState)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        textEditor = object : EditText(this) {
+            override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+                val base = super.onCreateInputConnection(outAttrs) ?: return null
+                return object : InputConnectionWrapper(base, false) {
+                    override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                        val result = super.setComposingText(text, newCursorPosition)
+                        publishText()
+                        return result
+                    }
+                    override fun setComposingRegion(start: Int, end: Int): Boolean {
+                        val result = super.setComposingRegion(start, end)
+                        publishText()
+                        return result
+                    }
+                    override fun finishComposingText(): Boolean {
+                        val result = super.finishComposingText()
+                        publishText()
+                        return result
+                    }
+                    override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                        val result = super.commitText(text, newCursorPosition)
+                        publishText()
+                        return result
+                    }
+                }
+            }
+            override fun onSelectionChanged(selStart: Int, selEnd: Int) {
+                super.onSelectionChanged(selStart, selEnd)
+                if (::textEditor.isInitialized) publishText()
+            }
+        }.apply {
+            // Android's real editable/InputConnection preserves composing spans,
+            // selection, surrounding-text deletion and hardware Unicode input.
+            setSingleLine(false)
+            filters = arrayOf(InputFilter.LengthFilter(4096))
+            setTextColor(android.graphics.Color.WHITE)
+            setBackgroundColor(0xee242424.toInt())
+            visibility = View.GONE
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) { publishText() }
+            })
+        }
+        addContentView(textEditor, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, (64 * resources.displayMetrics.density).toInt(),
+            Gravity.TOP))
+        inputManager = getSystemService(Context.INPUT_SERVICE) as InputManager
+        inputManager.registerInputDeviceListener(this, null)
+        for (id in inputManager.inputDeviceIds) onInputDeviceAdded(id)
+        if (Build.VERSION.SDK_INT >= 29) {
+            val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+            val listener = PowerManager.OnThermalStatusChangedListener { status ->
+                emit(9, code = status, value = status.toFloat())
+            }
+            thermalListener = listener
+            power.addThermalStatusListener(mainExecutor, listener)
+            emit(9, code = power.currentThermalStatus, value = power.currentThermalStatus.toFloat())
+        }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (textEditor.visibility == View.VISIBLE) hideEditor()
+                else emit(7, value = 1f)
+            }
+        })
     }
 
+    private fun publishText() {
+        val text = textEditor.text
+        emit(6, text = text.toString(), start = textEditor.selectionStart,
+            end = textEditor.selectionEnd,
+            composeStart = BaseInputConnection.getComposingSpanStart(text),
+            composeEnd = BaseInputConnection.getComposingSpanEnd(text))
+    }
+
+    private fun hideEditor() {
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+            .hideSoftInputFromWindow(textEditor.windowToken, 0)
+        textEditor.clearFocus()
+        textEditor.visibility = View.GONE
+        hideSystemUi()
+    }
+
+    fun service(action: Int) {
+        when (action) {
+            0 -> {
+                textEditor.visibility = View.VISIBLE
+                textEditor.requestFocus()
+                textEditor.post {
+                    (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                        .showSoftInput(textEditor, InputMethodManager.SHOW_IMPLICIT)
+                }
+            }
+            1 -> {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("LSG", textEditor.text.toString()
+                    .ifEmpty { "LSG clipboard test" }))
+                emit(6, code = 1, text = "CLIPBOARD COPIED")
+            }
+            2 -> {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val clip = clipboard.primaryClip
+                if (clip != null && clip.itemCount > 0) {
+                    textEditor.setText(clip.getItemAt(0).coerceToText(this).take(4096))
+                    textEditor.setSelection(textEditor.length())
+                    publishText()
+                }
+            }
+            3 -> {
+                val performed = window.decorView.performHapticFeedback(
+                    android.view.HapticFeedbackConstants.LONG_PRESS)
+                emit(10, code = 3, value = if (performed) 1f else 0f, text = "HAPTIC")
+            }
+        }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // Temporary native diagnostic footer, four equal cells. Respect system
+        // gesture/cutout insets; no Android UI toolkit is used for engine UI.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            val insets = WindowInsetsCompat.toWindowInsetsCompat(window.decorView.rootWindowInsets)
+                .getInsets(WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.mandatorySystemGestures())
+            val height = window.decorView.height
+            footerTouch = event.y >= height - insets.bottom - 40 * resources.displayMetrics.density &&
+                event.y < height - insets.bottom && event.x >= insets.left &&
+                event.x < window.decorView.width - insets.right && textEditor.visibility != View.VISIBLE
+            footerAction = (((event.x - insets.left) /
+                (window.decorView.width - insets.left - insets.right).coerceAtLeast(1)) * 4)
+                .toInt().coerceIn(0, 3)
+        }
+        if (footerTouch) {
+            if (event.actionMasked == MotionEvent.ACTION_UP) { service(footerAction); footerTouch = false }
+            if (event.actionMasked == MotionEvent.ACTION_CANCEL) footerTouch = false
+            return true
+        }
+        if (event.isFromSource(InputDevice.SOURCE_MOUSE)) return dispatchGenericMotionEvent(event)
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+            event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
+        emit(if (event.isFromSource(InputDevice.SOURCE_GAMEPAD)) 1 else 0, event.deviceId,
+            event.keyCode, if (event.action == KeyEvent.ACTION_UP) 0f else 1f,
+            event.metaState.toFloat(), event.repeatCount.toFloat())
+        if (event.action == KeyEvent.ACTION_UP && event.keyCode == KeyEvent.KEYCODE_F2) service(0)
+        return if (textEditor.hasFocus()) super.dispatchKeyEvent(event) else true
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.isFromSource(InputDevice.SOURCE_JOYSTICK)) {
+            val device = event.device
+            for (range in device?.motionRanges.orEmpty()) {
+                if ((range.source and InputDevice.SOURCE_CLASS_JOYSTICK) == 0) continue
+                val raw = event.getAxisValue(range.axis)
+                val value = if (kotlin.math.abs(raw) <= range.flat) 0f else raw
+                emit(2, event.deviceId, range.axis, value)
+            }
+            return true
+        }
+        val hover = event.actionMasked == MotionEvent.ACTION_HOVER_ENTER ||
+            event.actionMasked == MotionEvent.ACTION_HOVER_MOVE ||
+            event.actionMasked == MotionEvent.ACTION_HOVER_EXIT
+        emit(if (hover) 5 else 3, event.deviceId, event.actionMasked,
+            event.buttonState.toFloat(), event.x, event.y,
+            "TOOL ${event.getToolType(0)} P ${event.pressure} T ${event.getAxisValue(MotionEvent.AXIS_TILT)}")
+        for (button in intArrayOf(1, 2, 4, 8, 16, 32, 64))
+            emit(1, event.deviceId, button, if ((event.buttonState and button) != 0) 1f else 0f)
+        if (event.actionMasked == MotionEvent.ACTION_SCROLL) {
+            emit(4, event.deviceId, MotionEvent.AXIS_VSCROLL,
+                event.getAxisValue(MotionEvent.AXIS_VSCROLL), event.x, event.y)
+            emit(4, event.deviceId, MotionEvent.AXIS_HSCROLL,
+                event.getAxisValue(MotionEvent.AXIS_HSCROLL), event.x, event.y)
+        }
+        return true
+    }
+
+    override fun onInputDeviceAdded(deviceId: Int) {
+        emit(10, deviceId, 1, text = InputDevice.getDevice(deviceId)?.name.orEmpty())
+    }
+    override fun onInputDeviceChanged(deviceId: Int) { emit(10, deviceId, 0); emit(10, deviceId, 2) }
+    override fun onInputDeviceRemoved(deviceId: Int) { emit(10, deviceId, 0) }
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); emit(8, code = level, value = level.toFloat()) }
+    @Suppress("DEPRECATION")
+    override fun onLowMemory() { super.onLowMemory(); emit(8, code = 80, value = 80f) }
+    override fun onPause() {
+        emit(10, code = -1)
+        if (::textEditor.isInitialized) hideEditor()
+        super.onPause()
+    }
+    override fun onDestroy() {
+        inputManager.unregisterInputDeviceListener(this)
+        if (Build.VERSION.SDK_INT >= 29) thermalListener?.let {
+            (getSystemService(Context.POWER_SERVICE) as PowerManager).removeThermalStatusListener(it)
+        }
+        super.onDestroy()
+    }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideSystemUi()
+        else emit(10, code = -1)
     }
-
     private fun hideSystemUi() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val c = WindowInsetsControllerCompat(window, window.decorView)
-        c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        c.hide(WindowInsetsCompat.Type.systemBars())
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 }

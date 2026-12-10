@@ -5,12 +5,20 @@
 #include <array>
 #include <cstdint>
 
+#include "DeviceInput.h"
 #include "GestureRecognizer.h"
 #include "InputDebugOverlay.h"
 #include "PlatformWindow.h"
 
 /** Android adapter and temporary debug state; all methods run on game thread. */
 struct FAndroidInput {
+    FAndroidInput();
+    FInputMapper Mapping;
+    std::uint64_t DeviceCount = 0;
+    std::array<std::array<char, 160>, 4> DeviceHistory{};
+    int MemoryLevel = 0;
+    int ThermalLevel = -1;
+    void ProcessDevice(const FDeviceEvent& Event);
     FGestureRecognizer Gestures;
     FTouchFrame Raw;
     FTouchFrame ActiveTouches;

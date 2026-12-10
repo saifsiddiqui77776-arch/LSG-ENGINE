@@ -1,9 +1,13 @@
 # LSG ENGINE — Project state
 
-**Current phase: 5 — Batch A phone feedback fixes; code CI green (`09a490f`), phone retest pending.**
-Work is on `feature/phase-5-input`, based on latest main `b502120`. Do not merge
-without the user's request. Stop after Batch A CI and phone-test instructions;
-Batch B (devices/services/mapping/system callbacks) remains unstarted.
+**Current phase: 5 — Batch B implementation; CI and hardware validation pending.**
+User authorized completing all Phase 5 work on 2026-12-10. Work remains on
+`feature/phase-5-input`; no merge has been requested. The old Batch A stop is
+superseded. Batch B adds keyboard/mouse/gamepad/hover events, real Android IME
+composition/selection, clipboard/haptic diagnostic controls, system Back,
+device hotplug, memory and thermal events, and priority action/axis contexts.
+Seven mapping regressions cover edges, repeat, priorities, dead zones and cancellation.
+Build only on GitHub Actions; physical phone/tablet/peripheral checks remain open.
 Batch A adds `LSGPlatform`: window/surface snapshots, density/safe areas, raw
 multi-touch with pressure/tilt, all eight gesture types and a bitmap diagnostic
 overlay. Platform-independent gestures/window metrics have host tests.
@@ -26,7 +30,7 @@ and resource recreation. Fix [Host tests, ASan/LSan and benchmarks](https://gith
 and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48500333134)
 passed for `09a490f`, including all three timestamp and two offscreen rendering
 regressions. Actual phone responsiveness/FPS retest is pending; do not mark
-gestures device-passed. Stop here for phone testing; Batch B remains unstarted.
+gestures device-passed. Batch B is now implemented; hardware retest remains open.
 **Phase 4 is complete** (`339dad6` CI/stress/sanitizers). Android foundation fix
 is merged into main as `b502120`; the user confirms the app runs landscape on
 the phone. Core startup log observation remains pending. Fixed signing secrets

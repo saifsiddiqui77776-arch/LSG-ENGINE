@@ -1,4 +1,4 @@
-add_library(LSGPlatform STATIC Private/GestureRecognizer.cpp)
+add_library(LSGPlatform STATIC Private/GestureRecognizer.cpp Private/DeviceInput.cpp)
 target_include_directories(LSGPlatform PUBLIC Public)
 target_compile_features(LSGPlatform PUBLIC cxx_std_20)
 target_compile_options(LSGPlatform PRIVATE -Wall -Wextra -Werror -fno-exceptions -fno-rtti)

@@ -24,6 +24,38 @@ ETouchTool Tool(int Type) {
 }
 }  // namespace
 
+FAndroidInput::FAndroidInput() {
+    Mapping.SetContexts({{"Editor",
+                          10,
+                          true,
+                          {{"MOVE X", EInputKind::Key, 29, -1, 0},
+                           {"MOVE X", EInputKind::Key, 32, 1, 0},
+                           {"MOVE X", EInputKind::Axis, 0, 1, 0.15f},
+                           {"ACCEPT", EInputKind::Key, 66, 1, 0},
+                           {"ACCEPT", EInputKind::Button, 96, 1, 0},
+                           {"SELECT", EInputKind::Button, 1, 1, 0}}}});
+}
+
+void FAndroidInput::ProcessDevice(const FDeviceEvent& E) {
+    ++DeviceCount;
+    if (E.Kind == EInputKind::Memory) MemoryLevel = E.Code;
+    if (E.Kind == EInputKind::Thermal) ThermalLevel = E.Code;
+    if (E.Kind == EInputKind::Device && E.Code <= 0) Mapping.Cancel(E.Code < 0 ? -1 : E.Device);
+    for (std::size_t I = DeviceHistory.size() - 1; I > 0; --I)
+        DeviceHistory[I] = DeviceHistory[I - 1];
+    constexpr const char* Kinds[] = {"KEY",  "BUTTON", "AXIS",   "POINTER", "SCROLL", "HOVER",
+                                     "TEXT", "BACK",   "MEMORY", "THERMAL", "DEVICE"};
+    std::snprintf(DeviceHistory[0].data(), DeviceHistory[0].size(),
+                  "%s D%d C%d V%.2f XY%.0f,%.0f %.48s", Kinds[static_cast<int>(E.Kind)], E.Device,
+                  E.Code, E.Value, E.X, E.Y, E.Text.c_str());
+    if (E.Kind == EInputKind::Text)
+        std::snprintf(DeviceHistory[0].data(), DeviceHistory[0].size(),
+                      "TEXT BYTES %zu SEL %d:%d COMPOSE %d:%d %.40s", E.Text.size(),
+                      E.SelectionStart, E.SelectionEnd, E.CompositionStart, E.CompositionEnd,
+                      E.Text.c_str());
+    Mapping.Process(E);
+}
+
 double FAndroidInput::Now() {
     timespec Time{};
     clock_gettime(CLOCK_MONOTONIC, &Time);
@@ -45,6 +77,7 @@ void FAndroidInput::Record(const FGestureEvents& Events) {
     }
 }
 void FAndroidInput::Cancel(double Time) {
+    Mapping.Cancel();
     LastCancelTime = Time;
     Record(Gestures.Cancel(Time));
     Raw.Phase = ETouchPhase::Cancel;
@@ -158,9 +191,15 @@ void FAndroidInput::Draw(const FPlatformWindow& W, int Fps, FInputDebugOverlay& 
             Y += Line;
         }
     };
-    std::snprintf(Buffer, sizeof(Buffer), "PHASE 5 A  FPS %d  %d X %d  DPI %.0f", Fps, W.Width,
+    std::snprintf(Buffer, sizeof(Buffer), "PHASE 5  FPS %d  %d X %d  DPI %.0f", Fps, W.Width,
                   W.Height, W.Density * 160);
     Row(Buffer);
+    std::snprintf(Buffer, sizeof(Buffer), "DEVICES %llu MEMORY %d THERMAL %d MOVE %.2f ACCEPT %.0f",
+                  static_cast<unsigned long long>(DeviceCount), MemoryLevel, ThermalLevel,
+                  Mapping.Value("MOVE X"), Mapping.Value("ACCEPT"));
+    Row(Buffer);
+    for (const auto& Entry : DeviceHistory)
+        if (Entry[0]) Row(Entry.data());
     std::snprintf(Buffer, sizeof(Buffer), "SAFE %d %d %d %d  SURFACE %llu", W.SafeArea.Left,
                   W.SafeArea.Top, W.SafeArea.Right, W.SafeArea.Bottom,
                   static_cast<unsigned long long>(W.SurfaceGeneration));
@@ -210,6 +249,14 @@ void FAndroidInput::Draw(const FPlatformWindow& W, int Fps, FInputDebugOverlay& 
             Rect(W, Px - Radius, Py - Radius, Scale, 2 * Radius, 1, 0.7f, 0);
             Rect(W, Px + Radius, Py - Radius, Scale, 2 * Radius, 1, 0.7f, 0);
         }
+    }
+    const int FooterY = W.Height - W.SafeArea.Bottom - static_cast<int>(40 * W.Density);
+    const int Cell = (W.Width - W.SafeArea.Left - W.SafeArea.Right) / 4;
+    constexpr const char* Labels[] = {"IME / F2", "COPY", "PASTE", "HAPTIC"};
+    for (int I = 0; I < 4; ++I) {
+        Overlay.Rect(W.SafeArea.Left + I * Cell, FooterY, Cell - 2,
+                     static_cast<int>(40 * W.Density), 0.05f, 0.15f, 0.25f);
+        Overlay.Text(Labels[I], W.SafeArea.Left + I * Cell + Scale, FooterY + Scale, Scale);
     }
     Overlay.End();
 }

@@ -4,7 +4,8 @@
 
 Branch: `feature/phase-5-input`, based on merged main `b502120`.
 Build only on GitHub Actions. Never merge this branch without the user's request.
-Batch B starts only after the Batch A checkpoint and user continuation.
+User authorized full Phase 5 continuation on 2026-12-10. Batch B is implemented;
+its CI and the hardware matrix below must pass before declaring Phase 5 done.
 
 ### Phone procedure
 
@@ -54,9 +55,36 @@ No device operations or root/ADB/Shizuku were performed by the agent.
 | Stylus pressure / tilt | Pending compatible hardware test |
 | OTG/Bluetooth keyboard and mouse | Pending Batch B and hardware test |
 | Gamepad / stylus hover | Pending Batch B and hardware test |
-| Batch B services, input mapping, memory/thermal callbacks | Not started |
+| Batch B services, input mapping, memory/thermal callbacks | Implemented; CI and hardware checks pending |
 
 Phase 5 is not device-validated or complete at the Batch A checkpoint.
+
+## Batch B procedure
+
+1. Attach OTG/Bluetooth keyboard and mouse. Press A/D together and separately:
+   MOVE should show -1/0/+1 and return to zero on release. Enter maps to ACCEPT.
+   Repeats must not create new pressed edges. Mouse movement, buttons, wheel and
+   horizontal scroll show device events. Right click must report button 2.
+2. Attach a gamepad: left-stick X maps to MOVE with a rescaled 0.15 dead zone;
+   A maps to ACCEPT. Disconnect while holding input, then reconnect; no stuck values.
+3. Hover a stylus without touching: HOVER events show position/tool/pressure/tilt;
+   contact still goes through the raw touch/gesture stream.
+4. Tap IME in the footer (or F2). Type Latin, Hindi and emoji, compose a word,
+   select text, replace it, backspace and finish composition. The actual editable
+   displays Unicode. Native TEXT diagnostics show UTF-8 byte count and UTF-16
+   selection/composition ranges; the bitmap diagnostic font itself is ASCII only.
+5. Back first dismisses the editor/keyboard. Back again reports BACK in native
+   diagnostics. Test both Android button navigation and gesture navigation.
+6. COPY copies editor text (or a diagnostic string); PASTE imports clipboard
+   text into the editable. HAPTIC requests system-respecting feedback and reports
+   availability. No clipboard reads happen in the background.
+7. Background/foreground with keys/buttons held: mappings reset. Unplug devices
+   and change device settings: DEVICE notifications report add/change/remove.
+8. Observe thermal status on API 29+ (older versions show -1 = unavailable).
+   Observe memory warnings when Android sends them. Do not heat the device
+   deliberately. Queue overflow resets held inputs instead of retaining them.
+
+Hardware steps remain pending until observed on phone, tablet and peripherals.
 
 ## First phone feedback: touch and performance correction
 
