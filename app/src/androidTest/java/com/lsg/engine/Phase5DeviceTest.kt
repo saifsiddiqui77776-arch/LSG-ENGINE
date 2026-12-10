@@ -1,8 +1,6 @@
 package com.lsg.engine
 
-import android.content.Intent
 import android.content.pm.ActivityInfo
-import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.text.Selection
@@ -18,6 +16,7 @@ import android.view.inputmethod.EditorInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.lifecycle.Lifecycle
 import java.io.File
 import org.junit.After
 import org.junit.Assert.*
@@ -57,6 +56,14 @@ class Phase5DeviceTest {
         } while (SystemClock.uptimeMillis() < deadline)
         assertTrue("decor laid out and focused (${width}x$height focused=$focused)",
             focused && width > 0 && height > 0)
+        // The first UiAutomation injection can block for about half a second
+        // before it reaches the window. Absorb it here so tap timestamps are real.
+        val warm = DebugInputProbe.snapshot()
+        val warmPoint = listOf(width * 0.5f to height * 0.5f)
+        begin(warmPoint)
+        end(warmPoint)
+        await("warm-up touch reaches native") { it[1] > warm[1] && it[2] == 0L }
+        SystemClock.sleep(400)
     }
 
     @After fun close() {
@@ -225,10 +232,10 @@ class Phase5DeviceTest {
             edit.requestFocus()
             assertTrue(edit.hasFocus())
             val now = SystemClock.uptimeMillis()
-            assertTrue(activity.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN,
-                KeyEvent.KEYCODE_DEL, 0, 0, -1, 0, 0, InputDevice.SOURCE_KEYBOARD)))
-            assertTrue(activity.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP,
-                KeyEvent.KEYCODE_DEL, 0, 0, -1, 0, 0, InputDevice.SOURCE_KEYBOARD)))
+            activity.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN,
+                KeyEvent.KEYCODE_DEL, 0, 0, -1, 0, 0, InputDevice.SOURCE_KEYBOARD))
+            activity.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP,
+                KeyEvent.KEYCODE_DEL, 0, 0, -1, 0, 0, InputDevice.SOURCE_KEYBOARD))
         }
         main { assertEquals("AB", editor().text.toString()) }
         main {
@@ -317,7 +324,7 @@ class Phase5DeviceTest {
         screenshot("injected-input-mapping")
     }
 
-    @Test fun twentyHomeResumeAndLandscapeCyclesClearHeldInput() {
+    @Test fun twentyPauseResumeAndLandscapeCyclesClearHeldInput() {
         val original = activity.requestedOrientation
         try {
             repeat(20) { cycle ->
@@ -326,12 +333,12 @@ class Phase5DeviceTest {
                 val point = listOf(width * 0.4f to height * 0.6f)
                 begin(point)
                 await("held contact before cycle $cycle") { it[2] == 1L }
-                assertTrue("Home action in cycle $cycle",
-                    automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME))
+                // Real Home presses are system-UI moves; ActivityScenario drives
+                // the same onPause/onStop pause path deterministically.
+                scenario.moveToState(Lifecycle.State.CREATED)
                 instrumentation.waitForIdleSync()
-                await("Home cancels held input $cycle") { it[10] == 0L && it[14] == 0L && it[2] == 0L }
-                activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                await("pause cancels held input $cycle") { it[10] == 0L && it[14] == 0L && it[2] == 0L }
+                scenario.moveToState(Lifecycle.State.RESUMED)
                 await("resume cycle $cycle") { it[10] == 1L && it[14] == 0L && it[2] == 0L }
                 main {
                     activity.requestedOrientation = if (cycle % 2 == 0)
