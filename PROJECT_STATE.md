@@ -1,7 +1,7 @@
 # LSG ENGINE — Project state
 
 **Current phase: 5 — Batch A/B implemented; code CI green, hardware validation pending.
-Phase 2 shell leftovers implemented on `feature/phase-2-shell`; CI pending.**
+Phase 2 shell leftovers implemented on `feature/phase-2-shell`; Host tests and Android APK green (2026-12-10).**
 Phase 2 shell closure (2026-12-10): the SAF bridge imports a picked document
 into `files/imported`, exports editor text through `ACTION_CREATE_DOCUMENT` and
 persists a document-tree grant; native and Java crash handlers write bounded
@@ -79,7 +79,7 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 
 ## Completed milestones
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
-- 2: Android skeleton (GameActivity, EGL/GLES3 clear screen and FPS); platform follow-ups: SAF document bridge, crash handlers, splash and release/profile builds implemented on `feature/phase-2-shell` (CI pending); minification and packaging remain Phase 36.
+- 2: Android skeleton (GameActivity, EGL/GLES3 clear screen and FPS); platform follow-ups: SAF document bridge, crash handlers, splash and release/profile builds implemented on `feature/phase-2-shell` and CI-green; minification and packaging remain Phase 36.
 - 3.1–3.5: core types, assertions/logging, containers, hashing, strings, names and delegates.
 - 3.6–3.8: math, GUIDs, clocks, timers, stat counters and allocators.
 - 3.9–3.12: jobs, file systems, async I/O, config, console and command line. Host benchmarks recorded.

@@ -15,7 +15,7 @@
 
 | Area | Known exposure / follow-up |
 | --- | --- |
-| Android shell | SAF bridge, crash handlers, splash and release/profile builds are implemented (CI pending); imports copy into app-private storage, tree grants are not consumed by an asset provider yet, release builds are unminified, and native crash frames are unsymbolized. |
+| Android shell | SAF bridge, crash handlers, splash and release/profile builds are implemented and CI-green; imports copy into app-private storage, tree grants are not consumed by an asset provider yet, release builds are unminified, and native crash frames are unsymbolized. |
 | Device validation | App does not link LSGCore. Run LSGCoreTests and LSGCoreBench on real arm64, exercise NEON, core detection, job scaling and affinity; record device numbers alongside host results. |
 | Object lifetime | Registry-local incremental GC requires a quiescent graph between steps; cancel before editing roots/links, and root targets held by external owners. Budgets count objects, not elapsed time; frame scheduling, write barriers and the 1M-object stress test remain open. Destructors run under the registry lock and must not reenter it or dereference other garbage. Raw pointers expire on collection/destroy/clear. Keep weak resolution and path reads on the game thread. Soft paths have no redirect or asset-loading support; persistence and undo are pending. |
 | Reflection | Native pointer properties now resolve lazily. Static archives can still drop registrations unless the module registration function is referenced. HeaderTool handles a limited declaration grammar and records function names only; invocation and reference-class enforcement remain open. |
