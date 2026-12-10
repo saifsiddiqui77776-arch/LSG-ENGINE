@@ -182,6 +182,11 @@ void handleCmd(android_app* app, int32_t cmd) {
         default:
             break;
     }
+#if defined(LSG_INPUT_DEVICE_TESTS)
+    // A pause makes the loop block in ALooper_pollOnce before the next publish;
+    // expose the canceled state immediately so device tests can observe it.
+    PublishDebugInput(e->input, e->window, e->fps);
+#endif
 }
 
 }  // namespace

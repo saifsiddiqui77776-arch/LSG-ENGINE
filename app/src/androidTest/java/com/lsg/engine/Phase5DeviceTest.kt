@@ -20,6 +20,7 @@ import androidx.lifecycle.Lifecycle
 import java.io.File
 import org.junit.After
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -196,9 +197,17 @@ class Phase5DeviceTest {
             begin(points)
             points = points.map { it.first + 80 * density to it.second }
             touch(MotionEvent.ACTION_MOVE, points)
-            assertGesture(if (count == 2) 6 else 7, 0, before)
+            val type = if (count == 2) 6 else 7
+            assertGesture(type, 0, before)
             end(points)
-            assertGesture(if (count == 2) 6 else 7, 2, before)
+            val after = DebugInputProbe.snapshot()
+            if (after[gestureCounter(type, 3)] > before[gestureCounter(type, 3)]) {
+                // OEM gesture monitors (for example OplusUAH) claim three-finger
+                // streams; the framework then cancels the app's touch stream.
+                assertEquals(0L, after[2])
+                assumeTrue("system gesture monitor stole the $count-finger swipe", false)
+            }
+            assertGesture(type, 2, before)
             assertEquals(before[4], DebugInputProbe.snapshot()[4])
             screenshot("$count-finger-swipe")
         }
