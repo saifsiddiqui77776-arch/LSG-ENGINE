@@ -33,11 +33,17 @@ Final code `bfb7852` passed [Host tests, object ASan/LSan and benchmarks](https:
 and [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48503963889).
 Queued system notifications wake the paused native loop; device reconfiguration
 also resets mouse button history.
-Build only on GitHub Actions; physical phone/tablet/peripheral checks remain open.
+Build only on GitHub Actions. The phone instrumentation suite is green on the
+RMX3785 device (commit `27873af`, `OK (6 tests)`): tap/double-tap/hold/drag,
+pinch/rotate/two-finger swipe, Unicode editing/backspace, clipboard/Back/haptic
+requests, injected mappings and 20 pause/resume plus landscape cycles at 60/61 FPS.
+The OEM gesture monitor cancels three-finger streams before native recognition,
+so that single hardware case is an environment skip; tablets, stylus and physical
+peripherals remain open. Core startup log observed on the phone.
 Batch A adds `LSGPlatform`: window/surface snapshots, density/safe areas, raw
 multi-touch with pressure/tilt, all eight gesture types and a bitmap diagnostic
 overlay. Platform-independent gestures/window metrics have host tests.
-Phone/tablet/stylus validation is pending; see [test steps and matrix](Docs/Phase5InputValidation.md).
+Phone validation is recorded in [test steps and matrix](Docs/Phase5InputValidation.md).
 Batch A [Host tests, ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857103)
 and [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857286)
 passed for code commit `3921fe7` (21 new platform/gesture tests). Android discards
@@ -55,11 +61,13 @@ Mesa offscreen GLES tests for actual shader/atlas rendering, safe-area clipping
 and resource recreation. Fix [Host tests, ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48500333216)
 and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48500333134)
 passed for `09a490f`, including all three timestamp and two offscreen rendering
-regressions. Actual phone responsiveness/FPS retest is pending; do not mark
-gestures device-passed. Batch B is now implemented; hardware retest remains open.
+regressions. The phone retest now passes through the instrumentation suite at
+60/61 FPS; gestures are device-verified except the OEM-canceled three-finger
+swipe. Batch B is implemented and its clipboard/Back/haptic and Unicode paths
+are covered on the phone; physical peripheral checks remain open.
 **Phase 4 is complete** (`339dad6` CI/stress/sanitizers). Android foundation fix
 is merged into main as `b502120`; the user confirms the app runs landscape on
-the phone. Core startup log observation remains pending. Fixed signing secrets
+the phone. Core startup log observation passed on 2026-12-10. Fixed signing secrets
 are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md).
 
 ## Completed milestones
@@ -110,12 +118,12 @@ Commands below describe the runners; do not run them on the phone.
 - Phase 4.8 verification (`32f343a`): [Host tests, scanner tests and Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48486008990) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48486008957) succeeded.
 - Check: `gh run list --limit 3 --json status,conclusion,name`.
 - Phase 4.9 verification (`339dad6`): [Host tests, stress test, ASan/LSan and Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48487456234) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48487456362) succeeded. Sanitizers ran 100 tests from 12 suites with no memory errors or leaks reported.
-- Android foundation verification (`c1ee7fc`, merged into main as `b502120`): [Host tests, ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48492583094) and [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48492583177) succeeded. Main `b502120` also passed both workflows. User confirms landscape launch on the phone; startup log observation remains pending.
+- Android foundation verification (`c1ee7fc`, merged into main as `b502120`): [Host tests, ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48492583094) and [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48492583177) succeeded. Main `b502120` also passed both workflows. User confirms landscape launch on the phone; the startup log line was observed on 2026-12-10.
 - Failure log: `gh run view <id> --log-failed | tail -n 150`.
 
 ## Known issues
 - Android still needs a launcher icon, SAF bridge, crash handler, splash and release build.
-- Phase 3 device validation is open: observe the restored Core startup log, run tests and benchmarks on real arm64 hardware, then update the benchmark log.
+- Phase 3 device validation is partly open: the restored Core startup log is observed, but arm64 device tests and benchmarks still need a run and benchmark-log update.
 - Registry-owned object pointers expire on destruction; lifetime and path reads assume the game thread.
 - Native pointer properties resolve classes lazily. Call the generated module registration function to retain static archive registrations.
 - Weak references track lifetime on the game thread; soft references resolve a stored path in a supplied registry without loading assets or following renames.
