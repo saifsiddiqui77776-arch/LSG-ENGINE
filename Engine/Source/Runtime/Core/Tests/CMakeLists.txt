@@ -1,10 +1,11 @@
 add_executable(LSGCoreTests CoreTests.cpp ContainerTests.cpp HashTests.cpp SparseArrayTests.cpp SetTests.cpp MapTests.cpp VariantTests.cpp StringTests.cpp NameTests.cpp DelegateTests.cpp MathTests.cpp Math3DTests.cpp GuidTests.cpp TimeTests.cpp TimerTests.cpp StatsTests.cpp MemoryTests.cpp AllocatorTests.cpp
   ParseTests.cpp CpuTopologyTests.cpp JobSystemTests.cpp PlatformFileTests.cpp VirtualFileSystemTests.cpp AsyncFileIOTests.cpp ConfigFileTests.cpp ConsoleTests.cpp CommandLineTests.cpp ObjectTests.cpp ReflectionTests.cpp ReflectionMacroTests.cpp)
-target_link_libraries(LSGCoreTests PRIVATE LSGCore LSGPlatform GTest::gtest_main)
+target_link_libraries(LSGCoreTests PRIVATE LSGCore LSGPlatform LSGRHI LSGRHIVulkan LSGShaders GTest::gtest_main)
 target_sources(LSGCoreTests PRIVATE PlatformInputTests.cpp)
 target_sources(LSGCoreTests PRIVATE DeviceInputTests.cpp)
 target_sources(LSGCoreTests PRIVATE InputDiagnosticLayoutTests.cpp)
 target_sources(LSGCoreTests PRIVATE CrashReportTests.cpp)
+target_sources(LSGCoreTests PRIVATE RHITests.cpp VulkanRHITests.cpp)
 include(../../../Programs/HeaderTool/HeaderTool.cmake)
 target_sources(LSGCoreTests PRIVATE HeaderToolTests.cpp ObjectReferenceTests.cpp GarbageCollectionTests.cpp BinaryArchiveTests.cpp JsonObjectArchiveTests.cpp ObjectModificationTests.cpp)
 lsg_generate_reflection(LSGCoreTests HeaderToolFixture HeaderToolFixture.h)

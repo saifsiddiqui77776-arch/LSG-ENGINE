@@ -26,5 +26,8 @@ if(LSG_BUILD_TESTS)
   FetchContent_MakeAvailable(googletest)
 endif()
 
+add_subdirectory(Shaders)
 add_subdirectory(Source/Runtime/Platform)
 add_subdirectory(Source/Runtime/Core)
+add_subdirectory(Source/Runtime/RHI)
+add_subdirectory(Source/Runtime/RHIVulkan)

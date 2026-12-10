@@ -34,7 +34,27 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
+      - name: Fetch Khronos Vulkan Validation Layer for Debug APK
+        shell: bash
+        run: |
+          VVL_TAG="vulkan-sdk-1.4.363.1"
+          VVL_ZIP="$RUNNER_TEMP/vvl-android.zip"
+          curl -fsSL "https://github.com/KhronosGroup/Vulkan-ValidationLayers/releases/download/${VVL_TAG}/android-binaries-1.4.363.1.zip" -o "$VVL_ZIP"
+          mkdir -p "$RUNNER_TEMP/vvl-extract" app/src/debug/jniLibs/arm64-v8a
+          unzip -q -o "$VVL_ZIP" -d "$RUNNER_TEMP/vvl-extract"
+          VVL_SO="$(find "$RUNNER_TEMP/vvl-extract" -path '*/arm64-v8a/libVkLayer_khronos_validation.so' | head -n 1)"
+          if [[ -z "$VVL_SO" ]]; then
+            echo "::error::libVkLayer_khronos_validation.so not found in archive"
+            exit 1
+          fi
+          cp "$VVL_SO" app/src/debug/jniLibs/arm64-v8a/libVkLayer_khronos_validation.so
+          rm -rf "$VVL_ZIP" "$RUNNER_TEMP/vvl-extract"
       - run: gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease
+      - name: Verify validation layer is packaged in debug APK only
+        shell: bash
+        run: |
+          unzip -l app/build/outputs/apk/debug/*.apk | grep -q "lib/arm64-v8a/libVkLayer_khronos_validation.so"
+          ! unzip -l app/build/outputs/apk/release/*.apk | grep -q "libVkLayer_khronos_validation.so"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
