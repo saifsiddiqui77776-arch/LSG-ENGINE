@@ -75,7 +75,7 @@ class StorageBridgeTest {
         val result = results.single()
         assertTrue(result.error, result.ok)
         assertEquals("evil.txt", result.name)
-        assertEquals(5, result.bytes)
+        assertEquals(5L, result.bytes)
         assertTrue(result.path.startsWith(activity.filesDir.absolutePath))
         assertEquals("hello", File(result.path).readText())
     }
@@ -126,7 +126,7 @@ class StorageBridgeTest {
             resultIntent("content://provider/created")))
         assertEquals("payload", content.output!!.toString("UTF-8"))
         assertTrue(results.single().ok)
-        assertEquals(7, results.single().bytes)
+        assertEquals(7L, results.single().bytes)
     }
 
     @Test

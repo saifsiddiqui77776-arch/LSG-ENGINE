@@ -14,10 +14,7 @@ object StorageNames {
             .substringAfterLast('\\')
         val cleaned = buildString {
             for (character in base) {
-                append(
-                    if (character.isLetterOrDigit() || character == '.' || character == '_' ||
-                        character == '-' || character == ' ') character else '_'
-                )
+                append(if (isSafe(character)) character else '_')
             }
         }
         val trimmed = cleaned.trim().trim('.').trim()
@@ -56,4 +53,16 @@ object StorageNames {
     fun mimeType(name: String): String =
         if (name.endsWith(".txt", ignoreCase = true) || name.endsWith(".log", ignoreCase = true))
             "text/plain" else "application/octet-stream"
+
+    /** Letters, combining marks (Hindi matras), digits, spaces and the harmless ASCII set. */
+    private fun isSafe(character: Char): Boolean {
+        if (character == '.' || character == '_' || character == '-' || character == ' ') return true
+        if (character.isLetterOrDigit()) return true
+        return when (Character.getType(character)) {
+            Character.NON_SPACING_MARK.toInt(),
+            Character.COMBINING_SPACING_MARK.toInt(),
+            Character.ENCLOSING_MARK.toInt() -> true
+            else -> false
+        }
+    }
 }
