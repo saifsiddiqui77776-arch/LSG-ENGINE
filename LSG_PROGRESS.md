@@ -6,8 +6,8 @@
 
 ## ABHI KAHAN HO
 
-- Abhi: **Phase 4.5 — garbage collector ka implementation poora**. Rooted objects, unke strong references aur outer chain bachte hain; unreachable objects chhote steps mein collect hote hain.
-- Next kaam: **4.6 — versioned binary save/load**. 1M objects wala stress test 4.9 mein hoga.
+- Abhi: **Phase 4.6 — binary save/load ka code aur tests taiyar; CI validation baaki**. Object ka data, pehchaan, outer aur cycle wale links save/load hote hain; galat file par purane objects bachte hain.
+- Next kaam: **4.7 — JSON save/load**, 4.6 ke CI pass hone ke baad. 1M objects wala stress test 4.9 mein hoga.
 
 ---
 
@@ -34,7 +34,7 @@
 - 4.3b ✅ HeaderTool, module registration aur self-reference ka test
 - 4.4 ✅ Default objects, weak refs (object ki pehchaan) aur soft refs (path se lookup)
 - 4.5 ✅ Incremental garbage collector — roots/strong links/outer marking, unused cycles ki safai, cancel/restart aur 12 regression tests
-- 4.6 ⬜ Binary save/load
+- 4.6 🟡 Versioned binary save/load — code aur regression tests taiyar; Host tests/Android APK validation baaki
 - 4.7 ⬜ JSON save/load
 - 4.8 ⬜ Property info + Undo hook
 - 4.9 ⬜ Final test (1M objects)

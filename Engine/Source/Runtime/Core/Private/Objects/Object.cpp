@@ -11,6 +11,12 @@ const LClass* LObject::StaticClass() {
     return Cached;
 }
 
+const LClass* LPackage::StaticClass() {
+    static const LClass* Cached =
+        LSG::Reflection::RegisterNativeClass<LPackage>("LPackage", LObject::StaticClass(), nullptr);
+    return Cached;
+}
+
 bool LObject::IsA(const LClass* Class) const {
     const LClass* Mine = GetClass();
     return Class != nullptr && Mine != nullptr && Mine->IsChildOf(Class);
@@ -18,6 +24,7 @@ bool LObject::IsA(const LClass* Class) const {
 
 namespace {
 LSG::Reflection::FNativeRegistration GRegisterLObject([] { (void)LObject::StaticClass(); });
+LSG::Reflection::FNativeRegistration GRegisterLPackage([] { (void)LPackage::StaticClass(); });
 }  // namespace
 
 FObjectRegistry::~FObjectRegistry() {

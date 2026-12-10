@@ -18,6 +18,7 @@
 #include "Templates/SmartPointers.h"
 
 class FObjectRegistry;
+struct FBinaryObjectArchive;
 class LClass;
 
 enum class EObjectFlags : uint32 {
@@ -91,6 +92,7 @@ protected:
 
 private:
     friend class FObjectRegistry;
+    friend struct FBinaryObjectArchive;
     friend class LClass;
     template <typename T> friend class TWeakObjectPtr;
     // Allocated only when someone takes a weak reference (game thread).
@@ -108,7 +110,11 @@ private:
 };
 
 /** Package is a named top-level containment object. */
-class LPackage final : public LObject {};
+class LPackage final : public LObject {
+public:
+    static const LClass* StaticClass();
+    const LClass* GetClass() const override { return StaticClass(); }
+};
 
 /** Owns objects, enforces unique sibling names and provides path lookup and game-thread GC. */
 class FObjectRegistry {
@@ -160,6 +166,7 @@ public:
     void CancelGarbageCollection();
 
 private:
+    friend struct FBinaryObjectArchive;
     LName MakeUniqueNameLocked(LObject* Outer, LName RequestedName) const;
     std::string MakePath(const LObject& Object, LName Name) const;
 

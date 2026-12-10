@@ -1,9 +1,9 @@
 # LSG ENGINE — Project state
 
-**Current phase: 4.5 — incremental garbage collection (implemented).**
-The registry scans roots, traces reflected strong references and outers, and sweeps unreachable
-objects in budgeted steps. Regression coverage includes cycles, containment and cancellation.
-**Next: 4.6 — versioned binary save/load.** The 1M-object stress test remains in 4.9.
+**Current phase: 4.6 — versioned binary save/load (implemented; CI validation pending).**
+Portable binary archives save reflected values and complete registry snapshots with GUIDs, classes,
+outers and cyclic references. Loading stages the graph before adding it to the destination.
+**Next: 4.7 — JSON save/load**, after 4.6 CI passes. The 1M-object stress test remains in 4.9.
 
 ## Completed milestones
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
@@ -17,6 +17,7 @@ objects in budgeted steps. Regression coverage includes cycles, containment and 
 - 4.3b: HeaderTool generates explicit per-module registration from annotated headers; both workflows passed for `4487ece`.
 - 4.4: class default objects and weak/soft references; both workflows passed for `804b810`.
 - 4.5: reflected reference traversal and registry-local incremental mark-and-sweep, with child-before-outer destruction and 12 GC regression tests.
+- 4.6: bounded little-endian readers/writers, tagged versioned object graphs, schema compatibility, staged load and atomic disk save; regression tests added, CI pending.
 
 ## Modules
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point.
@@ -50,7 +51,8 @@ Commands below describe the runners; do not run them on the phone.
 - Weak references track lifetime on the game thread; soft references resolve a stored path in a supplied registry without loading assets or following renames.
 - GC runs at game-thread safe points. Cancel before changing roots/links; registry mutations cancel automatically. External owners must root local targets. Budgets count objects, not elapsed time; there is no write barrier or automatic frame scheduling yet.
 - Destructors run under the registry lock and must not reenter it or dereference other garbage. Local children are destroyed before their outers during sweep, subtree removal, clear and registry destruction.
-- The scanner handles directly declared members and function names only. Invocation, persistence and undo are pending.
+- Binary snapshots include persistent objects from one registry. External/omitted strong references fail; maps and weak/soft properties are not reflected yet. Runtime flags are excluded: root loaded objects before GC. Load adds objects and rejects path/GUID conflicts. Register native classes before loading; use game-thread safe points. See [binary format and API](Docs/BinarySerialization.md).
+- The scanner handles directly declared members and function names only. Invocation, JSON persistence and undo are pending.
 - Keep `LObject`-derived virtuals inline: the core uses `-fno-rtti` but tests and tools use RTTI. First-party warnings are errors.
 
 ## References and next step

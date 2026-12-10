@@ -20,7 +20,9 @@ add_library(LSGCore STATIC
   Private/Reflection/Property.cpp
   Private/Reflection/Struct.cpp
   Private/Reflection/Reflection.cpp
-  Private/Reflection/NativeRegistration.cpp)
+  Private/Reflection/NativeRegistration.cpp
+  Private/Serialization/BinaryArchive.cpp
+  Private/Serialization/ObjectArchive.cpp)
 target_include_directories(LSGCore PUBLIC Public)
 target_compile_features(LSGCore PUBLIC cxx_std_20)
 target_compile_options(LSGCore PRIVATE -Wall -Wextra -Werror -fno-exceptions -fno-rtti)

@@ -429,6 +429,24 @@ bool FEnumProperty::IsValueRepresentable(int64 Value) const {
     return Value >= 0 && Value <= (One << Bits) - 1;
 }
 
+LString FEnumProperty::GetBinaryTypeName() const {
+    return "Enum:" + Enum->GetNameString();
+}
+
+bool FEnumProperty::WriteBinary(FBinaryWriter& Writer, const void* Value) const {
+    const int64 Number = ReadValue(Value);
+    if (!IsValueRepresentable(Number)) { return Writer.Fail("Unrepresentable archive enum value"); }
+    return Writer.Write(Number);
+}
+
+bool FEnumProperty::ReadBinary(FBinaryReader& Reader, void* Value) const {
+    int64 Number = 0;
+    if (!Reader.Read(Number)) { return false; }
+    if (!IsValueRepresentable(Number)) { return Reader.Fail("Unrepresentable archive enum value"); }
+    WriteValue(Value, Number);
+    return true;
+}
+
 int64 FEnumProperty::ReadValue(const void* ValuePtr) const {
     switch (GetSize()) {
         case 1:
@@ -499,6 +517,18 @@ std::string FStructProperty::ValueToText(const void* ValuePtr) const {
     return std::string(*Struct->ExportText(ValuePtr));
 }
 
+LString FStructProperty::GetBinaryTypeName() const {
+    return "Struct:" + Struct->GetNameString();
+}
+
+bool FStructProperty::WriteBinary(FBinaryWriter& Writer, const void* Value) const {
+    return Writer.WriteStruct(*Struct, Value);
+}
+
+bool FStructProperty::ReadBinary(FBinaryReader& Reader, void* Value) const {
+    return Reader.ReadStruct(*Struct, Value);
+}
+
 bool FStructProperty::ValueFromText(void* ValuePtr, const std::string& Text,
                                     const FPropertyTextContext& Context) const {
     return Struct->ImportText(ValuePtr, LString(Text.c_str()), Context);
@@ -530,6 +560,39 @@ std::string FObjectProperty::ValueToText(const void* ValuePtr) const {
         return std::string("None");
     }
     return std::string(*Object->GetPathName());
+}
+
+LString FObjectProperty::GetBinaryTypeName() const {
+    const LClass* Class = GetPropertyClass();
+    return "Object:" + (Class ? Class->GetNameString() : LString("*"));
+}
+
+bool FObjectProperty::WriteBinary(FBinaryWriter& Writer, const void* Value) const {
+    const LObject* Object = *static_cast<LObject* const*>(Value);
+    uint32 Id = 0;
+    if (Object) {
+        if (!Writer.GetContext().SaveReference || !Writer.GetContext().SaveReference(Object, Id) || Id == 0) {
+            return Writer.Fail("Object reference is outside the saved graph");
+        }
+        const LClass* Class = GetPropertyClass();
+        if (Class && !Object->IsA(Class)) { return Writer.Fail("Incompatible object reference class"); }
+    }
+    return Writer.Write(Id);
+}
+
+bool FObjectProperty::ReadBinary(FBinaryReader& Reader, void* Value) const {
+    uint32 Id = 0;
+    if (!Reader.Read(Id)) { return false; }
+    LObject* Object = nullptr;
+    if (Id != 0) {
+        if (!Reader.GetContext().LoadReference || !(Object = Reader.GetContext().LoadReference(Id))) {
+            return Reader.Fail("Invalid archive object reference ID");
+        }
+        const LClass* Class = GetPropertyClass();
+        if (Class && !Object->IsA(Class)) { return Reader.Fail("Incompatible object reference class"); }
+    }
+    *static_cast<LObject**>(Value) = Object;
+    return true;
 }
 
 bool FObjectProperty::ValueFromText(void* ValuePtr, const std::string& Text,

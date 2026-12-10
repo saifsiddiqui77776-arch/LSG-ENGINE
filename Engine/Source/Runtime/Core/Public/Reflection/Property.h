@@ -19,6 +19,7 @@
 #include "Math/Vector.h"
 #include "Math/Vector2D.h"
 #include "Name.h"
+#include "Serialization/BinaryArchive.h"
 #include "Templates/SmartPointers.h"
 
 class FObjectRegistry;
@@ -189,6 +190,11 @@ public:
     using FReferenceVisitor = std::function<void(LObject*)>;
     /** Visits non-null strong object references stored in this value. Scalars have none. */
     virtual void VisitObjectReferences(const void*, const FReferenceVisitor&) const {}
+
+    /** Stable wire type, including the element/struct/enum/class identity where applicable. */
+    virtual LString GetBinaryTypeName() const { return GetPropertyTypeName(Type); }
+    virtual bool WriteBinary(FBinaryWriter& Writer, const void* Value) const = 0;
+    virtual bool ReadBinary(FBinaryReader& Reader, void* Value) const = 0;
 
     virtual std::string ValueToText(const void* ValuePtr) const = 0;
     virtual bool ValueFromText(void* ValuePtr, const std::string& Text,
@@ -497,6 +503,13 @@ public:
         : FProperty(InName, TPropertyTraits<T>::Type, InOffset, static_cast<int32>(sizeof(T)),
                     static_cast<int32>(alignof(T)), InFlags) {}
 
+    bool WriteBinary(FBinaryWriter& Writer, const void* Value) const override {
+        return Writer.Write(*static_cast<const T*>(Value));
+    }
+    bool ReadBinary(FBinaryReader& Reader, void* Value) const override {
+        return Reader.Read(*static_cast<T*>(Value));
+    }
+
     const T& GetValue(const void* Container) const {
         return *static_cast<const T*>(ContainerPtrToValuePtr(Container));
     }
@@ -535,6 +548,10 @@ public:
     FEnumProperty(LName InName, int32 InOffset, int32 InUnderlyingSize, bool bInUnderlyingSigned,
                   const LEnum* InEnum, EPropertyFlags InFlags);
 
+    LString GetBinaryTypeName() const override;
+    bool WriteBinary(FBinaryWriter& Writer, const void* Value) const override;
+    bool ReadBinary(FBinaryReader& Reader, void* Value) const override;
+
     const LEnum* GetEnum() const { return Enum; }
     bool IsUnderlyingSigned() const { return bUnderlyingSigned; }
     /** True when Value fits the underlying integer type. */
@@ -565,6 +582,10 @@ class FStructProperty final : public FProperty {
 public:
     FStructProperty(LName InName, int32 InOffset, const LStruct* InStruct, EPropertyFlags InFlags);
 
+    LString GetBinaryTypeName() const override;
+    bool WriteBinary(FBinaryWriter& Writer, const void* Value) const override;
+    bool ReadBinary(FBinaryReader& Reader, void* Value) const override;
+
     const LStruct* GetStruct() const { return Struct; }
     void VisitObjectReferences(const void* Value, const FReferenceVisitor& Visit) const override;
 
@@ -582,8 +603,8 @@ private:
 
 /**
  * A raw, non-owning LObject* reference. Text form is the object path, or None.
- * Importing a path needs FPropertyTextContext::Registry. The class filter (GetPropertyClass)
- * is not enforced yet because LObject does not know its class until Phase 4.3/4.4.
+ * Importing a text path needs FPropertyTextContext::Registry. Binary references use graph-local
+ * IDs and enforce the property class; text import retains its original permissive behaviour.
  */
 class FObjectProperty final : public FProperty {
 public:
@@ -595,6 +616,10 @@ public:
     using FClassResolver = const LClass* (*)();
     FObjectProperty(LName Name, int32 Offset, EPropertyFlags Flags, FClassResolver Resolver)
         : FObjectProperty(Name, Offset, nullptr, Flags) { ResolveClass = Resolver; }
+
+    LString GetBinaryTypeName() const override;
+    bool WriteBinary(FBinaryWriter& Writer, const void* Value) const override;
+    bool ReadBinary(FBinaryReader& Reader, void* Value) const override;
 
     const LClass* GetPropertyClass() const { return ResolveClass ? ResolveClass() : PropertyClass; }
     void VisitObjectReferences(const void* Value, const FReferenceVisitor& Visit) const override {
@@ -630,6 +655,39 @@ public:
         : FProperty(InName, EPropertyType::Array, InOffset, static_cast<int32>(sizeof(TArray<T>)),
                     static_cast<int32>(alignof(TArray<T>)), InFlags),
           Inner(std::move(InInner)) {}
+
+    LString GetBinaryTypeName() const override { return "Array<" + Inner->GetBinaryTypeName() + ">"; }
+    bool WriteBinary(FBinaryWriter& Writer, const void* Value) const override {
+        const auto& Array = *static_cast<const TArray<T>*>(Value);
+        const uint32 Count = static_cast<uint32>(Array.Num());
+        if (Count > Writer.GetContext().Limits.MaxArrayElements) { return Writer.Fail("Archive array limit exceeded"); }
+        if (!Writer.Write(Count)) { return false; }
+        for (const T& Element : Array) {
+            FBinaryWriter Item(Writer.GetContext(), Writer.GetDepth() + 1);
+            if (!Item.IsOk() || !Inner->WriteBinary(Item, &Element) || !Writer.WriteBlock(Item)) { return false; }
+        }
+        return true;
+    }
+    bool ReadBinary(FBinaryReader& Reader, void* Value) const override {
+        uint32 Count = 0;
+        if (!Reader.Read(Count)) { return false; }
+        if (Count > Reader.GetContext().Limits.MaxArrayElements ||
+            Count > static_cast<uint32>(std::numeric_limits<int32>::max()) || Count > Reader.Remaining() / 4) {
+            return Reader.Fail("Invalid archive array count");
+        }
+        if (!Reader.GetContext().Allocate(static_cast<uint64>(Count) * sizeof(T))) { return false; }
+        TArray<T> Parsed;
+        Parsed.Reserve(static_cast<int32>(Count));
+        for (uint32 Index = 0; Index < Count; ++Index) {
+            std::span<const uint8> Payload;
+            if (!Reader.ReadBlock(Payload)) { return false; }
+            FBinaryReader Item(Reader.GetContext(), Payload, Reader.GetDepth() + 1);
+            if (!Item.IsOk() || !Inner->ReadBinary(Item, &Parsed.Emplace())) { return false; }
+            if (!Item.AtEnd()) { return Reader.Fail("Trailing bytes in archive array element"); }
+        }
+        *static_cast<TArray<T>*>(Value) = std::move(Parsed);
+        return true;
+    }
 
     const FProperty* GetInner() const { return Inner.get(); }
     void VisitObjectReferences(const void* Value, const FReferenceVisitor& Visit) const override {
