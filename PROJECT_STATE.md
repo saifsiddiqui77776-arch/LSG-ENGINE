@@ -1,6 +1,6 @@
 # LSG ENGINE — Project state
 
-**Current phase: 5 — platform layer and input, Batch A implemented; code CI green (`3921fe7`).**
+**Current phase: 5 — Batch A phone feedback fixes; new CI and phone retest pending.**
 Work is on `feature/phase-5-input`, based on latest main `b502120`. Do not merge
 without the user's request. Stop after Batch A CI and phone-test instructions;
 Batch B (devices/services/mapping/system callbacks) remains unstarted.
@@ -13,6 +13,17 @@ and [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/ac
 passed for code commit `3921fe7` (21 new platform/gesture tests). Android discards
 packets predating lifecycle cancellation. Batch A is at the phone-test checkpoint;
 Phase 5 remains incomplete until hardware checks and Batch B are finished.
+Phone screenshots confirm landscape overlay, 2400x1080, DPI 480 and safe-area
+border, but show 12 FPS and RAW/GESTURES 0; the user reports no visible touch
+response. Root cause: GameActivity 3.0.5 current eventTime is milliseconds,
+while historicalEventTimesNanos is nanoseconds. The previous adapter treated
+both as nanoseconds, rejecting live touches after lifecycle cancellation.
+Fixes add explicit unit conversion with three host regressions, packet/stale
+counters, a release marker lasting 0.75 s and one atlas-backed GL draw for
+bitmap text/shapes instead of thousands of per-pixel clears. Host CI adds two
+Mesa offscreen GLES tests for actual shader/atlas rendering, safe-area clipping
+and resource recreation. Fix CI and actual
+phone responsiveness/FPS retest are pending; do not mark gestures device-passed.
 **Phase 4 is complete** (`339dad6` CI/stress/sanitizers). Android foundation fix
 is merged into main as `b502120`; the user confirms the app runs landscape on
 the phone. Core startup log observation remains pending. Fixed signing secrets

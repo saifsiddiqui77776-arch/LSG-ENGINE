@@ -13,7 +13,9 @@ Batch B starts only after the Batch A checkpoint and user continuation.
 2. Landscape screen should show FPS, DPI, dimensions, a green safe-area border,
    raw event count and gesture history. Text must avoid the cutout/nav area.
    Rotate to the other landscape side; dimensions/insets should refresh.
-3. Tap once: `TAP END`. Tap twice nearby within 0.3 s: `DOUBLE TAP END`.
+3. Tap once: `PACKETS` and `RAW` must increase, a yellow release marker should
+   remain for 0.75 s, and history should show `TAP END`. `STALE` must not increase
+   for normal new touches. Tap twice nearby within 0.3 s: `DOUBLE TAP END`.
    Hold still for over 0.5 s: `LONG PRESS BEGIN`, then `END` on release.
 4. Drag one finger beyond 12 dp: `DRAG BEGIN/UPDATE/END`. Cross follows the
    finger, with a stable ID. A moved finger returning to its start must not tap.
@@ -43,6 +45,8 @@ No device operations or root/ADB/Shizuku were performed by the agent.
 | --- | --- |
 | Phase 4 foundation landscape launch | User confirmed; fix merged to main `b502120` |
 | Core startup log observation | Pending |
+| User's first Batch A phone feedback | Landscape bitmap overlay/DPI/safe border visible; 12 FPS, RAW/GESTURES 0 and no apparent touch response. Gesture validation failed/pending fix retest |
+| Motion time fix and atlas batch | Implemented; corrected APK CI, phone touch response and FPS retest pending |
 | Batch A Host tests and signed Android APK | Passed code commit `3921fe7`: [Host](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857103), [APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857286); 21 new platform/gesture tests; ASan/LSan and benchmarks also passed |
 | Android buffered-packet lifecycle guard | Included in `3921fe7`; CI passed, device validation pending |
 | Batch A phone gestures, DPI/safe areas, lifecycle | Pending user phone test |
@@ -53,3 +57,21 @@ No device operations or root/ADB/Shizuku were performed by the agent.
 | Batch B services, input mapping, memory/thermal callbacks | Not started |
 
 Phase 5 is not device-validated or complete at the Batch A checkpoint.
+
+## First phone feedback: touch and performance correction
+
+The pinned GameActivity 3.0.5 Java `processMotionEvent` forwards
+`MotionEvent.getEventTime()` (milliseconds) unchanged into native `eventTime`.
+Its historical array explicitly supplies nanoseconds. Treating current time as
+nanoseconds placed live touches before the monotonic lifecycle cutoff, so the
+adapter dropped them and RAW stayed at zero. `FAndroidMotionTime` now encodes
+both conversions explicitly, with three host regressions exercising tap, drag,
+hold and pre-cancellation rejection on a realistic uptime timeline.
+
+The original font renderer issued a scissored GL clear for every lit bitmap
+pixel, causing thousands of GL operations per frame even when idle. It now uses
+one 256x8 R8 atlas, a bounded vertex buffer and one GL draw for all diagnostic
+text/shapes. Two host Mesa offscreen tests compile/link the real shaders, read
+back glyph/shape pixels, verify safe-right clipping and recreate GL resources.
+Actual device FPS improvement is pending observation. Bigger active
+markers and a release marker make short taps visible even between render frames.

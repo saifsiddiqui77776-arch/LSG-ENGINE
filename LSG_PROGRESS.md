@@ -6,8 +6,8 @@
 
 ## ABHI KAHAN HO
 
-- Abhi: **Phase 5 — Batch A** 🟡 `feature/phase-5-input` par implement; code CI green (`3921fe7`). Window/surface, DPI/safe areas, pressure/tilt touch stream, gestures aur simple bitmap debug overlay. Phone test pending.
-- **Batch A checkpoint par ruke hain; Batch B abhi shuru nahi hua**. User bole bina merge nahi karna.
+- Abhi: **Phase 5 — Batch A phone feedback fixes** 🟡 `feature/phase-5-input` par. Screenshot mein overlay/landscape/DPI dikhte hain, lekin FPS 12 aur touch response nahi. Milliseconds/nanoseconds conversion bug fix aur overlay batching implement; naye CI aur phone retest pending.
+- **Batch B abhi shuru nahi hua**. Batch A fix/retest ke checkpoint par rukna hai; user bole bina merge nahi karna.
 - **Phase 4 complete** ✅: object model, reflection, serialization aur 10 lakh objects ka stress test; CI/ASan/LSan green (`339dad6`).
 - **Android foundation fix main mein merge ho gaya (`b502120`)** ✅. App phone par landscape mein chal rahi hai (user confirmed). **Startup log check abhi pending hai**. Signing configured; NDK r29 pinned. [Phone test steps aur hardware pending list](Docs/Phase5InputValidation.md).
 
@@ -44,6 +44,7 @@
 
 **Phase 5 — Platform aur input** 🟡
 - Batch A 🟡: surface lifecycle, DPI/safe areas, raw multi-touch pressure/tilt, tap/double-tap/long-press/drag/pinch/rotate/2–3 finger swipe; debug shapes/bitmap text. 21 naye host tests aur purane buffered packets ka lifecycle guard. [Host tests/ASan/LSan/benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857103) aur [signed APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857286) green (`3921fe7`). Phone test pending.
+- Phone feedback: landscape overlay ✅; touch/gestures **pass nahi**. Current eventTime milliseconds ko nanoseconds samajhne se touches reject hue. Explicit units + 3 regression tests, packet/stale counters, tap ka 0.75-second marker aur single-draw bitmap atlas add hua. Naye renderer ke 2 offscreen GLES tests bhi add hue. Fix CI, phone touch aur FPS retest **pending**.
 - Batch B ⬜: keyboard/mouse/gamepad/hover, IME composition, clipboard/haptics/back, actions/axes/contexts, memory/thermal callbacks.
 - Tablet, stylus, OTG/Bluetooth aur gamepad hardware checks **pending**, done nahi.
 - Core startup log observation **pending**; Phase 3 device tests/benchmarks bhi pending.

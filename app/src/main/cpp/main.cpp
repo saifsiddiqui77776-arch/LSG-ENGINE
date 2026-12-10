@@ -27,6 +27,7 @@ struct Engine {
     ~Engine();
     FPlatformWindow window;
     FAndroidInput input;
+    FInputDebugOverlay overlay;
     EGLDisplay display = EGL_NO_DISPLAY;
     EGLSurface surface = EGL_NO_SURFACE;
     EGLContext context = EGL_NO_CONTEXT;
@@ -39,6 +40,7 @@ struct Engine {
 void termEgl(Engine& e) {
     e.input.Cancel();
     e.window.Detach();
+    e.overlay.Release();
     if (e.display != EGL_NO_DISPLAY) {
         eglMakeCurrent(e.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
         if (e.context != EGL_NO_CONTEXT) eglDestroyContext(e.display, e.context);
@@ -119,7 +121,7 @@ void renderFrame(Engine& e) {
                  0.60f + 0.20f * std::sin(t * 0.5f), 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    e.input.Draw(e.window, e.fps);
+    e.input.Draw(e.window, e.fps, e.overlay);
 
     if (!eglSwapBuffers(e.display, e.surface)) {
         LSG_LOGE("EGL swap failed: 0x%x", eglGetError());

@@ -1,6 +1,5 @@
 #include "AndroidInput.h"
 
-#include <GLES3/gl3.h>
 #include <android/input.h>
 #include <time.h>
 
@@ -8,50 +7,9 @@
 #include <cmath>
 #include <cstdio>
 
+#include "AndroidMotionTime.h"
+
 namespace {
-// Original 5x7 bitmap alphabet for this temporary diagnostic overlay.
-constexpr std::uint8_t Glyphs[][7] = {
-    {14, 17, 19, 21, 25, 17, 14}, {4, 12, 4, 4, 4, 4, 14},      {14, 17, 1, 2, 4, 8, 31},
-    {30, 1, 1, 14, 1, 1, 30},     {2, 6, 10, 18, 31, 2, 2},     {31, 16, 16, 30, 1, 1, 30},
-    {14, 16, 16, 30, 17, 17, 14}, {31, 1, 2, 4, 8, 8, 8},       {14, 17, 17, 14, 17, 17, 14},
-    {14, 17, 17, 15, 1, 1, 14},   {14, 17, 17, 31, 17, 17, 17}, {30, 17, 17, 30, 17, 17, 30},
-    {14, 17, 16, 16, 16, 17, 14}, {30, 17, 17, 17, 17, 17, 30}, {31, 16, 16, 30, 16, 16, 31},
-    {31, 16, 16, 30, 16, 16, 16}, {14, 17, 16, 23, 17, 17, 15}, {17, 17, 17, 31, 17, 17, 17},
-    {14, 4, 4, 4, 4, 4, 14},      {7, 2, 2, 2, 18, 18, 12},     {17, 18, 20, 24, 20, 18, 17},
-    {16, 16, 16, 16, 16, 16, 31}, {17, 27, 21, 21, 17, 17, 17}, {17, 25, 21, 19, 17, 17, 17},
-    {14, 17, 17, 17, 17, 17, 14}, {30, 17, 17, 30, 16, 16, 16}, {14, 17, 17, 17, 21, 18, 13},
-    {30, 17, 17, 30, 20, 18, 17}, {15, 16, 16, 14, 1, 1, 30},   {31, 4, 4, 4, 4, 4, 4},
-    {17, 17, 17, 17, 17, 17, 14}, {17, 17, 17, 17, 17, 10, 4},  {17, 17, 17, 21, 21, 21, 10},
-    {17, 17, 10, 4, 10, 17, 17},  {17, 17, 10, 4, 4, 4, 4},     {31, 1, 2, 4, 8, 16, 31}};
-void Rect(const FPlatformWindow& W, int X, int Y, int Width, int Height, float R, float G,
-          float B) {
-    const int Left = std::clamp(X, 0, W.Width);
-    const int Top = std::clamp(Y, 0, W.Height);
-    const int Right = std::clamp(X + Width, 0, W.Width);
-    const int Bottom = std::clamp(Y + Height, 0, W.Height);
-    glScissor(Left, W.Height - Bottom, std::max(0, Right - Left), std::max(0, Bottom - Top));
-    glClearColor(R, G, B, 1);
-    glClear(GL_COLOR_BUFFER_BIT);
-}
-void Text(const FPlatformWindow& W, const char* String, int X, int Y, int Scale) {
-    for (const char* C = String; *C && X + 5 * Scale <= W.Width - W.SafeArea.Right;
-         ++C, X += 6 * Scale) {
-        const std::uint8_t* Glyph = nullptr;
-        if (*C >= '0' && *C <= '9') Glyph = Glyphs[*C - '0'];
-        if (*C >= 'A' && *C <= 'Z') Glyph = Glyphs[10 + *C - 'A'];
-        for (int Row = 0; Row < 7; ++Row) {
-            const int Bits = Glyph ? Glyph[Row]
-                                   : (*C == '.' && Row == 6
-                                          ? 4
-                                          : (*C == '-' && Row == 3
-                                                 ? 14
-                                                 : (*C == ':' && (Row == 2 || Row == 5) ? 4 : 0)));
-            for (int Col = 0; Col < 5; ++Col)
-                if (Bits & (1 << (4 - Col)))
-                    Rect(W, X + Col * Scale, Y + Row * Scale, Scale, Scale, 1, 1, 1);
-        }
-    }
-}
 ETouchTool Tool(int Type) {
     switch (Type) {
         case AMOTION_EVENT_TOOL_TYPE_FINGER:
@@ -95,8 +53,12 @@ void FAndroidInput::Cancel(double Time) {
 }
 void FAndroidInput::Tick() { Record(Gestures.Tick(Now())); }
 void FAndroidInput::Process(const GameActivityMotionEvent& E, const FPlatformWindow& W) {
-    const double EventTime = static_cast<double>(E.eventTime) * 1e-9;
-    if (EventTime < LastCancelTime) return;
+    ++PacketCount;
+    const double EventTime = FAndroidMotionTime::CurrentSeconds(E.eventTime);
+    if (EventTime < LastCancelTime) {
+        ++StaleCount;
+        return;
+    }
     const int Action = E.action & AMOTION_EVENT_ACTION_MASK;
     if (Action == AMOTION_EVENT_ACTION_CANCEL) {
         ++RawCount;
@@ -129,9 +91,9 @@ void FAndroidInput::Process(const GameActivityMotionEvent& E, const FPlatformWin
         }
         Frame.ChangedId = E.pointers[Index].id;
         Frame.Time =
-            static_cast<double>(HistoryIndex < 0 ? E.eventTime
-                                                 : E.historicalEventTimesNanos[HistoryIndex]) *
-            1e-9;
+            HistoryIndex < 0
+                ? EventTime
+                : FAndroidMotionTime::HistoricalSeconds(E.historicalEventTimesNanos[HistoryIndex]);
         // Old buffered packets must not restore markers after focus/surface loss.
         if (Frame.Time < LastCancelTime) return;
         for (std::size_t I = 0; I < Frame.Count; ++I) {
@@ -168,12 +130,17 @@ void FAndroidInput::Process(const GameActivityMotionEvent& E, const FPlatformWin
         for (int H = 0; H < E.historySize; ++H) Sample(H);
     Sample(-1);
 }
-void FAndroidInput::Draw(const FPlatformWindow& W, int Fps) const {
+void FAndroidInput::Draw(const FPlatformWindow& W, int Fps, FInputDebugOverlay& Overlay) const {
+    if (!Overlay.Begin(W)) return;
     const int Scale = std::max(1, static_cast<int>(std::round(1.5f * W.Density)));
     const int Line = 9 * Scale;
     const int X = W.SafeArea.Left + 4 * Scale;
     int Y = W.SafeArea.Top + 4 * Scale;
-    glEnable(GL_SCISSOR_TEST);
+    auto Rect = [&](const FPlatformWindow&, int Rx, int Ry, int Rw, int Rh, float R, float G,
+                    float B) { Overlay.Rect(Rx, Ry, Rw, Rh, R, G, B); };
+    auto Text = [&](const FPlatformWindow&, const char* String, int Tx, int Ty, int Size) {
+        Overlay.Text(String, Tx, Ty, Size);
+    };
     // Safe-area border, using original shapes only.
     Rect(W, W.SafeArea.Left, W.SafeArea.Top, W.Width - W.SafeArea.Left - W.SafeArea.Right, 2, 0, 1,
          0.5f);
@@ -204,6 +171,11 @@ void FAndroidInput::Draw(const FPlatformWindow& W, int Fps) const {
                   Phases[static_cast<std::size_t>(Raw.Phase)], Raw.ChangedId, ActiveTouches.Count,
                   static_cast<unsigned long long>(GestureCount));
     Row(Buffer);
+    std::snprintf(Buffer, sizeof(Buffer), "PACKETS %llu STALE %llu DRAW 1",
+                  static_cast<unsigned long long>(PacketCount),
+                  static_cast<unsigned long long>(StaleCount));
+    Row(Buffer);
+    if (RawCount == 0) Row("TOUCH SCREEN - MARKERS AND GESTURES APPEAR");
     // Last raw packet remains visible after lift, including pressure and tilt.
     for (std::size_t I = 0; I < Raw.Count; ++I) {
         const auto& P = Raw.Points[I];
@@ -219,11 +191,25 @@ void FAndroidInput::Draw(const FPlatformWindow& W, int Fps) const {
         if (!std::isfinite(P.X) || !std::isfinite(P.Y)) continue;
         const int Px = static_cast<int>(std::clamp(P.X, 0.0f, static_cast<float>(W.Width)));
         const int Py = static_cast<int>(std::clamp(P.Y, 0.0f, static_cast<float>(W.Height)));
-        const int Radius = 6 * Scale;
+        const int Radius = 12 * Scale;
         Rect(W, Px - Radius, Py - Scale, Radius * 2, Scale * 2, 1, 0.7f, 0);
         Rect(W, Px - Scale, Py - Radius, Scale * 2, Radius * 2, 1, 0.7f, 0);
         std::snprintf(Buffer, sizeof(Buffer), "%d", P.Id);
         Text(W, Buffer, Px + Radius, Py, Scale);
     }
-    glDisable(GL_SCISSOR_TEST);
+    // A short tap can begin/end between frames: leave a visible release marker.
+    if (ActiveTouches.Count == 0 && Raw.Count > 0 && Raw.Phase == ETouchPhase::Up &&
+        Now() - Raw.Time < 0.75) {
+        const auto& P = Raw.Points[0];
+        if (std::isfinite(P.X) && std::isfinite(P.Y)) {
+            const int Px = static_cast<int>(std::clamp(P.X, 0.0f, static_cast<float>(W.Width)));
+            const int Py = static_cast<int>(std::clamp(P.Y, 0.0f, static_cast<float>(W.Height)));
+            const int Radius = 12 * Scale;
+            Rect(W, Px - Radius, Py - Radius, 2 * Radius, Scale, 1, 0.7f, 0);
+            Rect(W, Px - Radius, Py + Radius, 2 * Radius, Scale, 1, 0.7f, 0);
+            Rect(W, Px - Radius, Py - Radius, Scale, 2 * Radius, 1, 0.7f, 0);
+            Rect(W, Px + Radius, Py - Radius, Scale, 2 * Radius, 1, 0.7f, 0);
+        }
+    }
+    Overlay.End();
 }

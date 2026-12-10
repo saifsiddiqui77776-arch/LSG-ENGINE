@@ -13,6 +13,9 @@ future RHI modules. Both host tests and the Android app link `LSGPlatform`.
   Android adapter supplies at most 8 (its ABI default). Android replays historical
   move samples before current samples. Missing pressure/tilt axes read as zero;
   no synthetic sensor values.
+  `FAndroidMotionTime` encodes the pinned GameActivity 3.0.5 ABI distinction:
+  current event time is milliseconds, historical time is nanoseconds. Both are
+  converted to uptime seconds before comparing with lifecycle cancellation.
 - `FGestureRecognizer`: accepts coordinates in dp; `Process`, `Tick`, `Cancel`
   return a bounded buffer valid until the next call. Consume it immediately.
   All APIs and diagnostic drawing run on the native game thread.
@@ -35,11 +38,15 @@ diagnostic layout only. Resize/density changes, focus loss, pause and surface
 loss cancel recognition; input received while inactive is discarded. EGL
 swap failures invalidate the surface until Android provides a new window.
 
-The original 5x7 bitmap alphabet and scissored shapes are temporary diagnostics.
+The original 5x7 bitmap alphabet and shapes are temporary diagnostics, drawn
+through one GL vertex batch and a 256x8 bitmap atlas (no UI toolkit). GL resources
+are released while the context is current, before surface teardown.
 The overlay shows surface generation, DPI, safe-area border, FPS, active touch
 markers/IDs, last raw packet with pressure/tilt/orientation/tool, event counts
-and the eight most recent gesture events. History is bounded and can roll over
-during continuous motion; sensor values remain visible after lift.
+and the eight most recent gesture events. Packet/stale counters distinguish
+delivery from rejection. A yellow release marker persists for 0.75 s so quick
+taps are visible. History is bounded and can roll over during continuous motion;
+sensor values remain visible after lift. FPS improvement needs phone retesting.
 
 Host coverage lives in `Core/Tests/PlatformInputTests.cpp`, manually registered.
 See [phone validation](../../../../Docs/Phase5InputValidation.md). Batch B
