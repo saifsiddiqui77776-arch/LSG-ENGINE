@@ -1,9 +1,9 @@
 # LSG ENGINE — Project state
 
-**Current phase: 4.8 — property metadata and undo hook (implemented; CI pending).**
+**Current phase: 4.8 — property metadata and undo hook (implemented; CI green for `32f343a`).**
 HeaderTool generates property hints for Details; descriptors expose display/category/tooltip and
 finite clamp accessors. `Modify()` offers scoped pre-edit recording for Transactional objects.
-**Next: 4.9 — final object-model validation and 1M-object GC stress test**, after 4.8 CI passes.
+**Next: 4.9 — final object-model validation and 1M-object GC stress test.**
 
 ## Completed milestones
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
@@ -20,7 +20,7 @@ finite clamp accessors. `Modify()` offers scoped pre-edit recording for Transact
 - 4.6: bounded little-endian readers/writers, tagged versioned object graphs, schema compatibility, staged load and atomic disk save; 21 regression tests added. Host tests and Android APK passed for `52ac495`.
 - 4.7: `FJsonObjectArchive` adds deterministic readable JSON, strict bounded parsing, exact numeric conversion, Unicode escaping, binary-backed staged import and atomic file wrappers; 11 regression tests added, including truncated files and separate reflected-array/structural JSON limits. Host tests and Android APK passed for `843ee64`.
 
-- 4.8 implementation: metadata annotation generation/accessors and a thread-local RAII modification handler; 8 C++ and 3 Python regression tests. CI pending.
+- 4.8: metadata annotation generation/accessors and a thread-local RAII modification handler; 8 C++ and 3 Python regression tests. Host tests and Android APK passed for `32f343a`.
 
 ## Modules
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point.
@@ -45,6 +45,7 @@ Commands below describe the runners; do not run them on the phone.
   The Release benchmark log is uploaded as `benchmark-log-host`.
 - Phase 4.6 verification (`52ac495`): [Host tests, including Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48483018447) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48483018405) succeeded. Real-device Core validation remains open below.
 - Phase 4.7 verification (`843ee64`): [Host tests, including Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48485027846) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48485027896) succeeded.
+- Phase 4.8 verification (`32f343a`): [Host tests, scanner tests and Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48486008990) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48486008957) succeeded.
 - Check: `gh run list --limit 3 --json status,conclusion,name`.
 - Failure log: `gh run view <id> --log-failed | tail -n 150`.
 

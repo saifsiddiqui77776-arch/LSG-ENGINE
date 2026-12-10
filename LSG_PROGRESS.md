@@ -6,8 +6,8 @@
 
 ## ABHI KAHAN HO
 
-- Abhi: **Phase 4.8 — property info + Modify undo hook ka code tayyar; CI baaki**. Property ka naam/category/tooltip/clamp annotation se aata hai; edit se pehle handler purana data record kar sakta hai.
-- Next kaam: **4.9 — final checks aur 1M objects ka GC stress test**, 4.8 CI pass hone ke baad. Poora undo/redo system Phase 11 mein hoga.
+- Abhi: **Phase 4.8 — property info + Modify undo hook poora; Host tests aur Android APK pass** (`32f343a`). Property ka naam/category/tooltip/clamp annotation se aata hai; edit se pehle handler purana data record kar sakta hai.
+- Next kaam: **4.9 — final checks aur 1M objects ka GC stress test**. Poora undo/redo system Phase 11 mein hoga.
 
 ---
 
@@ -36,7 +36,7 @@
 - 4.5 ✅ Incremental garbage collector — roots/strong links/outer marking, unused cycles ki safai, cancel/restart aur 12 regression tests
 - 4.6 ✅ Versioned binary save/load — 21 regression tests, Host tests aur Android APK CI green (`52ac495`)
 - 4.7 ✅ JSON save/load — 11 regression tests (truncated files aur array limits bhi); Host tests aur Android APK CI green (`843ee64`)
-- 4.8 🟡 Property info + Undo hook — 8 C++ aur 3 Python regression tests; CI baaki
+- 4.8 ✅ Property info + Undo hook — 8 C++ aur 3 Python regression tests; Host tests aur Android APK CI green (`32f343a`)
 - 4.9 ⬜ Final test (1M objects)
 
 ---
