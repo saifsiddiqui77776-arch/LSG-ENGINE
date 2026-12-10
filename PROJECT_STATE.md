@@ -1,6 +1,6 @@
 # LSG ENGINE — Project state
 
-**Current phase: 5 — platform layer and input, Batch A implemented; initial CI green (`d77dee2`).**
+**Current phase: 5 — platform layer and input, Batch A implemented; code CI green (`3921fe7`).**
 Work is on `feature/phase-5-input`, based on latest main `b502120`. Do not merge
 without the user's request. Stop after Batch A CI and phone-test instructions;
 Batch B (devices/services/mapping/system callbacks) remains unstarted.
@@ -8,10 +8,11 @@ Batch A adds `LSGPlatform`: window/surface snapshots, density/safe areas, raw
 multi-touch with pressure/tilt, all eight gesture types and a bitmap diagnostic
 overlay. Platform-independent gestures/window metrics have host tests.
 Phone/tablet/stylus validation is pending; see [test steps and matrix](Docs/Phase5InputValidation.md).
-Initial Batch A [Host tests, ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496373542)
-and [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496373551)
-passed for `d77dee2` (21 new platform/gesture tests). An Android follow-up discards
-packets predating lifecycle cancellation; follow-up CI remains to be checked.
+Batch A [Host tests, ASan/LSan and benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857103)
+and [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857286)
+passed for code commit `3921fe7` (21 new platform/gesture tests). Android discards
+packets predating lifecycle cancellation. Batch A is at the phone-test checkpoint;
+Phase 5 remains incomplete until hardware checks and Batch B are finished.
 **Phase 4 is complete** (`339dad6` CI/stress/sanitizers). Android foundation fix
 is merged into main as `b502120`; the user confirms the app runs landscape on
 the phone. Core startup log observation remains pending. Fixed signing secrets

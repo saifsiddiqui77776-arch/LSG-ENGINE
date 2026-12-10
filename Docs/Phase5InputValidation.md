@@ -43,8 +43,8 @@ No device operations or root/ADB/Shizuku were performed by the agent.
 | --- | --- |
 | Phase 4 foundation landscape launch | User confirmed; fix merged to main `b502120` |
 | Core startup log observation | Pending |
-| Initial Batch A Host tests and signed Android APK | Passed `d77dee2`: [Host](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496373542), [APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496373551); 21 new platform/gesture tests |
-| Android buffered-packet lifecycle guard | Follow-up CI pending |
+| Batch A Host tests and signed Android APK | Passed code commit `3921fe7`: [Host](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857103), [APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48496857286); 21 new platform/gesture tests; ASan/LSan and benchmarks also passed |
+| Android buffered-packet lifecycle guard | Included in `3921fe7`; CI passed, device validation pending |
 | Batch A phone gestures, DPI/safe areas, lifecycle | Pending user phone test |
 | Tablet / foldable / split-screen | Pending hardware test |
 | Stylus pressure / tilt | Pending compatible hardware test |

@@ -9,8 +9,10 @@ future RHI modules. Both host tests and the Android app link `LSGPlatform`.
   a recreated surface increments its generation. Metrics use physical pixels.
 - `FTouchFrame`: complete snapshot (up includes the lifted point), stable pointer
   IDs, monotonic seconds, raw pressure, tilt and orientation in radians, tool.
-  At most 16 contacts. Android replays historical move samples before current
-  samples. Missing pressure/tilt axes read as zero; no synthetic sensor values.
+  Capacity is 16 contacts in the independent API; the prebuilt GameActivity 3.0.5
+  Android adapter supplies at most 8 (its ABI default). Android replays historical
+  move samples before current samples. Missing pressure/tilt axes read as zero;
+  no synthetic sensor values.
 - `FGestureRecognizer`: accepts coordinates in dp; `Process`, `Tick`, `Cancel`
   return a bounded buffer valid until the next call. Consume it immediately.
   All APIs and diagnostic drawing run on the native game thread.
