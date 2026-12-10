@@ -1,7 +1,20 @@
 # Phase 6 validation
 
 Build exclusively on GitHub Actions. The phone is used for editing/pushing;
-the commands below describe acceptance checks, not locally executed builds.
+the checks below describe CI evidence and pending device acceptance.
+
+## Verified code
+
+Code `afa9d82` passed [Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48616222919)
+and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48616222903)
+on 2026-12-10. Host artifacts confirm 954 passing Core/RHI cases, one ASTC
+capability skip, two passing stress cases and two passing GLES overlay cases.
+All 20 Phase 6 cases ran; 19 passed and the hardware-dependent ASTC upload case
+skipped. Vulkan validation error assertions, 20 XCB recovery cycles, cache
+round-trip, queue/fence reuse and actual alias readback pass. Shader validation,
+object ASan/LSan and Release benchmarks are green. Android XML confirms 33
+passing tests with zero failures, errors or skips; CI also verifies debug-only
+validation and license packaging. The phone matrix remains pending.
 
 ## Automated scope
 

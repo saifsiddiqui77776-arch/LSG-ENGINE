@@ -48,3 +48,8 @@
 - Pipeline cache envelopes carry size, adapter/driver identity, ABI, validation mode, UUID and payload integrity; driver bytes remain opaque and files are replaced by rename. Unknown/corrupt files rebuild an empty cache.
 - RHI exposes graphics/transfer/compute submission queues. Phase 6 maps them to one ordered Vulkan graphics family; compute is advertised only when that family supports it. Queue/fence reuse and actual transient alias render/readback have Vulkan regressions.
 - Query depth attachment support and select D32, D24/S8 or D16 for the Android cube, avoiding an unsupported hard-coded depth format on Vulkan 1.1 hardware.
+
+## 6. Implementation result
+- The implementation above is complete and code `afa9d82` passed Host tests and Android APK on GitHub Actions. Evidence and the ASTC host capability skip are recorded in `Docs/Phase6Validation.md`.
+- Phase 6's physical acceptance target remains open: the phone must demonstrate sustained 60 FPS, zero validation errors and successful Android surface recovery. Phase 3 phone checks and Phase 5 hardware checks are retained.
+- Keep the verified follow-up PR open and unmerged; `PROJECT_STATE.md` records the continuation point. No Phase 7 work is included.
