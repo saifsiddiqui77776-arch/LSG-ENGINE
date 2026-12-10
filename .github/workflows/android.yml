@@ -3,8 +3,32 @@ on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      LSG_KEYSTORE_PATH: ${{ runner.temp }}/lsg-signing.p12
+      LSG_KEYSTORE_BASE64: ${{ secrets.LSG_KEYSTORE_BASE64 }}
+      LSG_KEYSTORE_PASSWORD: ${{ secrets.LSG_KEYSTORE_PASSWORD }}
+      LSG_KEY_ALIAS: ${{ secrets.LSG_KEY_ALIAS }}
+      LSG_KEY_PASSWORD: ${{ secrets.LSG_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+      - name: Validate signing secrets and decode keystore
+        shell: bash
+        run: |
+          for name in LSG_KEYSTORE_BASE64 LSG_KEYSTORE_PASSWORD LSG_KEY_ALIAS LSG_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing GitHub Secret: $name. See Docs/AndroidSigning.md"
+              exit 1
+            fi
+          done
+          umask 077
+          if ! printf '%s' "$LSG_KEYSTORE_BASE64" | base64 --decode > "$LSG_KEYSTORE_PATH"; then
+            echo "::error::LSG_KEYSTORE_BASE64 is not valid base64. See Docs/AndroidSigning.md"
+            exit 1
+          fi
+          if [[ ! -s "$LSG_KEYSTORE_PATH" ]]; then
+            echo "::error::Decoded signing keystore is empty."
+            exit 1
+          fi
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
@@ -14,3 +38,7 @@ jobs:
         with:
           name: lsg-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+      - name: Remove signing keystore
+        if: always()
+        shell: bash
+        run: rm -f -- "$LSG_KEYSTORE_PATH"

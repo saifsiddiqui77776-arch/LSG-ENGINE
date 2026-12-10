@@ -8,6 +8,7 @@
 
 - Abhi: **Phase 4.9 — 10 lakh objects ka GC stress test poora; Host tests, ASan/LSan, Release benchmarks aur Android APK pass** (`339dad6`). 5 lakh unreachable objects aur phir baaki 5 lakh ki safai, payloads, weak refs aur destructor counts verify hue.
 - Next kaam: **Phase 5 — platform aur input**. Asli phone par Core validation abhi bhi baaki; poora undo/redo Phase 11 mein hoga.
+- **Android foundation repair (`fix/android-foundation`)**: Core linking + startup log, fixed secret-based signing aur sensor landscape implement hue. Dono CI checks abhi pending; signing Secrets add karne ke [Termux steps](Docs/AndroidSigning.md). Phase 5 shuru nahi hua.
 
 ---
 
