@@ -226,9 +226,9 @@ class Phase5DeviceTest {
             assertTrue(edit.hasFocus())
             val now = SystemClock.uptimeMillis()
             assertTrue(activity.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN,
-                KeyEvent.KEYCODE_DEL)))
+                KeyEvent.KEYCODE_DEL, 0, 0, -1, 0, 0, InputDevice.SOURCE_KEYBOARD)))
             assertTrue(activity.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP,
-                KeyEvent.KEYCODE_DEL)))
+                KeyEvent.KEYCODE_DEL, 0, 0, -1, 0, 0, InputDevice.SOURCE_KEYBOARD)))
         }
         main { assertEquals("AB", editor().text.toString()) }
         main {
