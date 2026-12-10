@@ -1,6 +1,13 @@
 # LSG ENGINE — Project state
 
 **Current phase: 5 — Batch A/B implemented; code CI green, hardware validation pending.**
+Device validation continuation (2026-12-10): installed APK SHA-256 matches the
+CI artifact for `76f8d02` (same input implementation as `f1f0e96`). Agent observed
+60–61 FPS, drag end, ACTIVE 0, STALE 0 and Latin Backspace on RMX3785 / Android 15.
+Add a debug-only locked native snapshot and six physical-device instrumentation
+tests for gestures, Unicode/JNI, clipboard/Back/haptic requests, injected device
+mapping and 20 Home/resume/landscape cycles. CI builds the test APK; execution
+results are pending. Injected events do not certify tablet or physical peripherals.
 Device access checkpoint (2026-12-10): user authorized Shizuku testing;
 `rish -c 'id'` succeeded with `uid=2000(shell)`. Shell access is verified;
 app input, FPS, IME/layout and peripheral acceptance remain pending.

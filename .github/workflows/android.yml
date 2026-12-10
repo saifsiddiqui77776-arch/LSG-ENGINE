@@ -34,7 +34,7 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
-      - run: gradle testDebugUnitTest assembleDebug
+      - run: gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -44,6 +44,10 @@ jobs:
         with:
           name: lsg-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lsg-input-device-tests-apk
+          path: app/build/outputs/apk/androidTest/debug/*.apk
       - name: Remove signing keystore
         if: always()
         shell: bash

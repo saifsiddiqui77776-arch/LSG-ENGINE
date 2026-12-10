@@ -11,6 +11,7 @@
 
 #include "AndroidDeviceBridge.h"
 #include "AndroidInput.h"
+#include "DebugInputProbe.h"
 #include "Logging.h"
 
 extern "C" {
@@ -175,6 +176,9 @@ void handleCmd(android_app* app, int32_t cmd) {
 
 extern "C" void android_main(android_app* app) {
     Engine engine;
+#if defined(LSG_INPUT_DEVICE_TESTS)
+    ResetDebugInput();
+#endif
     SetAndroidDeviceLooper(app->looper);
     app->userData = &engine;
     app->onAppCmd = handleCmd;
@@ -223,6 +227,9 @@ extern "C" void android_main(android_app* app) {
             engine.input.Tick();
             renderFrame(engine);
         }
+#if defined(LSG_INPUT_DEVICE_TESTS)
+        PublishDebugInput(engine.input, engine.window, engine.fps);
+#endif
     }
 
     SetAndroidDeviceLooper(nullptr);

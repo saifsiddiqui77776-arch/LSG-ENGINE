@@ -8,6 +8,7 @@
 #include <cstdio>
 
 #include "AndroidMotionTime.h"
+#include "DebugInputProbe.h"
 #include "InputDiagnosticLayout.h"
 
 namespace {
@@ -43,6 +44,9 @@ void FAndroidInput::ProcessDevice(const FDeviceEvent& E) {
         return;
     }
     ++PlatformEventCount;
+#if defined(LSG_INPUT_DEVICE_TESTS)
+    RecordDebugDevice(E);
+#endif
     if (E.Kind == EInputKind::Memory) MemoryLevel = E.Code;
     if (E.Kind == EInputKind::Thermal) ThermalLevel = E.Code;
     if (E.Kind == EInputKind::Device && E.Code <= 0) Mapping.Cancel(E.Code < 0 ? -1 : E.Device);
@@ -75,6 +79,9 @@ void FAndroidInput::Record(const FGestureEvents& Events) {
     for (std::size_t I = 0; I < Events.Count; ++I) {
         for (std::size_t J = History.size() - 1; J > 0; --J) History[J] = History[J - 1];
         const auto& E = Events.Items[I];
+#if defined(LSG_INPUT_DEVICE_TESTS)
+        RecordDebugGesture(E);
+#endif
         ++GestureCount;
         std::snprintf(History[0].data(), History[0].size(), "%s %s DX %.0f DY %.0f S %.2f R %.2f",
                       FGestureRecognizer::Name(E.Type), FGestureRecognizer::PhaseName(E.Phase),

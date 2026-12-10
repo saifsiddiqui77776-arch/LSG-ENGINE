@@ -6,6 +6,8 @@
 
 ## ABHI KAHAN HO
 
+- Phone validation continue (2026-12-10): installed APK ka hash CI artifact `76f8d02` se match; agent ne RMX3785 / Android 15 par 60–61 FPS, drag end, ACTIVE 0, STALE 0 aur Latin Backspace observe kiya. 6 real-device instrumentation tests aur debug-only native snapshot add; CI build aur device suite result abhi pending. Tablet/physical peripherals ko injected events se pass nahi maana jayega.
+
 - Shizuku connection ✅ (2026-12-10): agent ne `rish -c 'id'` se `uid=2000(shell)` verify kiya. Yeh sirf shell access check hai; app touch/FPS, Backspace/layout aur peripheral tests abhi pending hain.
 
 - Phase 5 follow-up `f1f0e96`: soft Backspace routing, header/IME/footer layout aur confusing DEVICES label fix. API 28/35 ke 8 Android editable tests (zero failures/skips), 3 host layout regressions, Host/ASan/LSan/benchmarks aur signed APK green. Phone Backspace/layout retest pending; hardware pass claim nahi.
