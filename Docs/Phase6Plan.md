@@ -45,5 +45,6 @@
 - Render graph tracks state per physical alias slot, inserts write dependencies even without a layout change, rejects invalid/uninitialized/cyclic graphs and culls unused resource versions. Compatible resources share one VMA image/buffer across disjoint lifetimes.
 - Linux XCB WSI under Xvfb exercises the same swapchain implementation through acquire/submit/present, resize and 20 surface detach/recover cycles with synchronization validation enabled. It does not certify Android's compositor or driver.
 - Debug shell provides INPUT/CUBE switching. The `lsg.renderer=gles` intent extra explicitly selects the preserved GLES overlay; Phase 5 instrumentation selects this path.
-- Pipeline cache envelopes carry size, adapter identity, UUID and payload integrity, validate the driver's header, and replace files by rename. Unknown/corrupt files rebuild an empty cache.
+- Pipeline cache envelopes carry size, adapter/driver identity, ABI, validation mode, UUID and payload integrity; driver bytes remain opaque and files are replaced by rename. Unknown/corrupt files rebuild an empty cache.
 - RHI exposes graphics/transfer/compute submission queues. Phase 6 maps them to one ordered Vulkan graphics family; compute is advertised only when that family supports it. Queue/fence reuse and actual transient alias render/readback have Vulkan regressions.
+- Query depth attachment support and select D32, D24/S8 or D16 for the Android cube, avoiding an unsupported hard-coded depth format on Vulkan 1.1 hardware.

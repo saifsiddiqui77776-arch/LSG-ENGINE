@@ -54,7 +54,7 @@ bool FVulkanCubeApp::InitializeDeviceAndScene(ANativeWindow* Window,
         }
     }
 
-    if (!CubeRenderer.Initialize(*Device, Swapchain->GetFormat(), EPixelFormat::D32_SFLOAT)) {
+    if (!CubeRenderer.Initialize(*Device, Swapchain->GetFormat(), Device->GetCapabilities().PreferredDepthFormat)) {
         Shutdown();
         return false;
     }

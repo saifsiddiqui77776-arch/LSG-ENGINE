@@ -35,6 +35,7 @@ TEST(VulkanRHITests, DeviceCreationValidationAndCapabilities) {
     EXPECT_GE(Caps.ApiVersion, (1u << 22) | (1u << 12));
     EXPECT_TRUE(Caps.bSupportsPreRotation);
     EXPECT_TRUE(Caps.bValidationEnabled);
+    EXPECT_TRUE(IsDepthFormat(Caps.PreferredDepthFormat));
     EXPECT_EQ(Device->GetValidationErrorCount(), 0u);
     EXPECT_FALSE(Device->IsDeviceLost());
 }

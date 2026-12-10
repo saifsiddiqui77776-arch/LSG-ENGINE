@@ -24,6 +24,7 @@ struct FRHIDeviceCapabilities {
     uint32 TimestampValidBits = 0;
     uint32 MaxTextureDimension2D = 4096;
     uint32 MaxPushConstantsSize = 128;
+    EPixelFormat PreferredDepthFormat = EPixelFormat::D32_SFLOAT;
 };
 
 /** Top-level graphics device owning resources, queues, pipeline cache and swapchains. */

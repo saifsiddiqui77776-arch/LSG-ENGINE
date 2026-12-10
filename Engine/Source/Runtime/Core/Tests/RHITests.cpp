@@ -136,6 +136,8 @@ TEST(RHITypesTests, PixelFormatsAndASTCBlockSizes) {
 
     EXPECT_TRUE(IsDepthFormat(EPixelFormat::D24_UNORM_S8_UINT));
     EXPECT_TRUE(IsDepthFormat(EPixelFormat::D32_SFLOAT));
+    EXPECT_TRUE(IsDepthFormat(EPixelFormat::D16_UNORM));
+    EXPECT_EQ(ComputeImageDataSize(EPixelFormat::D16_UNORM, 16, 8), 256u);
     EXPECT_FALSE(IsDepthFormat(EPixelFormat::R8G8B8A8_UNORM));
 
     EXPECT_TRUE(IsSRGBFormat(EPixelFormat::ASTC_4x4_SRGB));

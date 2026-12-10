@@ -11,7 +11,7 @@
 namespace {
 
 constexpr uint32 kPipelineCacheMagic = 0x4347534Cu;  // "LSGC"
-constexpr uint32 kPipelineCacheVersion = 2u;
+constexpr uint32 kPipelineCacheVersion = 3u;
 constexpr uint64 kMaxPipelineCacheBytes = 64u * 1024u * 1024u;
 
 struct FPipelineCacheFileHeader {
@@ -19,6 +19,9 @@ struct FPipelineCacheFileHeader {
     uint32 Version = kPipelineCacheVersion;
     uint32 VendorId = 0;
     uint32 DeviceId = 0;
+    uint32 DriverVersion = 0;
+    uint32 PointerSize = sizeof(void*);
+    uint32 Validation = 0;
     uint8 PipelineCacheUUID[VK_UUID_SIZE] = {};
     uint32 DataSize = 0;
     uint32 DataHash = 0;
@@ -627,6 +630,17 @@ bool FVulkanDevice::SelectPhysicalDevice(bool bRequireSurfaceSupport) {
     Capabilities.bSupportsComputeQueue = (BestQueueProps.queueFlags & VK_QUEUE_COMPUTE_BIT) != 0;
     Capabilities.MaxTextureDimension2D = BestProps.limits.maxImageDimension2D;
     Capabilities.MaxPushConstantsSize = BestProps.limits.maxPushConstantsSize;
+    Capabilities.PreferredDepthFormat = EPixelFormat::Unknown;
+    for (const EPixelFormat Format : {EPixelFormat::D32_SFLOAT, EPixelFormat::D24_UNORM_S8_UINT,
+                                      EPixelFormat::D16_UNORM}) {
+        VkFormatProperties FormatProps{};
+        Vk.GetPhysicalDeviceFormatProperties(PhysicalDevice, ToVkFormat(Format), &FormatProps);
+        if ((FormatProps.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) != 0) {
+            Capabilities.PreferredDepthFormat = Format;
+            break;
+        }
+    }
+    if (Capabilities.PreferredDepthFormat == EPixelFormat::Unknown) return false;
     return true;
 }
 
@@ -1335,6 +1349,8 @@ bool FVulkanDevice::SavePipelineCache(const LString& FilePath) const {
     FPipelineCacheFileHeader Header;
     Header.VendorId = PhysicalProps.vendorID;
     Header.DeviceId = PhysicalProps.deviceID;
+    Header.DriverVersion = PhysicalProps.driverVersion;
+    Header.Validation = Capabilities.bValidationEnabled ? 1u : 0u;
     std::memcpy(Header.PipelineCacheUUID, PhysicalProps.pipelineCacheUUID, VK_UUID_SIZE);
     Header.DataSize = static_cast<uint32>(DataSize);
     if (Vk.GetPipelineCacheData(Device, PipelineCache, &DataSize,
@@ -1370,9 +1386,11 @@ bool FVulkanDevice::LoadPipelineCache(const LString& FilePath) {
     std::memcpy(&Header, FileBytes.GetData(), sizeof(Header));
     if (Header.Magic != kPipelineCacheMagic || Header.Version != kPipelineCacheVersion ||
         Header.VendorId != PhysicalProps.vendorID || Header.DeviceId != PhysicalProps.deviceID ||
+        Header.DriverVersion != PhysicalProps.driverVersion || Header.PointerSize != sizeof(void*) ||
+        Header.Validation != (Capabilities.bValidationEnabled ? 1u : 0u) ||
         std::memcmp(Header.PipelineCacheUUID, PhysicalProps.pipelineCacheUUID, VK_UUID_SIZE) != 0 ||
         static_cast<uint64>(FileBytes.Num()) != sizeof(Header) + Header.DataSize ||
-        Header.DataSize < sizeof(VkPipelineCacheHeaderVersionOne) ||
+        Header.DataSize == 0 ||
         Header.DataHash != CacheDataHash(FileBytes.GetData() + sizeof(Header), Header.DataSize)) {
         LOG(LogRHI, Warning,
             "Ignoring pipeline cache '%s': magic=%x version=%u vendor=%u/%u device=%u/%u "
@@ -1384,17 +1402,9 @@ bool FVulkanDevice::LoadPipelineCache(const LString& FilePath) {
             CacheDataHash(FileBytes.GetData() + sizeof(Header), FileBytes.Num() - sizeof(Header)));
         return false;
     }
-    VkPipelineCacheHeaderVersionOne DriverHeader{};
-    std::memcpy(&DriverHeader, FileBytes.GetData() + sizeof(Header), sizeof(DriverHeader));
-    if (DriverHeader.headerSize < sizeof(DriverHeader) || DriverHeader.headerSize > Header.DataSize ||
-        DriverHeader.headerVersion != VK_PIPELINE_CACHE_HEADER_VERSION_ONE ||
-        DriverHeader.vendorID != PhysicalProps.vendorID || DriverHeader.deviceID != PhysicalProps.deviceID ||
-        std::memcmp(DriverHeader.pipelineCacheUUID, PhysicalProps.pipelineCacheUUID, VK_UUID_SIZE) != 0) {
-        LOG(LogRHI, Warning, "Pipeline cache driver header incompatible: size=%u version=%u vendor=%u device=%u",
-            DriverHeader.headerSize, static_cast<uint32>(DriverHeader.headerVersion),
-            DriverHeader.vendorID, DriverHeader.deviceID);
-        return false;
-    }
+    // vkGetPipelineCacheData bytes are opaque and must be accepted back by the
+    // same implementation. Do not impose a vendor payload/header layout here:
+    // the envelope already verifies length, checksum, adapter, driver, ABI and layer mode.
 
     VkPipelineCacheCreateInfo CacheInfo{};
     CacheInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO;
@@ -1589,6 +1599,8 @@ VkFormat FVulkanDevice::ToVkFormat(EPixelFormat Format) {
             return VK_FORMAT_R32_SFLOAT;
         case EPixelFormat::D24_UNORM_S8_UINT:
             return VK_FORMAT_D24_UNORM_S8_UINT;
+        case EPixelFormat::D16_UNORM:
+            return VK_FORMAT_D16_UNORM;
         case EPixelFormat::D32_SFLOAT:
             return VK_FORMAT_D32_SFLOAT;
         case EPixelFormat::ASTC_4x4_UNORM:

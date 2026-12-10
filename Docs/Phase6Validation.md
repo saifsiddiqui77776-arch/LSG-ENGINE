@@ -19,7 +19,7 @@ Synchronization validation is enabled through `VK_EXT_validation_features`.
   at disjoint lifetimes and read each result into independent CPU buffers.
 - Build-time lit cube shaders, pipeline/descriptors/push constants, rendered
   pixels, pre-rotation and GPU timestamps; two frame slots over repeated submits.
-- Cache save/load, adapter/UUID checks, truncated headers and corrupt payloads.
+- Cache save/load, adapter/driver/ABI/layer/UUID checks, truncated envelopes and corrupt opaque payloads.
 - Real XCB swapchain acquire/submit/present plus resize and 20 explicit surface
   detach/restore cycles. Each cycle destroys and recreates `VkSurfaceKHR`, views,
   swapchain and synchronization. This covers the shared recovery path on Linux;

@@ -3,7 +3,8 @@
 FLogCategory LogRHI{"LogRHI", ELogVerbosity::Log};
 
 bool IsDepthFormat(EPixelFormat Format) {
-    return Format == EPixelFormat::D24_UNORM_S8_UINT || Format == EPixelFormat::D32_SFLOAT;
+    return Format == EPixelFormat::D16_UNORM || Format == EPixelFormat::D24_UNORM_S8_UINT ||
+           Format == EPixelFormat::D32_SFLOAT;
 }
 
 bool IsASTCFormat(EPixelFormat Format) {
@@ -59,6 +60,8 @@ void GetFormatBlockExtent(EPixelFormat Format, uint32& OutBlockWidth, uint32& Ou
 
 uint32 GetFormatBytesPerBlock(EPixelFormat Format) {
     switch (Format) {
+        case EPixelFormat::D16_UNORM:
+            return 2;
         case EPixelFormat::R8G8B8A8_UNORM:
         case EPixelFormat::R8G8B8A8_SRGB:
         case EPixelFormat::B8G8R8A8_UNORM:
