@@ -3,6 +3,18 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+def signingEnvironment = ['LSG_KEYSTORE_PATH', 'LSG_KEYSTORE_PASSWORD',
+                          'LSG_KEY_ALIAS', 'LSG_KEY_PASSWORD'].collectEntries {
+    [(it): System.getenv(it)]
+}
+def missingSigning = signingEnvironment.findAll { key, value -> !value }.keySet()
+if (!missingSigning.isEmpty()) {
+    throw new GradleException("Missing Android signing environment: ${missingSigning.join(', ')}. See Docs/AndroidSigning.md")
+}
+if (!file(signingEnvironment.LSG_KEYSTORE_PATH).isFile()) {
+    throw new GradleException('LSG_KEYSTORE_PATH must point to an existing keystore. See Docs/AndroidSigning.md')
+}
+
 android {
     namespace 'com.lsg.engine'
     compileSdk 35
@@ -19,6 +31,18 @@ android {
         }
     }
     buildFeatures { prefab true }
+    signingConfigs {
+        fixed {
+            storeFile file(signingEnvironment.LSG_KEYSTORE_PATH)
+            storePassword signingEnvironment.LSG_KEYSTORE_PASSWORD
+            keyAlias signingEnvironment.LSG_KEY_ALIAS
+            keyPassword signingEnvironment.LSG_KEY_PASSWORD
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.fixed }
+        release { signingConfig signingConfigs.fixed }
+    }
     externalNativeBuild {
         cmake { path file('src/main/cpp/CMakeLists.txt') }
     }

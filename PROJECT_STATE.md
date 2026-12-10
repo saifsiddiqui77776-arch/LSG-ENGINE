@@ -4,6 +4,11 @@
 Two-ring GC stress checks destruction, payloads, weak references and registry reuse at 1M objects.
 An integration test covers binary/JSON, metadata, modification capture and GC together; CI adds ASan/LSan.
 **Next: Phase 5 — platform layer and input.**
+Phase 5 has not started. Android foundation repairs are on `fix/android-foundation`:
+current `LSGCore` target linked with PIC and a Core startup log, fixed signing
+from required GitHub Secrets, and `sensorLandscape`. CI verification is pending;
+the repository had no signing secrets when this work began. See
+[Termux key creation and secret setup](Docs/AndroidSigning.md).
 
 ## Completed milestones
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
@@ -31,7 +36,8 @@ An integration test covers binary/JSON, metadata, modification capture and GC to
 - `LSGCoreBench`: Release benchmark executable; [benchmark log](Docs/BenchmarkLog.md).
 
 ## Build and verification
-Build only on GitHub Actions. `git push origin main` triggers both workflows.
+Build only on GitHub Actions. Pushes to any branch trigger both workflows;
+Android foundation repairs must stay on `fix/android-foundation`, not `main`.
 Commands below describe the runners; do not run them on the phone.
 
 - [Android APK](.github/workflows/android.yml): `gradle assembleDebug` → `lsg-debug-apk`.
@@ -55,7 +61,7 @@ Commands below describe the runners; do not run them on the phone.
 
 ## Known issues
 - Android still needs a launcher icon, SAF bridge, crash handler, splash and release build.
-- Phase 3 device validation is open: link `LSGCore` into the app, run tests and benchmarks on real arm64 hardware, then update the benchmark log.
+- Phase 3 device validation is open: observe the restored Core startup log, run tests and benchmarks on real arm64 hardware, then update the benchmark log.
 - Registry-owned object pointers expire on destruction; lifetime and path reads assume the game thread.
 - Native pointer properties resolve classes lazily. Call the generated module registration function to retain static archive registrations.
 - Weak references track lifetime on the game thread; soft references resolve a stored path in a supplied registry without loading assets or following renames.

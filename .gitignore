@@ -4,3 +4,8 @@ build/
 local.properties
 *.iml
 build-rel/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.keystore.base64
