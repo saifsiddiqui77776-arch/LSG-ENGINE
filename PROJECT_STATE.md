@@ -1,9 +1,9 @@
 # LSG ENGINE — Project state
 
-**Current phase: 4.6 — versioned binary save/load (implemented; CI validation pending).**
+**Current phase: 4.6 — versioned binary save/load (implemented; CI green for `52ac495`).**
 Portable binary archives save reflected values and complete registry snapshots with GUIDs, classes,
 outers and cyclic references. Loading stages the graph before adding it to the destination.
-**Next: 4.7 — JSON save/load**, after 4.6 CI passes. The 1M-object stress test remains in 4.9.
+**Next: 4.7 — JSON save/load.** The 1M-object stress test remains in 4.9.
 
 ## Completed milestones
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
@@ -17,7 +17,7 @@ outers and cyclic references. Loading stages the graph before adding it to the d
 - 4.3b: HeaderTool generates explicit per-module registration from annotated headers; both workflows passed for `4487ece`.
 - 4.4: class default objects and weak/soft references; both workflows passed for `804b810`.
 - 4.5: reflected reference traversal and registry-local incremental mark-and-sweep, with child-before-outer destruction and 12 GC regression tests.
-- 4.6: bounded little-endian readers/writers, tagged versioned object graphs, schema compatibility, staged load and atomic disk save; regression tests added, CI pending.
+- 4.6: bounded little-endian readers/writers, tagged versioned object graphs, schema compatibility, staged load and atomic disk save; 21 regression tests added. Host tests and Android APK passed for `52ac495`.
 
 ## Modules
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point.
@@ -40,6 +40,7 @@ Commands below describe the runners; do not run them on the phone.
   build-rel/Source/Runtime/Core/Benchmarks/LSGCoreBench --out=benchmark-log.md
   ```
   The Release benchmark log is uploaded as `benchmark-log-host`.
+- Phase 4.6 verification (`52ac495`): [Host tests, including Release benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48483018447) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48483018405) succeeded. Real-device Core validation remains open below.
 - Check: `gh run list --limit 3 --json status,conclusion,name`.
 - Failure log: `gh run view <id> --log-failed | tail -n 150`.
 
