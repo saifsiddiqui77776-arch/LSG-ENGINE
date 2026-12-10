@@ -65,8 +65,9 @@ for inspection and diffing; asset cooking/streaming and migration remain later w
 ## Bounds and verification
 
 `FArchiveLimits` applies to the JSON input/output and intermediate binary representation.
-Parsing accounts for nodes and decoded token/string storage before growing the tree, limits
-collection sizes, and bounds JSON envelope depth to `4 * MaxDepth + 8`. The binary bridge also
+Parsing accounts for nodes and decoded token/string storage as the tree grows and bounds
+JSON envelope depth to `4 * MaxDepth + 8`. Structural arrays such as GUIDs do not consume the
+reflected array-element limit. The binary bridge also
 enforces the original reflected nesting, property, array, string, object and decoded allocation
 limits. Parsing and binary staging have separate allocation budgets; they and the intermediate
 buffers coexist, so `MaxAllocationBytes` is not a total resident-memory cap. As with binary,

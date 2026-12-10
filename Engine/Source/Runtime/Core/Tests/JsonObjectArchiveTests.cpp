@@ -204,6 +204,23 @@ TEST(JsonObjectArchiveTests, StrictGrammarRejectsMalformedOrAmbiguousInput) {
     ExpectRejected(File() + " garbage");
     ExpectRejected(File("[]", ",\"name\":\"Duplicate\""));
     ExpectRejected(LString("{\"a\":\"\xc0\xaf\"}"));
+    const LString Valid = File();
+    for (int32 Length = 0; Length < Valid.Len(); ++Length) {
+        ExpectRejected(LString(*Valid, Length));
+    }
+    for (const auto& Replacement : {
+            std::pair<std::string, std::string>{"LSGJ", "OTHER"},
+            {"\"version\":1", "\"version\":2"},
+            {"LJsonNode", "UnknownClass"},
+            {"[1,2,3,4]", "[0,0,0,0]"},
+            {"\"outer\":0", "\"outer\":1"},
+            {"\"flags\":0", "\"flags\":4294967295"}}) {
+        std::string Changed(*Valid);
+        const auto Position = Changed.find(Replacement.first);
+        ASSERT_NE(Position, std::string::npos);
+        Changed.replace(Position, Replacement.first.size(), Replacement.second);
+        ExpectRejected(LString(Changed.c_str()));
+    }
 }
 
 TEST(JsonObjectArchiveTests, RejectsInvalidNumbersTypesReferencesAndDuplicateProperties) {
@@ -262,7 +279,7 @@ TEST(JsonObjectArchiveTests, LimitsBoundJsonParsingAndReflectedValues) {
     Limits = {}; Limits.MaxDepth = 0;
     ExpectRejected(File(), Limits);
     Limits = {}; Limits.MaxArrayElements = 2;
-    ExpectRejected(File(), Limits);
+    ExpectRejected(File("[" + Field("Data", "Struct:FJsonData", "[" + Field("Rows", "Array<Array<Int32>>", "[[1,2,3]]") + "]") + "]"), Limits);
     std::string Deep(280, '['); Deep += "0"; Deep += std::string(280, ']');
     ExpectRejected(LString(Deep.c_str()));
 }
@@ -295,4 +312,8 @@ TEST(JsonObjectArchiveTests, EmptyGraphClearsErrorsAndPreservesDestinationObject
     ASSERT_TRUE(FJsonObjectArchive::Load(Json, Destination, Error));
     EXPECT_TRUE(Error.IsEmpty());
     EXPECT_EQ(Destination.FindObject("Existing"), Existing);
+    FArchiveLimits Limits; Limits.MaxArrayElements = 0;
+    FObjectRegistry NoArrays;
+    // Structural JSON arrays (object records and GUID components) are not reflected arrays.
+    ASSERT_TRUE(FJsonObjectArchive::Load(File(), NoArrays, Error, Limits)) << *Error;
 }

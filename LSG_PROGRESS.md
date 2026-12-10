@@ -35,7 +35,7 @@
 - 4.4 ✅ Default objects, weak refs (object ki pehchaan) aur soft refs (path se lookup)
 - 4.5 ✅ Incremental garbage collector — roots/strong links/outer marking, unused cycles ki safai, cancel/restart aur 12 regression tests
 - 4.6 ✅ Versioned binary save/load — 21 regression tests, Host tests aur Android APK CI green (`52ac495`)
-- 4.7 🟡 JSON save/load — code + 11 regression tests tayyar; Host tests aur Android APK verification baaki
+- 4.7 🟡 JSON save/load — code + 11 regression tests tayyar (truncated files aur array limits bhi); Host tests aur Android APK verification baaki
 - 4.8 ⬜ Property info + Undo hook
 - 4.9 ⬜ Final test (1M objects)
 

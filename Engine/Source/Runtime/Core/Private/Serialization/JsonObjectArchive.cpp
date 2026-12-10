@@ -138,7 +138,6 @@ private:
                     if (!Seen.insert(Key).second || !Take(':')) { return Context.Fail("Duplicate JSON key or missing colon"); }
                     Out.Keys.push_back(std::move(Key));
                 }
-                if (Out.Values.size() >= Context.Limits.MaxArrayElements) { return Context.Fail("JSON collection limit exceeded"); }
                 if (!Value(Out.Values.emplace_back(), Depth + 1)) { return false; }
                 if (Take(End)) { return true; }
             } while (Take(','));
