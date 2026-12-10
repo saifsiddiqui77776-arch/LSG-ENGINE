@@ -6,9 +6,10 @@
 
 ## ABHI KAHAN HO
 
-- Abhi: **Phase 4.9 — 10 lakh objects ka GC stress test poora; Host tests, ASan/LSan, Release benchmarks aur Android APK pass** (`339dad6`). 5 lakh unreachable objects aur phir baaki 5 lakh ki safai, payloads, weak refs aur destructor counts verify hue.
-- Next kaam: **Phase 5 — platform aur input**. Asli phone par Core validation abhi bhi baaki; poora undo/redo Phase 11 mein hoga.
-- **Android foundation repair (`fix/android-foundation`)** ✅: Core linking + startup log, fixed secret-based signing aur sensor landscape implement hue. Core ke floating-point parsing ke liye NDK r29 pin hua. Secrets configured; [Host tests, ASan/LSan aur benchmarks](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48492583094) aur [signed Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48492583177) dono green (`c1ee7fc`). Key/Secrets ke [Termux steps](Docs/AndroidSigning.md). Phone par startup log/rotation dekhna baaki; Phase 5 shuru nahi hua.
+- Abhi: **Phase 5 — Batch A** 🟡 `feature/phase-5-input` par implement; CI check pending. Window/surface, DPI/safe areas, pressure/tilt touch stream, gestures aur simple bitmap debug overlay. Phone test pending.
+- Batch A ke CI ke baad rukna hai; **Batch B abhi shuru nahi hua**. User bole bina merge nahi karna.
+- **Phase 4 complete** ✅: object model, reflection, serialization aur 10 lakh objects ka stress test; CI/ASan/LSan green (`339dad6`).
+- **Android foundation fix main mein merge ho gaya (`b502120`)** ✅. App phone par landscape mein chal rahi hai (user confirmed). **Startup log check abhi pending hai**. Signing configured; NDK r29 pinned. [Phone test steps aur hardware pending list](Docs/Phase5InputValidation.md).
 
 ---
 
@@ -17,6 +18,7 @@
 **Phase 1 — Repo aur docs** ✅ (`.clang-tidy` aur risk register bhi aa gaye)
 **Phase 2 — Android app (blue screen + FPS)** ✅ (3 kaam baaki, neeche dekho)
 **Phase 3 — Core library** ✅ (3.1 se 3.12 + benchmark sab ho gaya)
+**Phase 4 — Objects aur reflection** ✅ (4.1–4.9; CI/stress/sanitizers green)
 
 ## 🟡 KAAM BAAKI WALE
 
@@ -28,7 +30,7 @@
 **Phase 3** baaki:
 - 3.13 tests aur benchmark asli phone par chalana
 
-**Phase 4 — Objects aur reflection** 🟡
+**Phase 4 — Completed steps** ✅
 - 4.1 ✅ LObject, registry
 - 4.2 ✅ LClass, LStruct, LEnum aur properties
 - 4.3a ✅ Native reflection macros, GetClass aur Cast
@@ -40,13 +42,18 @@
 - 4.8 ✅ Property info + Undo hook — 8 C++ aur 3 Python regression tests; Host tests aur Android APK CI green (`32f343a`)
 - 4.9 ✅ Final test — 1M objects ke do rings, payload/destructor/weak-reference checks aur binary/JSON/metadata/Modify/GC integration; Host CTest, ASan/LSan aur Android APK CI green (`339dad6`)
 
+**Phase 5 — Platform aur input** 🟡
+- Batch A 🟡: surface lifecycle, DPI/safe areas, raw multi-touch pressure/tilt, tap/double-tap/long-press/drag/pinch/rotate/2–3 finger swipe; debug shapes/bitmap text; host tests added. CI aur phone check pending.
+- Batch B ⬜: keyboard/mouse/gamepad/hover, IME composition, clipboard/haptics/back, actions/axes/contexts, memory/thermal callbacks.
+- Tablet, stylus, OTG/Bluetooth aur gamepad hardware checks **pending**, done nahi.
+- Core startup log observation **pending**; Phase 3 device tests/benchmarks bhi pending.
+
 ---
 
 ## ⬜ ABHI SHURU NAHI HUA
 
 **Foundation (pehle yeh karna hai)**
 
-- Phase 5 — Touch, keyboard, gamepad input (5.1–5.6)
 - Phase 6 — Vulkan graphics base (6.1–6.7)
 - Phase 7 — GLES backup + shaders (7.1–7.5)
 - Phase 8 — UI toolkit LSlate (8.1–8.9)

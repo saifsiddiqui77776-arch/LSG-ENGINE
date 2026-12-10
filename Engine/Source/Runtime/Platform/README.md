@@ -1,0 +1,45 @@
+# LSGPlatform — Phase 5, Batch A
+
+Allocation-free, platform-independent window metrics and touch recognition.
+Android glue lives in `app/src/main/cpp/AndroidInput.*`; no dependency on Slate or
+future RHI modules. Both host tests and the Android app link `LSGPlatform`.
+
+- `FPlatformWindow`: borrowed surface handle, generation, size, density, safe
+  insets and focus/resume state. Destroying a surface invalidates the handle;
+  a recreated surface increments its generation. Metrics use physical pixels.
+- `FTouchFrame`: complete snapshot (up includes the lifted point), stable pointer
+  IDs, monotonic seconds, raw pressure, tilt and orientation in radians, tool.
+  At most 16 contacts. Android replays historical move samples before current
+  samples. Missing pressure/tilt axes read as zero; no synthetic sensor values.
+- `FGestureRecognizer`: accepts coordinates in dp; `Process`, `Tick`, `Cancel`
+  return a bounded buffer valid until the next call. Consume it immediately.
+  All APIs and diagnostic drawing run on the native game thread.
+
+`FGestureSettings` exposes dp/time thresholds. Tap emits immediately; a nearby
+second tap emits DoubleTap in addition to the first Tap. LongPress begins after
+0.5 seconds without needing a move event and ends on lift. Drag begins after
+12 dp. Pinch and Rotate may coexist. Swipes require every finger to move at
+least 40 dp in a coherent direction; they can coexist with pinch/rotate.
+Changing the finger cohort ends continuous gestures and resets their anchors.
+A contact left after a multi-touch sequence cannot become a single-finger
+tap/drag/hold until all contacts lift. Cancel clears tap history and all holds.
+Drag/swipe displacement, scale and rotation in Begin/Update are cumulative from
+the current cohort anchor; End/Cancel are lifecycle notifications.
+
+Android supplies density from `AConfiguration` and combines cutout, system-bar,
+mandatory-navigation-gesture and waterfall insets by per-edge maximum. Touch
+coordinates remain surface-relative even inside an inset. Safe areas affect
+diagnostic layout only. Resize/density changes, focus loss, pause and surface
+loss cancel recognition; input received while inactive is discarded. EGL
+swap failures invalidate the surface until Android provides a new window.
+
+The original 5x7 bitmap alphabet and scissored shapes are temporary diagnostics.
+The overlay shows surface generation, DPI, safe-area border, FPS, active touch
+markers/IDs, last raw packet with pressure/tilt/orientation/tool, event counts
+and the eight most recent gesture events. History is bounded and can roll over
+during continuous motion; sensor values remain visible after lift.
+
+Host coverage lives in `Core/Tests/PlatformInputTests.cpp`, manually registered.
+See [phone validation](../../../../Docs/Phase5InputValidation.md). Batch B
+(keyboard/mouse/gamepad/hover, IME, clipboard/haptics/back, mapping, memory and
+thermal notifications) is deliberately pending at the Batch A checkpoint.

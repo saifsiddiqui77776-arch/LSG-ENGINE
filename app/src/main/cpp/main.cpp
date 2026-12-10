@@ -1,15 +1,16 @@
-// LSG ENGINE - Phase 2: EGL/GLES3 clear screen + FPS counter (7-segment, no shaders).
+// LSG ENGINE - Android surface lifecycle and temporary Phase 5 input diagnostics.
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
 #include <android/log.h>
 #include <game-activity/native_app_glue/android_native_app_glue.h>
 
-#include "Logging.h"
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+
+#include "AndroidInput.h"
+#include "Logging.h"
 
 extern "C" {
 #include <game-activity/native_app_glue/android_native_app_glue.c>
@@ -23,10 +24,12 @@ namespace {
 using Clock = std::chrono::steady_clock;
 
 struct Engine {
+    ~Engine();
+    FPlatformWindow window;
+    FAndroidInput input;
     EGLDisplay display = EGL_NO_DISPLAY;
     EGLSurface surface = EGL_NO_SURFACE;
     EGLContext context = EGL_NO_CONTEXT;
-    bool paused = false;
     int fps = 0;
     int frames = 0;
     Clock::time_point start = Clock::now();
@@ -34,6 +37,8 @@ struct Engine {
 };
 
 void termEgl(Engine& e) {
+    e.input.Cancel();
+    e.window.Detach();
     if (e.display != EGL_NO_DISPLAY) {
         eglMakeCurrent(e.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
         if (e.context != EGL_NO_CONTEXT) eglDestroyContext(e.display, e.context);
@@ -45,13 +50,24 @@ void termEgl(Engine& e) {
     e.context = EGL_NO_CONTEXT;
 }
 
+Engine::~Engine() { termEgl(*this); }
+
 bool initEgl(Engine& e, ANativeWindow* window) {
     termEgl(e);
     e.display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (e.display == EGL_NO_DISPLAY || !eglInitialize(e.display, nullptr, nullptr)) return false;
 
-    const EGLint cfgAttr[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-                              EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_NONE};
+    const EGLint cfgAttr[] = {EGL_RENDERABLE_TYPE,
+                              EGL_OPENGL_ES3_BIT,
+                              EGL_SURFACE_TYPE,
+                              EGL_WINDOW_BIT,
+                              EGL_RED_SIZE,
+                              8,
+                              EGL_GREEN_SIZE,
+                              8,
+                              EGL_BLUE_SIZE,
+                              8,
+                              EGL_NONE};
     EGLConfig cfg = nullptr;
     EGLint num = 0;
     if (!eglChooseConfig(e.display, cfgAttr, &cfg, 1, &num) || num < 1) return false;
@@ -63,52 +79,38 @@ bool initEgl(Engine& e, ANativeWindow* window) {
     if (!eglMakeCurrent(e.display, e.surface, e.surface, e.context)) return false;
 
     eglSwapInterval(e.display, 1);
+    e.window.Attach(window);
     LSG_LOGI("GL renderer: %s | %s", reinterpret_cast<const char*>(glGetString(GL_RENDERER)),
-         reinterpret_cast<const char*>(glGetString(GL_VERSION)));
+             reinterpret_cast<const char*>(glGetString(GL_VERSION)));
     return true;
 }
 
-void fillRect(int x, int y, int w, int h, float c) {
-    glScissor(x, y, w, h);
-    glClearColor(c, c, c, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
-}
-
-// Segments: a=top b=upper-right c=lower-right d=bottom e=lower-left f=upper-left g=middle
-void drawDigit(int d, int x, int y, int u) {
-    constexpr std::uint8_t kSeg[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
-    const std::uint8_t m = kSeg[d];
-    if (m & 0x01) fillRect(x, y + 8 * u, 5 * u, u, 1.0f);
-    if (m & 0x02) fillRect(x + 4 * u, y + 4 * u, u, 5 * u, 1.0f);
-    if (m & 0x04) fillRect(x + 4 * u, y, u, 5 * u, 1.0f);
-    if (m & 0x08) fillRect(x, y, 5 * u, u, 1.0f);
-    if (m & 0x10) fillRect(x, y, u, 5 * u, 1.0f);
-    if (m & 0x20) fillRect(x, y + 4 * u, u, 5 * u, 1.0f);
-    if (m & 0x40) fillRect(x, y + 4 * u, 5 * u, u, 1.0f);
-}
-
-void drawFps(int fps, int w, int h) {
-    const int u = std::max(3, std::min(w, h) / 80);
-    int digits[3];
-    int count = 0;
-    int v = std::min(fps, 999);
-    do {
-        digits[count++] = v % 10;
-        v /= 10;
-    } while (v > 0);
-
-    const int x0 = 4 * u;
-    const int y0 = 4 * u;
-    fillRect(x0, y0, (count * 6 + 1) * u, 11 * u, 0.0f);
-    for (int i = 0; i < count; ++i) {
-        drawDigit(digits[count - 1 - i], x0 + u + i * 6 * u, y0 + u, u);
-    }
-}
-
-void renderFrame(Engine& e) {
+void updateMetrics(Engine& e, android_app* app) {
     EGLint w = 0, h = 0;
     eglQuerySurface(e.display, e.surface, EGL_WIDTH, &w);
     eglQuerySurface(e.display, e.surface, EGL_HEIGHT, &h);
+    const int density = AConfiguration_getDensity(app->config);
+    const float scale = density > 0 && density < ACONFIGURATION_DENSITY_ANY
+                            ? static_cast<float>(density) / 160.0f
+                            : 1.0f;
+    FSafeInsets safe;
+    for (const auto type :
+         {GAMECOMMON_INSETS_TYPE_DISPLAY_CUTOUT, GAMECOMMON_INSETS_TYPE_SYSTEM_BARS,
+          GAMECOMMON_INSETS_TYPE_MANDATORY_SYSTEM_GESTURES, GAMECOMMON_INSETS_TYPE_WATERFALL}) {
+        ARect insets{};
+        GameActivity_getWindowInsets(app->activity, type, &insets);
+        safe.Left = std::max(safe.Left, insets.left);
+        safe.Top = std::max(safe.Top, insets.top);
+        safe.Right = std::max(safe.Right, insets.right);
+        safe.Bottom = std::max(safe.Bottom, insets.bottom);
+    }
+    if (e.window.Width != w || e.window.Height != h || e.window.Density != scale) e.input.Cancel();
+    e.window.SetMetrics(w, h, scale, safe);
+}
+
+void renderFrame(Engine& e) {
+    const int w = e.window.Width;
+    const int h = e.window.Height;
     glViewport(0, 0, w, h);
 
     const float t = std::chrono::duration<float>(Clock::now() - e.start).count();
@@ -117,11 +119,12 @@ void renderFrame(Engine& e) {
                  0.60f + 0.20f * std::sin(t * 0.5f), 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    glEnable(GL_SCISSOR_TEST);
-    drawFps(e.fps, w, h);
-    glDisable(GL_SCISSOR_TEST);
+    e.input.Draw(e.window, e.fps);
 
-    eglSwapBuffers(e.display, e.surface);
+    if (!eglSwapBuffers(e.display, e.surface)) {
+        LSG_LOGE("EGL swap failed: 0x%x", eglGetError());
+        termEgl(e);
+    }
 
     ++e.frames;
     const auto now = Clock::now();
@@ -146,10 +149,18 @@ void handleCmd(android_app* app, int32_t cmd) {
             termEgl(*e);
             break;
         case APP_CMD_PAUSE:
-            e->paused = true;
+            e->window.bResumed = false;
+            e->input.Cancel();
             break;
         case APP_CMD_RESUME:
-            e->paused = false;
+            e->window.bResumed = true;
+            break;
+        case APP_CMD_GAINED_FOCUS:
+            e->window.bFocused = true;
+            break;
+        case APP_CMD_LOST_FOCUS:
+            e->window.bFocused = false;
+            e->input.Cancel();
             break;
         default:
             break;
@@ -162,12 +173,18 @@ extern "C" void android_main(android_app* app) {
     Engine engine;
     app->userData = &engine;
     app->onAppCmd = handleCmd;
+    FAndroidInput::EnableAxes();
+    android_app_set_motion_event_filter(app, [](const GameActivityMotionEvent* event) {
+        return (event->source & AINPUT_SOURCE_TOUCHSCREEN) == AINPUT_SOURCE_TOUCHSCREEN ||
+               (event->source & AINPUT_SOURCE_STYLUS) == AINPUT_SOURCE_STYLUS;
+    });
     LSG_LOGI("android_main started");
     LOG(LogCore, Display, "LSGCore successfully linked with Android application");
 
     while (!app->destroyRequested) {
         for (;;) {
-            const bool canRender = engine.surface != EGL_NO_SURFACE && !engine.paused;
+            const bool canRender = engine.surface != EGL_NO_SURFACE && engine.window.bResumed &&
+                                   engine.window.bFocused;
             int events = 0;
             android_poll_source* source = nullptr;
             const int id = ALooper_pollOnce(canRender ? 0 : -1, nullptr, &events,
@@ -177,15 +194,23 @@ extern "C" void android_main(android_app* app) {
             if (app->destroyRequested) break;
         }
 
+        const bool active =
+            engine.surface != EGL_NO_SURFACE && engine.window.bResumed && engine.window.bFocused;
+        if (active) updateMetrics(engine, app);
         android_input_buffer* ib = android_app_swap_input_buffers(app);
         if (ib != nullptr) {
+            if (active && !app->destroyRequested)
+                for (std::uint64_t i = 0; i < ib->motionEventsCount; ++i)
+                    engine.input.Process(ib->motionEvents[i], engine.window);
             android_app_clear_motion_events(ib);
             android_app_clear_key_events(ib);
         }
 
-        if (engine.surface != EGL_NO_SURFACE && !engine.paused) renderFrame(engine);
+        if (!app->destroyRequested && engine.window.CanRender()) {
+            engine.input.Tick();
+            renderFrame(engine);
+        }
     }
 
-    termEgl(engine);
     LSG_LOGI("android_main finished");
 }
