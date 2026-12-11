@@ -83,6 +83,11 @@ Rounded clips use a real D24/S8 stencil mask and analytic coverage edges.
 Instance draws use 64-quad, 10 KiB uniform-buffer chunks, below the GLES minimum
 16 KiB block size; vertex-stage storage buffers are not required. Batch splitting
 preserves painter order and rounded stencil masks across chunk boundaries.
+Glyphs use FreeType's normal rasterizer followed by bitmap-to-SDF conversion,
+preserving intersecting contours without outline-overlap subdivision.
+Quad parameters pass from the vertex stage as flat varyings; the fragment stage
+only binds the atlas. Retired instance-buffer capacity and descriptor sets are
+reused across frames, growing only when the visible instance count requires it.
 `FSlateRenderer::Prepare` uploads changed atlas pages and instance data. Initialize,
 Prepare and Draw use only IRHIDevice/IRHICommandList. Wait the previous submission
 fence before reusing the renderer, atlas reset or destruction. The Android

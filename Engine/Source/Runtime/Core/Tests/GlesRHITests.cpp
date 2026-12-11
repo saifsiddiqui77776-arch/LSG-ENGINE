@@ -135,15 +135,32 @@ TEST(SlateGpu, VulkanAndGlesMatchMultilingualTextRoundedClipsAndPainterOrder) {
         auto Target = Device.CreateTexture({512, 256, 1, EPixelFormat::R8G8B8A8_UNORM, ETextureUsage::ColorAttachment | ETextureUsage::TransferSrc, "SlateGolden"});
         auto Readback = Device.CreateBuffer({512 * 256 * 4, EBufferUsage::TransferDst, true, "SlateGoldenReadback"});
         auto Commands = Device.CreateCommandList(); auto Fence = Device.CreateFence();
-        if (!Target || !Readback || !Commands || !Fence || !Commands->Begin() || !Renderer.Prepare(Device, *Commands, Data, Text)) return false;
-        FRHIBarrier Barrier{Target.get(), nullptr, EResourceState::Undefined, EResourceState::ColorAttachment}; Commands->ResourceBarrier(&Barrier, 1);
-        Renderer.Draw(*Commands, Target.get(), Data); Barrier.Before = EResourceState::ColorAttachment; Barrier.After = EResourceState::TransferSrc; Commands->ResourceBarrier(&Barrier, 1);
-        Commands->CopyTextureToBuffer(Target.get(), Readback.get());
-        if (!Commands->End() || !Device.Submit(Commands.get(), Fence.get()) || !Fence->Wait()) return false;
-        auto* Bytes = static_cast<const uint8*>(Readback->Map()); if (!Bytes) return false;
-        Pixels.resize(512 * 256 * 4);
-        for (unsigned Y = 0; Y < 256; ++Y) std::memcpy(Pixels.data() + Y * 512 * 4, Bytes + (Device.GetBackend() == ERHIBackend::GLES ? 255 - Y : Y) * 512 * 4, 512 * 4);
-        Readback->Unmap(); return Device.GetValidationErrorCount() == 0;
+        if (!Target || !Readback || !Commands || !Fence) return false;
+        // Exercise retired capacity reuse, growth and descriptor rebinding with
+        // actual pixels; the last frame must still match the original image.
+        FDrawElement Fill; Fill.Bounds = Fill.Clip = Clip; Fill.Color = {0, 1, 0, 1};
+        const auto Small = Batcher.Build({Fill}, Text);
+        FDrawList Expanded = Draw;
+        Expanded.insert(Expanded.end(), Data.Instances.size(), Fill);
+        const auto Large = Batcher.Build(Expanded, Text);
+        unsigned Frame = 0;
+        for (const auto* Batch : {&Data, &Small, &Large, &Data}) {
+            if (!Commands->Begin() || !Renderer.Prepare(Device, *Commands, *Batch, Text)) return false;
+            FRHIBarrier Barrier{Target.get(), nullptr, Frame == 0 ? EResourceState::Undefined : EResourceState::TransferSrc, EResourceState::ColorAttachment}; Commands->ResourceBarrier(&Barrier, 1);
+            Renderer.Draw(*Commands, Target.get(), *Batch); Barrier.Before = EResourceState::ColorAttachment; Barrier.After = EResourceState::TransferSrc; Commands->ResourceBarrier(&Barrier, 1);
+            Commands->CopyTextureToBuffer(Target.get(), Readback.get()); Fence->Reset();
+            if (!Commands->End() || !Device.Submit(Commands.get(), Fence.get()) || !Fence->Wait()) return false;
+            auto* Bytes = static_cast<const uint8*>(Readback->Map()); if (!Bytes) return false;
+            Pixels.resize(512 * 256 * 4);
+            for (unsigned Y = 0; Y < 256; ++Y) std::memcpy(Pixels.data() + Y * 512 * 4, Bytes + (Device.GetBackend() == ERHIBackend::GLES ? 255 - Y : Y) * 512 * 4, 512 * 4);
+            Readback->Unmap();
+            if (Frame == 1 || Frame == 2) {
+                EXPECT_EQ(Pixels[(128 * 512 + 256) * 4], 0);
+                EXPECT_EQ(Pixels[(128 * 512 + 256) * 4 + 1], 255);
+            }
+            ++Frame;
+        }
+        return Device.GetValidationErrorCount() == 0;
     };
     FVulkanRHICreateInfo Info; Info.bEnableValidation = true; Info.bRequireSurfaceSupport = false;
     auto Vulkan = CreateVulkanRHIDevice(Info); ASSERT_NE(Vulkan, nullptr);

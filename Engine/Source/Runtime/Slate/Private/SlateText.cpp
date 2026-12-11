@@ -65,9 +65,7 @@ struct FSlateText::FImpl {
 FSlateText::FSlateText(unsigned InAtlasSize, unsigned InMaxPages) : Impl(std::make_unique<FImpl>()) {
     Impl->PageSize = std::clamp(InAtlasSize, 64u, AtlasSize); Impl->PageLimit = std::clamp(InMaxPages, 1u, MaxPages);
     if (!FT_Init_FreeType(&Impl->Library)) {
-        unsigned Value = Spread; FT_Property_Set(Impl->Library, "sdf", "spread", &Value);
-        // Variable-font outlines can contain intersecting contours (e.g. Inter t/A).
-        FT_Bool bOverlaps = 1; FT_Property_Set(Impl->Library, "sdf", "overlaps", &bOverlaps);
+        unsigned Value = Spread; FT_Property_Set(Impl->Library, "bsdf", "spread", &Value);
     }
 }
 FSlateText::~FSlateText() { Impl->Check(); if (ActiveText == this) ActiveText = nullptr; }
@@ -185,7 +183,11 @@ FAtlasGlyph FSlateText::GetGlyph(std::uint32_t Face, std::uint32_t Glyph) {
     FAtlasGlyph Result;
     if (Face >= Impl->Fonts.size()) return Result;
     auto Font = Impl->Fonts[Face]->Face;
-    if (FT_Load_Glyph(Font, Glyph, FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP) || FT_Render_Glyph(Font->glyph, FT_RENDER_MODE_SDF)) return Result;
+    // Rasterize the nonzero fill first, then generate a distance field from it.
+    // This handles intersecting contours without FreeType's unsafe outline-overlap path.
+    if (FT_Load_Glyph(Font, Glyph, FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP) ||
+        FT_Render_Glyph(Font->glyph, FT_RENDER_MODE_NORMAL) ||
+        FT_Render_Glyph(Font->glyph, FT_RENDER_MODE_SDF)) return Result;
     const auto& Bitmap = Font->glyph->bitmap;
     const unsigned W = Bitmap.width, H = Bitmap.rows;
     const unsigned Size = Impl->PageSize;

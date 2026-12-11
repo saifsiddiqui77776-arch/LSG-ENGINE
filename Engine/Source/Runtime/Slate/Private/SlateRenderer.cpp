@@ -19,7 +19,7 @@ bool FSlateRenderer::Initialize(IRHIDevice& D, EPixelFormat Format) {
     if (!Shader.IsValid()) { LOG(LogRHI, Error, "Slate shader: %s", Shader.Error.c_str()); return false; }
     bGles = D.GetBackend() == ERHIBackend::GLES; Owner = &D;
     Vertex = Stage(D, Shader.Vertex, EShaderStage::Vertex); Fragment = Stage(D, Shader.Fragment, EShaderStage::Fragment);
-    FRHIDescriptorSetLayoutDesc Sets; Sets.Bindings.Add({0, EDescriptorType::UniformBuffer, EShaderStageFlags::AllGraphics, 1}); Sets.Bindings.Add({1, EDescriptorType::CombinedImageSampler, EShaderStageFlags::Fragment, 1});
+    FRHIDescriptorSetLayoutDesc Sets; Sets.Bindings.Add({0, EDescriptorType::UniformBuffer, EShaderStageFlags::Vertex, 1}); Sets.Bindings.Add({1, EDescriptorType::CombinedImageSampler, EShaderStageFlags::Fragment, 1});
     SetLayout = D.CreateDescriptorSetLayout(Sets);
     if (!Vertex || !Fragment || !SetLayout) return false;
     FRHIPipelineLayoutDesc L; L.SetLayouts.Add(SetLayout.get()); L.PushConstants.Add({EShaderStageFlags::Vertex, 0, 32}); Layout = D.CreatePipelineLayout(L);
@@ -38,7 +38,8 @@ bool FSlateRenderer::Prepare(IRHIDevice& D, IRHICommandList& Commands, const FSl
     constexpr std::size_t ChunkBytes = InstancesPerChunk * sizeof(FSlateInstance);
     static_assert(sizeof(FSlateInstance) == 160 && ChunkBytes <= 16384 && ChunkBytes % 256 == 0);
     const auto Chunks = std::max<std::size_t>(1, (Data.Instances.size() + InstancesPerChunk - 1) / InstancesPerChunk);
-    Instances = D.CreateBuffer({Chunks * ChunkBytes, EBufferUsage::Uniform, true, "SlateInstances"});
+    const bool bNewInstances = !Instances || Instances->GetSize() < Chunks * ChunkBytes;
+    if (bNewInstances) Instances = D.CreateBuffer({Chunks * ChunkBytes, EBufferUsage::Uniform, true, "SlateInstances"});
     if (!Instances || (!Data.Instances.empty() && !Instances->Update(Data.Instances.data(), Data.Instances.size() * sizeof(FSlateInstance)))) return false;
     const auto Upload = [&](FPage& Page, const std::vector<std::uint8_t>& Pixels, unsigned Size, std::uint64_t Revision) {
         const bool bNew = !Page.Texture || Page.Texture->GetWidth() != Size;
@@ -50,12 +51,14 @@ bool FSlateRenderer::Prepare(IRHIDevice& D, IRHICommandList& Commands, const FSl
             FRHIBarrier B{Page.Texture.get(), nullptr, bNew ? EResourceState::Undefined : EResourceState::ShaderRead, EResourceState::TransferDst}; Commands.ResourceBarrier(&B, 1);
             Commands.CopyBufferToTexture(Page.Upload.get(), Page.Texture.get()); B.Before = EResourceState::TransferDst; B.After = EResourceState::ShaderRead; Commands.ResourceBarrier(&B, 1); Page.Revision = Revision;
         }
-        Page.Sets.clear(); Page.Sets.reserve(Chunks);
+        Page.Sets.resize(Chunks);
         for (std::size_t Chunk = 0; Chunk < Chunks; ++Chunk) {
-            auto Set = D.CreateDescriptorSet(SetLayout.get()); if (!Set) return false;
+            const bool bNewSet = !Page.Sets[Chunk];
+            if (bNewSet) Page.Sets[Chunk] = D.CreateDescriptorSet(SetLayout.get());
+            if (!Page.Sets[Chunk]) return false;
+            if (!bNew && !bNewInstances && !bNewSet) continue;
             FRHIDescriptorWrite W[2]; W[0].Binding = 0; W[0].Type = EDescriptorType::UniformBuffer; W[0].Buffer = Instances.get(); W[0].BufferOffset = Chunk * ChunkBytes; W[0].BufferRange = ChunkBytes;
-            W[1].Binding = 1; W[1].Type = EDescriptorType::CombinedImageSampler; W[1].Texture = Page.Texture.get(); W[1].Sampler = Sampler.get(); D.UpdateDescriptorSet(Set.get(), W, 2);
-            Page.Sets.push_back(std::move(Set));
+            W[1].Binding = 1; W[1].Type = EDescriptorType::CombinedImageSampler; W[1].Texture = Page.Texture.get(); W[1].Sampler = Sampler.get(); D.UpdateDescriptorSet(Page.Sets[Chunk].get(), W, 2);
         }
         return true;
     };

@@ -3,6 +3,14 @@
 Work is in progress on `feature/phase-9-slate-rendering`, stacked on Phase 8
 `feature/phase-8-lslate`. Phase 8 PR #16 remains open. No Phase 9 pass is claimed.
 
+Completion continuation: `fba8767` Android packaging succeeds, but ASan finds a
+heap-use-after-free in pinned FreeType's outline-overlap SDF subdivision. Use
+FreeType's documented bitmap-to-SDF path (normal rasterization followed by SDF)
+to preserve filled intersections without that path. Existing intersection,
+normal-weight, atlas and multilingual GPU checks exercise the replacement.
+The buffer/descriptor reuse and flat-varying optimization are included in the
+same final CI/device retest; scrolling thresholds remain unchanged.
+
 Completion review separates the 16/20/40 px icon atlas bands and checks every
 cell against all other sizes for overlap and atlas bounds. Implementation
 `864d04e34ca572767712fe02bc465f5f778a4262` passes
@@ -32,6 +40,11 @@ identified intersecting-outline SDF artifacts and Noto Sans SC's default weight
 100. Enable SDF overlap handling and normal weight 400 before final validation.
 Phone language pixel bands use the visible language widget's actual geometry,
 including the collapsed-header layout, instead of fixed header offsets.
+The intermediate UBO phone rendering case passes in 29.26 s, including all 20
+surface cycles. The scroll case fails its unchanged 59+ FPS startup gate (51 FPS,
+13.028 ms CPU in the final snapshot). Reuse retired instance buffers/descriptors
+and pass flat quad parameters from vertex to fragment to remove per-pixel UBO
+reads before the final performance retest. No full phone pass is claimed yet.
 
 Intermediate implementation `98e00c2`: Android APK workflow `48878640999`
 succeeded. The regular Host GPU test passed with mean Vulkan/GLES channel error

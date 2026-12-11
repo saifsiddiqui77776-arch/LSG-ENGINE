@@ -8,6 +8,8 @@ The current scope is in [Phase 8 plan](Docs/Phase8Plan.md); acceptance evidence 
 in [Phase 8 validation](Docs/Phase8Validation.md). Build only on GitHub Actions.
 
 ## CONTINUE FROM
+- Phase 9 completion: replace FreeType's ASan-failing outline-overlap SDF path with normal bitmap rasterization followed by bitmap SDF. Include pending buffer/descriptor reuse and flat quad varyings; verify both exact-commit workflows and unchanged phone acceptance before closure.
+- Phase 9 intermediate UBO phone case passes in 29.26 s, but the gallery scroll case cannot initialize at 59+ FPS (last sample 51 FPS, 13.028 ms CPU). Reuse retired instance buffers/descriptors and eliminate fragment-stage UBO reads via flat varyings; keep the unchanged scrolling threshold for the final retest. Evidence remains under `/sdcard/Download/lsg-phase9-19d51c6/`.
 - Phase 9 phone smoke with the UBO renderer now presents the gallery. Visual review exposed overlapping-contour SDF artifacts and Noto Sans SC's default weight 100; enable SDF overlap handling and choose normal weight 400 before shaping. Revalidate final CI/images/phone after this change.
 - Phase 9 `19d51c6` Host build exposed an ambiguous `FColor` name in the new GPU test (Core byte color versus Slate float color). Qualify the Slate type; renderer code compiled. New exact-head verification is pending.
 - Phase 9 phone blocker on `864d04e`: both workflows pass, but the exact CI APK cannot present the gallery on Mali-G57 because its vertex-stage SSBO limit is zero. Replace shared instance storage with 64-quad/10 KiB UBO chunks; add cross-chunk GPU pixel checks. Original phone failure is preserved at `/sdcard/Download/lsg-phase9-864d04e/Phase9RenderingDeviceTest.txt`. Rebuild and phone acceptance remain pending.
