@@ -5,6 +5,7 @@ add_library(LSGRHI STATIC
   Private/LiveShaderReload.cpp
   Private/ShaderProgramCache.cpp
   Private/GlobalShaders.cpp
+  Private/GlobalImagePass.cpp
   Private/ShaderAcceptance.cpp
 )
 target_include_directories(LSGRHI PUBLIC Public)

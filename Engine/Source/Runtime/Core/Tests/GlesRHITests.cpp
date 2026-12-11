@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iostream>
 #include <vector>
 
 #include "GlesRHI.h"
@@ -57,7 +58,7 @@ struct FContext {
 };
 
 bool RenderCube(IRHIDevice& Device, uint32 W, uint32 H, float Time, std::vector<uint8>& Out,
-                const FShaderCompileResult* Reload = nullptr) {
+                 const FShaderCompileResult* Reload = nullptr, bool bApplyPost = true) {
     FLitCubeRenderer Cube;
     if (!Cube.Initialize(Device, EPixelFormat::R8G8B8A8_UNORM)) return false;
     if (Reload) {
@@ -75,8 +76,9 @@ bool RenderCube(IRHIDevice& Device, uint32 W, uint32 H, float Time, std::vector<
     if (!Target || !Readback || !Commands || !Fence || !Commands->Begin() ||
         !Cube.RenderFrame(Device, *Commands, Target.get(), EResourceState::Undefined,
                           EResourceState::TransferSrc, W, H, W, H, ERHISurfaceTransform::Identity,
-                          Time, 0, false))
+                           Time, 0, false, bApplyPost))
         return false;
+    if (Cube.GetLastGraphStats().ExecutedPasses != (bApplyPost ? 3u : 1u)) return false;
     Commands->CopyTextureToBuffer(Target.get(), Readback.get());
     if (!Commands->End() || !Device.Submit(Commands.get(), Fence.get()) || !Fence->Wait())
         return false;
@@ -253,6 +255,67 @@ TEST(GlesRHITests, SharedCubeMatchesVulkanAtFixedTimesAndAspectRatios) {
     }
     EXPECT_EQ(Gles->GetValidationErrorCount(), 0u);
     EXPECT_EQ(Vulkan->GetValidationErrorCount(), 0u);
+}
+
+TEST(GlesRHITests, GlobalFullscreenAndPostMatchVulkanAndCpuReference) {
+    FContext Context;
+    ASSERT_TRUE(Context.Initialize());
+    auto Gles = CreateGlesRHIDevice();
+    FVulkanRHICreateInfo Info;
+    Info.bEnableValidation = true;
+    Info.bRequireSurfaceSupport = false;
+    auto Vulkan = CreateVulkanRHIDevice(Info);
+    ASSERT_NE(Gles, nullptr);
+    ASSERT_NE(Vulkan, nullptr);
+    for (const auto& Extent : {std::pair<uint32, uint32>{96, 64}, {64, 96}}) {
+        SCOPED_TRACE(::testing::Message() << Extent.first << "x" << Extent.second);
+        std::vector<uint8> Processed[2];
+        IRHIDevice* Devices[] = {Vulkan.get(), Gles.get()};
+        for (uint32 Backend = 0; Backend < 2; ++Backend) {
+            std::vector<uint8> Direct;
+            ASSERT_TRUE(RenderCube(*Devices[Backend], Extent.first, Extent.second, 0.5f, Direct,
+                                   nullptr, false));
+            ASSERT_TRUE(RenderCube(*Devices[Backend], Extent.first, Extent.second, 0.5f,
+                                   Processed[Backend]));
+            ASSERT_EQ(Direct.size(), Processed[Backend].size());
+            size_t Changed = 0;
+            int MaximumCpuError = 0;
+            for (size_t I = 0; I < Direct.size(); I += 4) {
+                bool bChanged = false;
+                for (size_t C = 0; C < 3; ++C) {
+                    const int Expected = static_cast<int>(std::lround(
+                        (1.0 - std::exp(-Direct[I + C] / 255.0)) * 255.0));
+                    MaximumCpuError = std::max(MaximumCpuError,
+                        std::abs(Expected - static_cast<int>(Processed[Backend][I + C])));
+                    bChanged |= std::abs(static_cast<int>(Direct[I + C]) -
+                                         Processed[Backend][I + C]) > 2;
+                }
+                Changed += bChanged;
+                EXPECT_EQ(Processed[Backend][I + 3], 255);
+            }
+            EXPECT_LE(MaximumCpuError, 2) << "post formula or fullscreen copy/orientation failed";
+            EXPECT_GT(Changed, Direct.size() / 4 * 0.05) << "post must change actual scene pixels";
+            EXPECT_EQ(Devices[Backend]->GetValidationErrorCount(), 0u);
+        }
+        uint64 Error = 0;
+        size_t Bad = 0;
+        for (size_t I = 0; I < Processed[0].size(); I += 4) {
+            int Maximum = 0;
+            for (size_t C = 0; C < 3; ++C) {
+                const int Delta = std::abs(static_cast<int>(Processed[0][I + C]) - Processed[1][I + C]);
+                Error += Delta;
+                Maximum = std::max(Maximum, Delta);
+            }
+            Bad += Maximum > 16;
+        }
+        const double Pixels = Extent.first * Extent.second;
+        const double Mean = Error / (Pixels * 3);
+        const double Fraction = Bad / Pixels;
+        std::cout << "GlobalPostFullscreen " << Extent.first << "x" << Extent.second
+                  << " meanRGB=" << Mean << "/255 badPixelFraction=" << Fraction << '\n';
+        EXPECT_LE(Mean, 2.0);
+        EXPECT_LE(Fraction, 0.01);
+    }
 }
 
 TEST(GlesRHITests, SwapchainPresentsAndRecoversReplacementSurface) {

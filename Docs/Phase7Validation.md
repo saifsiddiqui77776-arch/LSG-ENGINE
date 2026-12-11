@@ -42,15 +42,32 @@ line alone was therefore insufficient. Re-exported all 16 original files using
 source file. `EvidenceSHA256.txt` and `EvidenceReview.txt` record this recovery;
 the original report is retained unchanged. No test or threshold was changed.
 
+Fresh agent retest after restoring `cache/Phase7Original.frag`: installed both
+digest-verified `915aaa1` APKs again and rechecked their installed SHA-256 values.
+The same strengthened suite passed `OK (2 tests)` in 16.987 seconds. Its fresh
+captures and reports are in `AgentRetest/` below the evidence directory above:
+mean RGB `0.0000152587890625/255`, bad-pixel fraction `0.0`, and actual rotation
+1→3 for both Vulkan and fallback GLES. The screenshot assertions passed on both
+backends and repaired revision 3 is byte-identical to revision 1.
+
 Runtime compiler/cache/reload and reflected global shader code is CI verified.
 Phone acceptance above covers the cube, live reload, error recovery, parity,
 rotation and injected fallback; it does not establish long-duration performance
 or a standalone cold-start cache acceptance run. Full Phase 7 remains open:
 user-defined Step 5 (scene texture, real Fullscreen/Post render passes and their
-Vulkan/GLES image test) is unstarted. Stop before that work; keep PR #15 unmerged
-and do not start Phase 8.
+Vulkan/GLES image test) is the remaining authorized work. Keep PR #15 unmerged
+and do not start Phase 8. MeshBase currently uses the LitCube vertex and fragment
+programs; it is not a separate general mesh/material renderer.
 
 ## Runtime test procedure
+
+Step 5 implementation now records scene → Post → Fullscreen on the actual shared
+cube path. CI and matching phone verification for that change remain outstanding.
+The new `GlesRHITests.GlobalFullscreenAndPostMatchVulkanAndCpuReference` checks
+three executed graph passes, a CPU tone-map reference (maximum channel error 2),
+changed scene pixels, alpha, validation counts and the original Vulkan/GLES
+thresholds at 96x64 and 64x96. No new test source file was added; the regression
+is in the already registered `GlesRHITests.cpp`.
 
 `Phase7ShaderDeviceTest` runs the real phone drivers. It edits expanded fragment
 source, waits for asynchronous publication, captures fixed-time 512x384 top-left

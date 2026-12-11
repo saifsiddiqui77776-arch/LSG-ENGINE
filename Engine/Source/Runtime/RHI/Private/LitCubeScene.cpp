@@ -406,8 +406,14 @@ bool FLitCubeRenderer::EnsurePipeline(IRHIDevice& Device, EPixelFormat ColorForm
     }
     auto Candidate = BuildPipeline(Device, VertexShader.get(), FragmentShader.get(), ColorFormat, DepthFormat);
     if (!Candidate) return false;
+    auto CandidatePost = MakeUnique<FGlobalImagePass>();
+    auto CandidateFullscreen = MakeUnique<FGlobalImagePass>();
+    if (!CandidatePost->Initialize(Device, EGlobalShader::Post, ColorFormat) ||
+        !CandidateFullscreen->Initialize(Device, EGlobalShader::Fullscreen, ColorFormat)) return false;
     if (Pipeline) Device.WaitIdle();
     Pipeline = std::move(Candidate);
+    PostPass = std::move(CandidatePost);
+    FullscreenPass = std::move(CandidateFullscreen);
     TargetColorFormat = ColorFormat;
     TargetDepthFormat = DepthFormat;
     return true;
@@ -474,8 +480,12 @@ void FLitCubeRenderer::Shutdown() {
     bInitialized = false;
     for (uint32 I = 0; I < MaxFramesInFlight; ++I) {
         RenderGraphs[I].Reset();
+        SceneColors[I].reset();
+        PostColors[I].reset();
         DepthTextures[I].reset();
     }
+    FullscreenPass.reset();
+    PostPass.reset();
     LastGraphStats = {};
     Pipeline.reset();
     PipelineLayout.reset();
@@ -497,7 +507,7 @@ bool FLitCubeRenderer::RenderFrame(IRHIDevice& Device, IRHICommandList& CommandL
                                    EResourceState FinalColorState, uint32 LogicalWidth,
                                    uint32 LogicalHeight, uint32 PixelWidth, uint32 PixelHeight,
                                    ERHISurfaceTransform PreTransform, float TimeSeconds,
-                                   uint32 FrameSlot, bool bWriteTimestamps) {
+                                   uint32 FrameSlot, bool bWriteTimestamps, bool bApplyPost) {
     if (!bInitialized || TargetColor == nullptr || LogicalWidth == 0 || LogicalHeight == 0 ||
         PixelWidth == 0 || PixelHeight == 0) {
         return false;
@@ -536,6 +546,26 @@ bool FLitCubeRenderer::RenderFrame(IRHIDevice& Device, IRHICommandList& CommandL
     RenderGraph.Reset();
     const FRGTextureHandle ColorHandle =
         RenderGraph.ImportTexture("FrameColor", TargetColor, InitialColorState, FinalColorState);
+    FRGTextureHandle SceneHandle = ColorHandle;
+    FRGTextureHandle PostHandle;
+    if (bApplyPost) {
+        const bool bNewColor = !SceneColors[Slot] || !PostColors[Slot] || SceneColors[Slot]->GetWidth() != PixelWidth ||
+            SceneColors[Slot]->GetHeight() != PixelHeight ||
+            SceneColors[Slot]->GetFormat() != TargetColor->GetFormat();
+        if (bNewColor) {
+            FTextureDesc Desc{PixelWidth, PixelHeight, 1, TargetColor->GetFormat(),
+                ETextureUsage::ColorAttachment | ETextureUsage::Sampled, "SceneColor"};
+            SceneColors[Slot] = Device.CreateTexture(Desc);
+            Desc.DebugName = "PostColor";
+            PostColors[Slot] = Device.CreateTexture(Desc);
+        }
+        if (!SceneColors[Slot] || !PostColors[Slot] ||
+            !PostPass->Prepare(Device, SceneColors[Slot].get(), Slot) ||
+            !FullscreenPass->Prepare(Device, PostColors[Slot].get(), Slot)) return false;
+        const auto State = bNewColor ? EResourceState::Undefined : EResourceState::ShaderRead;
+        SceneHandle = RenderGraph.ImportTexture("SceneColor", SceneColors[Slot].get(), State);
+        PostHandle = RenderGraph.ImportTexture("PostColor", PostColors[Slot].get(), State);
+    }
 
     FTextureDesc DepthDesc;
     DepthDesc.Width = PixelWidth;
@@ -564,7 +594,7 @@ bool FLitCubeRenderer::RenderFrame(IRHIDevice& Device, IRHICommandList& CommandL
     RenderGraph.AddPass(
         "LitCubeMainPass",
         [&](FRGPassBuilder& Builder) {
-            Builder.WriteTexture(ColorHandle, EResourceState::ColorAttachment);
+            Builder.WriteTexture(SceneHandle, EResourceState::ColorAttachment);
             Builder.WriteTexture(DepthHandle, EResourceState::DepthStencilWrite);
             Builder.SetSideEffect(true);
         },
@@ -578,7 +608,7 @@ bool FLitCubeRenderer::RenderFrame(IRHIDevice& Device, IRHICommandList& CommandL
             RPDesc.DebugName = "LitCubeRenderPass";
 
             FRHIColorAttachment ColorAtt;
-            ColorAtt.Texture = Ctx.GetTexture(ColorHandle);
+            ColorAtt.Texture = Ctx.GetTexture(SceneHandle);
             ColorAtt.LoadOp = ELoadOp::Clear;
             ColorAtt.StoreOp = EStoreOp::Store;
             ColorAtt.ClearColor = FLinearColor(0.06f, 0.09f, 0.15f, 1.0f);
@@ -607,6 +637,24 @@ bool FLitCubeRenderer::RenderFrame(IRHIDevice& Device, IRHICommandList& CommandL
                 Cmd.WriteTimestamp(Slot * 2 + 1);
             }
         });
+
+    if (bApplyPost) {
+        auto* Post = PostPass.get();
+        auto* Fullscreen = FullscreenPass.get();
+        RenderGraph.AddPass("GlobalPostPass", [&](FRGPassBuilder& Builder) {
+            Builder.ReadTexture(SceneHandle, EResourceState::ShaderRead);
+            Builder.WriteTexture(PostHandle, EResourceState::ColorAttachment);
+        }, [=](FRGPassContext& Context, IRHICommandList& Cmd) {
+            Post->Draw(Cmd, Context.GetTexture(PostHandle), Slot);
+        });
+        RenderGraph.AddPass("GlobalFullscreenPass", [&](FRGPassBuilder& Builder) {
+            Builder.ReadTexture(PostHandle, EResourceState::ShaderRead);
+            Builder.WriteTexture(ColorHandle, EResourceState::ColorAttachment);
+            Builder.SetSideEffect(true);
+        }, [=](FRGPassContext& Context, IRHICommandList& Cmd) {
+            Fullscreen->Draw(Cmd, Context.GetTexture(ColorHandle), Slot);
+        });
+    }
 
     if (!RenderGraph.Compile()) {
         return false;

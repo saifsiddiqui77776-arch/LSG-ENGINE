@@ -10,6 +10,7 @@
 #include "RHITypes.h"
 #include "RenderGraph.h"
 #include "RuntimeShader.h"
+#include "GlobalImagePass.h"
 #include "Templates/SmartPointers.h"
 
 /** Vertex layout for the Phase 6 lit, textured cube. */
@@ -82,7 +83,7 @@ public:
                      EResourceState InitialColorState, EResourceState FinalColorState,
                      uint32 LogicalWidth, uint32 LogicalHeight, uint32 PixelWidth,
                      uint32 PixelHeight, ERHISurfaceTransform PreTransform, float TimeSeconds,
-                     uint32 FrameSlot, bool bWriteTimestamps = true);
+                     uint32 FrameSlot, bool bWriteTimestamps = true, bool bApplyPost = true);
 
     const FRGCompileStats& GetLastGraphStats() const { return LastGraphStats; }
 
@@ -110,6 +111,10 @@ private:
     TUniquePtr<IRHIBuffer> UniformBuffers[MaxFramesInFlight];
     TUniquePtr<IRHIDescriptorSet> DescriptorSets[MaxFramesInFlight];
     TUniquePtr<IRHITexture> DepthTextures[MaxFramesInFlight];
+    TUniquePtr<IRHITexture> SceneColors[MaxFramesInFlight];
+    TUniquePtr<IRHITexture> PostColors[MaxFramesInFlight];
+    TUniquePtr<FGlobalImagePass> PostPass;
+    TUniquePtr<FGlobalImagePass> FullscreenPass;
     FRenderGraph RenderGraphs[MaxFramesInFlight];
     FRGCompileStats LastGraphStats;
 };

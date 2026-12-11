@@ -57,3 +57,23 @@ Phone acceptance requires a visible live source edit on both backends, red banne
 and recovery, fixed-time Vulkan/GLES images meeting mean RGB <= 2/255 and <= 1%
 pixels above 16/255, orientation and automatic Vulkan-to-GLES fallback. CI success
 alone does not close Phase 7. PR #15 stays unmerged.
+
+## Step 5 render path
+
+The shared demo now records LitCubeMainPass into a sampled scene texture,
+GlobalPostPass into a second texture, then GlobalFullscreenPass into the caller's
+final target. Post uses exposure 1 and `1 - exp(-color * exposure)`; Fullscreen
+copies that result. Both pipelines construct descriptor layouts from reflection.
+Each in-flight slot owns separate scene/post textures, descriptor sets and post
+uniforms; the caller must wait for its fence before reuse or resizing. The graph
+inserts attachment-to-sampling barriers and transitions the final target.
+
+Fullscreen image passes use a positive viewport to preserve each backend's native
+texture row order; cube geometry retains the negative Vulkan viewport. Canonical
+top-left readback is unchanged. The host image regression compares the processed
+output with CPU tone-map values from an unprocessed render, then compares Vulkan
+and GLES outputs at 96x64 and 64x96 with the original acceptance thresholds.
+All existing shared-cube tests and phone acceptance captures use these passes by
+default. UI is currently compile/reflection tested only. MeshBase is the LitCube
+program, not a separate general mesh/material renderer. CI/device evidence for
+this integration belongs in `Phase7Validation.md` before phase closure.

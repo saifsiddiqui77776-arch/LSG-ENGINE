@@ -276,7 +276,7 @@ TEST(VulkanRHITests, RenderGraphLitTexturedCubeWithTimestampsAndPreRotation) {
         ASSERT_TRUE(Fence->Wait());
 
         const FRGCompileStats& Stats = Renderer.GetLastGraphStats();
-        EXPECT_EQ(Stats.ExecutedPasses, 1u);
+        EXPECT_EQ(Stats.ExecutedPasses, 3u);
         EXPECT_GE(Stats.SynthesizedBarriers, 2u);
 
         const auto* Pixels = static_cast<const uint8*>(Readback->Map());
