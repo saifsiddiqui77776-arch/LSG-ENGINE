@@ -91,6 +91,7 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
         EditingWidget = Focus;
     }
     bRequestText = false;
+    const auto LayoutEnd = std::chrono::steady_clock::now();
     if (!Device) {
         Device = CreateGlesRHIDevice();
         if (!Device) return;
@@ -100,26 +101,32 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
         if (!Swapchain || !Commands || !Fence || !Renderer->Initialize(*Device, Swapchain->GetFormat())) { Release(); return; }
     }
     if (!Fence->Wait()) { Release(); return; }
+    const auto WaitEnd = std::chrono::steady_clock::now();
     if (Swapchain->GetWidth() != static_cast<unsigned>(W.Width) || Swapchain->GetHeight() != static_cast<unsigned>(W.Height)) {
         if (!Swapchain->Resize(W.Width, W.Height)) { Release(); return; }
     }
     unsigned Image = 0;
     if (Swapchain->AcquireNextImage(Image) != ERHISwapchainStatus::Ok || !Commands->Begin()) { Release(); return; }
     FSlateBatcher Batcher; const auto Batches = Batcher.Build(DrawList, Text, Scale, {Left, Top});
+    const auto BatchEnd = std::chrono::steady_clock::now();
     if (!Renderer->Prepare(*Device, *Commands, Batches, Text)) { Release(); return; }
     auto* ImageTarget = Swapchain->GetImage(Image);
     FRHIBarrier Barrier{ImageTarget, nullptr, EResourceState::Undefined, EResourceState::ColorAttachment}; Commands->ResourceBarrier(&Barrier, 1);
     Renderer->Draw(*Commands, ImageTarget, Batches);
     Barrier.Before = EResourceState::ColorAttachment; Barrier.After = EResourceState::Present; Commands->ResourceBarrier(&Barrier, 1);
     Fence->Reset();
-    if (!Commands->End() || !Device->Submit(Commands.get(), Fence.get()) || Swapchain->Present(Image) != ERHISwapchainStatus::Ok) { Release(); return; }
+    if (!Commands->End() || !Device->Submit(Commands.get(), Fence.get())) { Release(); return; }
+    const auto SubmitEnd = std::chrono::steady_clock::now();
+    if (Swapchain->Present(Image) != ERHISwapchainStatus::Ok) { Release(); return; }
+    const auto PresentEnd = std::chrono::steady_clock::now();
     const auto Tree = Gallery.GetTree();
     const auto B = Tree->GetGeometry().Bounds;
     const auto Language = Gallery.GetLanguageBounds();
     const auto DensityButton = Gallery.GetDensityButtonBounds(), ScaleButton = Gallery.GetScaleButtonBounds();
     const double CpuMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - Start).count();
-    char Buffer[1024];
-    std::snprintf(Buffer, sizeof(Buffer), "{\"fps\":%d,\"rows\":%zu,\"live\":%zu,\"created\":%zu,\"first\":%zu,\"offset\":%.2f,\"cpuMs\":%.3f,\"treeX\":%.1f,\"treeY\":%.1f,\"treeW\":%.1f,\"treeH\":%.1f,\"clicks\":%zu,\"frame\":%llu,\"fonts\":%zu,\"pages\":%zu,\"quads\":%zu,\"batches\":%zu,\"errors\":%u,\"scale\":%.2f,\"touch\":%d,\"languageX\":%.1f,\"languageY\":%.1f,\"languageLine\":%.1f,\"uiScale\":%.2f,\"densityX\":%.1f,\"densityY\":%.1f,\"scaleX\":%.1f,\"scaleY\":%.1f}",
+    const auto Milliseconds = [](auto Begin, auto End) { return std::chrono::duration<double, std::milli>(End - Begin).count(); };
+    char Buffer[1280];
+    std::snprintf(Buffer, sizeof(Buffer), "{\"fps\":%d,\"rows\":%zu,\"live\":%zu,\"created\":%zu,\"first\":%zu,\"offset\":%.2f,\"cpuMs\":%.3f,\"treeX\":%.1f,\"treeY\":%.1f,\"treeW\":%.1f,\"treeH\":%.1f,\"clicks\":%zu,\"frame\":%llu,\"fonts\":%zu,\"pages\":%zu,\"quads\":%zu,\"batches\":%zu,\"errors\":%u,\"scale\":%.2f,\"touch\":%d,\"languageX\":%.1f,\"languageY\":%.1f,\"languageLine\":%.1f,\"uiScale\":%.2f,\"densityX\":%.1f,\"densityY\":%.1f,\"scaleX\":%.1f,\"scaleY\":%.1f,\"layoutMs\":%.3f,\"waitMs\":%.3f,\"batchMs\":%.3f,\"submitMs\":%.3f,\"presentMs\":%.3f}",
                   Fps, Tree->GetItemCount(), Tree->GetLiveRowCount(), Tree->GetCreatedRowCount(), Tree->GetFirstVisibleIndex(),
                   static_cast<double>(Tree->GetScrollOffset()), CpuMs, static_cast<double>(Left + B.X * Scale),
                   static_cast<double>(Top + B.Y * Scale), static_cast<double>(B.W * Scale), static_cast<double>(B.H * Scale), Gallery.GetClickCount(), static_cast<unsigned long long>(++FrameNumber),
@@ -127,7 +134,8 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
                   FSlateStyleSet::Get().GetDensity() == ESlateDensity::Touch ? 1 : 0, static_cast<double>(Left + Language.X * Scale), static_cast<double>(Top + Language.Y * Scale), static_cast<double>(Language.H * Scale / 4),
                   static_cast<double>(FSlateStyleSet::Get().GetScale()),
                   static_cast<double>(Left + (DensityButton.X + DensityButton.W / 2) * Scale), static_cast<double>(Top + (DensityButton.Y + DensityButton.H / 2) * Scale),
-                  static_cast<double>(Left + (ScaleButton.X + ScaleButton.W / 2) * Scale), static_cast<double>(Top + (ScaleButton.Y + ScaleButton.H / 2) * Scale));
+                  static_cast<double>(Left + (ScaleButton.X + ScaleButton.W / 2) * Scale), static_cast<double>(Top + (ScaleButton.Y + ScaleButton.H / 2) * Scale),
+                  Milliseconds(Start, LayoutEnd), Milliseconds(LayoutEnd, WaitEnd), Milliseconds(WaitEnd, BatchEnd), Milliseconds(BatchEnd, SubmitEnd), Milliseconds(SubmitEnd, PresentEnd));
     std::lock_guard Lock(SnapshotMutex); Snapshot = Buffer;
 }
 void FSlateGalleryRenderer::Motion(const GameActivityMotionEvent& E, const FPlatformWindow&) {

@@ -194,6 +194,49 @@ TEST(SlateGpu, VulkanAndGlesMatchMultilingualTextRoundedClipsAndPainterOrder) {
     }
 }
 
+TEST(GlesRHITests, PushSnapshotsPreservePartialWritesAcrossDrawsAndCommandReuse) {
+    FContext Context; ASSERT_TRUE(Context.Initialize());
+    auto Device = CreateGlesRHIDevice(); ASSERT_NE(Device, nullptr);
+    FShaderDesc VertexDesc; VertexDesc.Stage = EShaderStage::Vertex;
+    VertexDesc.GlesSource = "#version 320 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.0-1.0,0,1);}";
+    FShaderDesc FragmentDesc; FragmentDesc.Stage = EShaderStage::Fragment;
+    FragmentDesc.GlesSource = "#version 320 es\nprecision highp float;layout(std140) uniform PushData{vec4 color;};layout(location=0) out vec4 result;void main(){result=color;}";
+    FragmentDesc.GlesPushConstantBlock = "PushData";
+    auto Vertex = Device->CreateShader(VertexDesc), Fragment = Device->CreateShader(FragmentDesc);
+    ASSERT_TRUE(Vertex); ASSERT_TRUE(Fragment);
+    FRHIPipelineLayoutDesc LayoutDesc; LayoutDesc.PushConstants.Add({EShaderStageFlags::Fragment, 0, 16});
+    auto Layout = Device->CreatePipelineLayout(LayoutDesc); ASSERT_TRUE(Layout);
+    FPipelineDesc PipelineDesc; PipelineDesc.VertexShader = Vertex.get(); PipelineDesc.FragmentShader = Fragment.get(); PipelineDesc.Layout = Layout.get();
+    PipelineDesc.ColorFormats.Add(EPixelFormat::R8G8B8A8_UNORM); PipelineDesc.CullMode = ECullMode::None; PipelineDesc.bDepthTest = PipelineDesc.bDepthWrite = false;
+    auto Pipeline = Device->CreateGraphicsPipeline(PipelineDesc); ASSERT_TRUE(Pipeline);
+    auto Target = Device->CreateTexture({64, 1, 1, EPixelFormat::R8G8B8A8_UNORM, ETextureUsage::ColorAttachment | ETextureUsage::TransferSrc, "PushSnapshots"});
+    auto Readback = Device->CreateBuffer({64 * 4, EBufferUsage::TransferDst, true, "PushReadback"});
+    auto Commands = Device->CreateCommandList(); auto Fence = Device->CreateFence();
+    ASSERT_TRUE(Target); ASSERT_TRUE(Readback); ASSERT_TRUE(Commands); ASSERT_TRUE(Fence);
+    for (unsigned Frame = 0; Frame < 2; ++Frame) {
+        ASSERT_TRUE(Commands->Begin());
+        FRHIBarrier Barrier{Target.get(), nullptr, Frame == 0 ? EResourceState::Undefined : EResourceState::TransferSrc, EResourceState::ColorAttachment}; Commands->ResourceBarrier(&Barrier, 1);
+        FRHIRenderPassDesc Pass; Pass.Width = 64; Pass.Height = 1; FRHIColorAttachment Color; Color.Texture = Target.get(); Pass.ColorAttachments.Add(Color);
+        Commands->BeginRenderPass(Pass); Commands->SetViewport(0, 0, 64, 1); Commands->SetPipeline(Pipeline.get());
+        const float Initial[4] = {0, 0, 0, 1}; Commands->SetPushConstants(Layout.get(), EShaderStageFlags::Fragment, 0, sizeof(Initial), Initial);
+        for (unsigned X = 0; X < 64; ++X) {
+            const float Red = static_cast<float>(X + Frame) / 64;
+            Commands->SetPushConstants(Layout.get(), EShaderStageFlags::Fragment, 0, sizeof(Red), &Red);
+            Commands->SetScissor(X, 0, 1, 1); Commands->Draw(3);
+        }
+        Commands->EndRenderPass(); Barrier.Before = EResourceState::ColorAttachment; Barrier.After = EResourceState::TransferSrc; Commands->ResourceBarrier(&Barrier, 1);
+        Commands->CopyTextureToBuffer(Target.get(), Readback.get()); ASSERT_TRUE(Commands->End()); Fence->Reset();
+        ASSERT_TRUE(Device->Submit(Commands.get(), Fence.get())); ASSERT_TRUE(Fence->Wait());
+        const auto* Pixels = static_cast<const uint8*>(Readback->Map()); ASSERT_NE(Pixels, nullptr);
+        for (unsigned X = 0; X < 64; ++X) {
+            EXPECT_NEAR(Pixels[X * 4], (X + Frame) * 255.0 / 64, 1);
+            EXPECT_EQ(Pixels[X * 4 + 1], 0); EXPECT_EQ(Pixels[X * 4 + 3], 255);
+        }
+        Readback->Unmap();
+    }
+    EXPECT_EQ(Device->GetValidationErrorCount(), 0u);
+}
+
 TEST(GlesRHITests, RuntimeReloadAndPersistentProgramBinaryPreservePixels) {
     FContext Context;
     ASSERT_TRUE(Context.Initialize());

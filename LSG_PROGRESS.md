@@ -7,7 +7,7 @@
 ## ABHI KAHAN HO
 
 - Phase 9 ka look aur text ban raha hai.
-- Text, speed aur UI size ki aakhri jaanch chal rahi hai.
+- Text aur UI size sahi hain, scrolling ki speed sudhar rahi hai.
 - Phase 8 ko main mein jodna baaki hai.
 
 ## ✅ HO GAYA

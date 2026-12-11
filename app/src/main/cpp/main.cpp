@@ -286,13 +286,14 @@ void renderFrame(Engine& e, android_app* app) {
         return;
     }
 
+    if (e.gallery) { e.gallery->Draw(e.window, e.fps, e.overlay, app); return; }
+
     glViewport(0, 0, w, h);
     glDisable(GL_SCISSOR_TEST);
     glClearColor(0.05f + 0.05f * std::sin(t), 0.25f + 0.10f * std::sin(t * 0.7f),
                  0.60f + 0.20f * std::sin(t * 0.5f), 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    if (e.gallery) { e.gallery->Draw(e.window, e.fps, e.overlay, app); return; }
     e.input.Draw(e.window, e.fps, e.overlay);
 
     if (!eglSwapBuffers(e.display, e.surface)) {

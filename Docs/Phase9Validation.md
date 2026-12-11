@@ -14,6 +14,34 @@ Phone acceptance also taps the actual density/scale buttons, checks both density
 modes and 100/150/200% scaling with a visible bounded tree and zero RHI errors,
 and saves a compositor screenshot at each scale for visual inspection.
 
+Implementation `5ef4f4ad112edf9bea4f81a79b05ac31c86460fa` passes
+[Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48887310501):
+1,006 passes and one Lavapipe ASTC capability skip, two stress and three overlay
+cases; all 137 ASan/LSan cases pass with zero failures/errors. Shared Vulkan/GLES
+UI parity has mean RGBA error 0.0000038147/255 and zero channels above 16/255.
+The GPU case includes retired instance/descriptor reuse, shrink, growth/rebind
+and return to the original multilingual masked image.
+[Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48887310684)
+also succeeds for the same implementation: all 37 unit tests pass without
+failures/errors/skips, and debug, device-test and signed release packaging pass.
+Phone rendering acceptance passes in 33.351 s: multilingual pixels, twenty
+surface cycles, both density modes and actual 100/150/200% button taps. Visual
+inspection confirms the corrected Latin intersections and normal Chinese weight.
+The unchanged gallery startup gate still fails at 41 FPS/19.872 ms in the final
+snapshot. Preserve `/sdcard/Download/lsg-phase9-5ef4f4a/`; its Phase 8 exports are
+old app-private files and must not be treated as fresh acceptance evidence.
+The follow-up uses aligned immutable GLES push snapshots instead of repeated
+overwrites of the same UBO between draws, removes a redundant default-framebuffer
+clear, and records layout/wait/batch/submit/present times. Final retest pending.
+
+Reference review samples the supplied JPEGs as visual/color references only.
+The first two references contain exact neutral #242424 panel pixels; the second
+also contains #1A1A1A window pixels. The shared GPU image independently samples
+these same exact colors. JPEG compression and unrelated scene content preclude
+a whole-image pixel identity assertion. Phase 9 covers typography, colors,
+brushes, controls and icon density; docking and editor-frame layout remain
+Phases 10 and 11.
+
 Completion review separates the 16/20/40 px icon atlas bands and checks every
 cell against all other sizes for overlap and atlas bounds. Implementation
 `864d04e34ca572767712fe02bc465f5f778a4262` passes

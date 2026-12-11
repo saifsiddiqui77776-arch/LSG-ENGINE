@@ -402,12 +402,15 @@ struct FExecution {
     FBuffer* Indices = nullptr;
     uint64 IndexOffset = 0;
     EIndexType IndexType = EIndexType::UInt32;
-    explicit FExecution(TSharedPtr<FState> InState) : State(std::move(InState)) {
+    FExecution(TSharedPtr<FState> InState, const std::vector<uint8>& PushData) : State(std::move(InState)) {
         glGenFramebuffers(1, &Framebuffer);
         glGenVertexArrays(1, &VertexArray);
         glGenBuffers(1, &PushBuffer);
         glBindBuffer(GL_UNIFORM_BUFFER, PushBuffer);
-        glBufferData(GL_UNIFORM_BUFFER, 128, nullptr, GL_DYNAMIC_DRAW);
+        // Every draw gets an immutable aligned snapshot. Updating the same UBO
+        // between draws forces mobile drivers to stall or rename it repeatedly.
+        glBufferData(GL_UNIFORM_BUFFER, static_cast<GLsizeiptr>(std::max<std::size_t>(128, PushData.size())),
+                     PushData.empty() ? nullptr : PushData.data(), GL_STREAM_DRAW);
     }
     ~FExecution() {
         if (!State->Current()) return;
@@ -445,6 +448,8 @@ struct FExecution {
 struct FCommands final : TOwned<IRHICommandList, EKind::Commands> {
     using FOperation = std::function<bool(FExecution&)>;
     std::vector<FOperation> Operations;
+    std::array<uint8, 128> PushValues{};
+    std::vector<uint8> PushData;
     bool bRecording = false;
     bool bReady = false;
     bool bValid = true;
@@ -468,6 +473,7 @@ struct FCommands final : TOwned<IRHICommandList, EKind::Commands> {
     bool Begin() override {
         if (!State->Current() || bRecording) return false;
         Operations.clear();
+        PushValues.fill(0); PushData.clear();
         bRecording = true;
         bReady = false;
         bValid = true;
@@ -695,14 +701,17 @@ struct FCommands final : TOwned<IRHICommandList, EKind::Commands> {
             Invalid("invalid push constant range");
             return;
         }
-        std::vector<uint8> Copy(static_cast<const uint8*>(Data),
-                                static_cast<const uint8*>(Data) + Size);
-        Add([Layout, Offset, Copy = std::move(Copy)](FExecution& E) {
+        std::memcpy(PushValues.data() + Offset, Data, Size);
+        const auto Alignment = static_cast<std::size_t>(State->UniformAlignment);
+        const auto Stride = (PushValues.size() + Alignment - 1) / Alignment * Alignment;
+        const auto BufferOffset = PushData.size();
+        PushData.resize(BufferOffset + Stride, 0);
+        std::memcpy(PushData.data() + BufferOffset, PushValues.data(), PushValues.size());
+        Add([Layout, BufferOffset](FExecution& E) {
             if (!E.Pipeline || E.Pipeline->Desc.Layout != Layout)
                 return E.State->Fail("push constant layout mismatch");
-            glBindBuffer(GL_UNIFORM_BUFFER, E.PushBuffer);
-            glBufferSubData(GL_UNIFORM_BUFFER, Offset, Copy.size(), Copy.data());
-            glBindBufferBase(GL_UNIFORM_BUFFER, E.State->PushBinding, E.PushBuffer);
+            glBindBufferRange(GL_UNIFORM_BUFFER, E.State->PushBinding, E.PushBuffer,
+                              static_cast<GLintptr>(BufferOffset), 128);
             return true;
         });
     }
@@ -907,7 +916,7 @@ struct FCommands final : TOwned<IRHICommandList, EKind::Commands> {
     }
     bool Execute() {
         if (!bReady || !bValid || !State->Current()) return false;
-        FExecution Execution(State);
+        FExecution Execution(State, PushData);
         for (auto& Operation : Operations) {
             if (!Operation(Execution) || !State->Check()) return false;
         }
