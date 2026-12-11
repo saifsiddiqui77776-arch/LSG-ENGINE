@@ -3,6 +3,11 @@
 Work is in progress on `feature/phase-9-slate-rendering`, stacked on Phase 8
 `feature/phase-8-lslate`. Phase 8 PR #16 remains open. No Phase 9 pass is claimed.
 
+Completion review separates the 16/20/40 px icon atlas bands and checks every
+cell against all other sizes for overlap and atlas bounds. Host tests for
+`5064d96` succeeded. Final implementation CI and matching phone acceptance are
+being collected, including comparison with the locally supplied references.
+
 Intermediate implementation `98e00c2`: Android APK workflow `48878640999`
 succeeded. The regular Host GPU test passed with mean Vulkan/GLES channel error
 0.00000190735/255 and zero channels over 16/255. All four language bands contain

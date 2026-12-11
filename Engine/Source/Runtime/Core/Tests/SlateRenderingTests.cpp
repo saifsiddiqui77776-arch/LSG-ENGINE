@@ -108,8 +108,12 @@ TEST(SlateBatcher, ShadowsExtendBeyondShapeAndRotatedTextUsesElementPivot) {
 }
 TEST(SlateIcons, OriginalVectorsRasterizeEveryRequestedSizeWithoutOverlap) {
     const auto Pixels = FSlateIcons::Rasterize(); ASSERT_EQ(Pixels.size(), FSlateIcons::AtlasSize * FSlateIcons::AtlasSize * 4);
+    std::vector<FRect> Cells;
     for (const unsigned Size : {16, 20, 40}) for (const auto& Name : FSlateIcons::Names()) {
         const auto UV = FSlateIcons::UV(Name, Size); unsigned Covered = 0;
+        for (const auto& Other : Cells) { const auto Overlap = UV.Intersect(Other); EXPECT_EQ(Overlap.W * Overlap.H, 0) << Name; }
+        Cells.push_back(UV);
+        EXPECT_LE(UV.X + UV.W, 1); EXPECT_LE(UV.Y + UV.H, 1);
         for (unsigned Y = 0; Y < Size; ++Y) for (unsigned X = 0; X < Size; ++X) {
             const unsigned I = ((static_cast<unsigned>(UV.Y * FSlateIcons::AtlasSize) + Y) * FSlateIcons::AtlasSize + static_cast<unsigned>(UV.X * FSlateIcons::AtlasSize) + X) * 4;
             ASSERT_LT(I + 3, Pixels.size()); Covered += Pixels[I + 3] > 0;

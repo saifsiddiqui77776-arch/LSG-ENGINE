@@ -7,7 +7,7 @@
 ## ABHI KAHAN HO
 
 - Phase 9 ka look aur text ban raha hai.
-- Iski jaanch aur phone par dekhna baaki hai.
+- Aakhri jaanch aur phone par dekhna chal raha hai.
 - Phase 8 ko main mein jodna baaki hai.
 
 ## ✅ HO GAYA

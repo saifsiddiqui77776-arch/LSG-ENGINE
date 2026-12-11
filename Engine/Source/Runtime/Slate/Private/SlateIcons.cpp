@@ -37,7 +37,7 @@ FRect FSlateIcons::UV(const std::string& Name, unsigned Size) {
     const auto N = Names(); const auto It = std::find(N.begin(), N.end(), Name);
     if (It == N.end()) return {0, 0, 16.0f / AtlasSize, 16.0f / AtlasSize};
     const unsigned I = static_cast<unsigned>(It - N.begin()), S = Size <= 16 ? 16 : Size <= 20 ? 20 : 40;
-    const unsigned Y = S == 16 ? 16 : S == 20 ? 34 : 78;
+    const unsigned Y = S == 16 ? 16 : S == 20 ? 52 : 96;
     const unsigned Cols = AtlasSize / (S + 2);
     return {static_cast<float>((I % Cols) * (S + 2)) / AtlasSize, static_cast<float>(Y + (I / Cols) * (S + 2)) / AtlasSize, static_cast<float>(S) / AtlasSize, static_cast<float>(S) / AtlasSize};
 }
