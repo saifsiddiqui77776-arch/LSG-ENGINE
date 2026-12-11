@@ -45,6 +45,8 @@ VkCompositeAlphaFlagBitsKHR ChooseCompositeAlpha(VkCompositeAlphaFlagsKHR Suppor
     if ((Supported & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR) != 0) {
         return VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
     }
+    if ((Supported & VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR) != 0)
+        return VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
     return VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR;
 }
 
@@ -78,7 +80,7 @@ bool FVulkanSwapchain::Initialize() {
         Shutdown();
         return false;
     }
-    if (!CreateSwapchainObjects(VK_NULL_HANDLE)) {
+    if (!CreateSwapchainObjects()) {
         Shutdown();
         return false;
     }
@@ -101,10 +103,29 @@ bool FVulkanSwapchain::CreateSurface() {
     VkAndroidSurfaceCreateInfoKHR Info{};
     Info.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
     Info.window = static_cast<ANativeWindow*>(Desc.NativeWindowHandle);
+    ANativeWindow_acquire(Info.window);
+    RetainedWindow.reset(Info.window);
     const VkResult Res = Device.GetVk().CreateAndroidSurfaceKHR(Device.GetInstance(), &Info,
                                                                 nullptr, &Surface);
+#elif defined(LSG_VULKAN_XCB)
+    if (Desc.NativeWindowHandle == nullptr || Device.GetVk().CreateXcbSurfaceKHR == nullptr)
+        return false;
+    const auto& Window = *static_cast<const FVulkanXcbWindow*>(Desc.NativeWindowHandle);
+    if (Window.Connection == nullptr || Window.Window == 0) return false;
+    VkXcbSurfaceCreateInfoKHR Info{};
+    Info.sType = VK_STRUCTURE_TYPE_XCB_SURFACE_CREATE_INFO_KHR;
+    Info.connection = static_cast<xcb_connection_t*>(Window.Connection);
+    Info.window = Window.Window;
+    const VkResult Res = Device.GetVk().CreateXcbSurfaceKHR(Device.GetInstance(), &Info, nullptr, &Surface);
+#else
+    return false;
+#endif
+#if defined(__ANDROID__) || defined(LSG_VULKAN_XCB)
     if (Res != VK_SUCCESS) {
-        LOG(LogRHI, Error, "vkCreateAndroidSurfaceKHR failed: %d", static_cast<int>(Res));
+        LOG(LogRHI, Error, "Vulkan surface creation failed: %d", static_cast<int>(Res));
+#if defined(__ANDROID__)
+        RetainedWindow.reset();
+#endif
         return false;
     }
     VkBool32 bSupported = VK_FALSE;
@@ -113,13 +134,11 @@ bool FVulkanSwapchain::CreateSurface() {
             Device.GetPhysicalDevice(), Device.GetGraphicsQueueFamily(), Surface, &bSupported);
     }
     if (bSupported == VK_FALSE) {
-        LOG(LogRHI, Error, "Selected graphics queue does not support Android surface");
+        LOG(LogRHI, Error, "Selected graphics queue does not support the surface");
         DestroySurface();
         return false;
     }
     return true;
-#else
-    return false;
 #endif
 }
 
@@ -128,10 +147,13 @@ void FVulkanSwapchain::DestroySurface() {
         Device.GetVk().DestroySurfaceKHR(Device.GetInstance(), Surface, nullptr);
         Surface = VK_NULL_HANDLE;
     }
+#if defined(__ANDROID__)
+    RetainedWindow.reset();
+#endif
 }
 
-bool FVulkanSwapchain::CreateSwapchainObjects(VkSwapchainKHR OldSwapchain) {
-    if (Surface == VK_NULL_HANDLE) {
+bool FVulkanSwapchain::CreateSwapchainObjects() {
+    if (Surface == VK_NULL_HANDLE || Device.GetVk().CreateSwapchainKHR == nullptr) {
         return false;
     }
     const auto& Vk = Device.GetVk();
@@ -154,6 +176,8 @@ bool FVulkanSwapchain::CreateSwapchainObjects(VkSwapchainKHR OldSwapchain) {
                                           Formats.GetData());
 
     VkSurfaceFormatKHR ChosenFormat = Formats[0];
+    if (FormatCount == 1 && ChosenFormat.format == VK_FORMAT_UNDEFINED)
+        ChosenFormat.format = VK_FORMAT_R8G8B8A8_SRGB;
     for (int32 I = 0; I < Formats.Num(); ++I) {
         if (Formats[I].format == VK_FORMAT_R8G8B8A8_SRGB &&
             Formats[I].colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
@@ -167,6 +191,8 @@ bool FVulkanSwapchain::CreateSwapchainObjects(VkSwapchainKHR OldSwapchain) {
     }
     VkColorFormat = ChosenFormat.format;
     ColorFormat = FVulkanDevice::FromVkFormat(VkColorFormat);
+    if (ColorFormat == EPixelFormat::Unknown ||
+        (Caps.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) == 0) return false;
 
     uint32 ModeCount = 0;
     Vk.GetPhysicalDeviceSurfacePresentModesKHR(Device.GetPhysicalDevice(), Surface, &ModeCount,
@@ -222,19 +248,16 @@ bool FVulkanSwapchain::CreateSwapchainObjects(VkSwapchainKHR OldSwapchain) {
     CreateInfo.imageColorSpace = ChosenFormat.colorSpace;
     CreateInfo.imageExtent = {PixelWidth, PixelHeight};
     CreateInfo.imageArrayLayers = 1;
-    CreateInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    CreateInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     CreateInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
     CreateInfo.preTransform = TransformFlag;
     CreateInfo.compositeAlpha = ChooseCompositeAlpha(Caps.supportedCompositeAlpha);
     CreateInfo.presentMode = PresentMode;
     CreateInfo.clipped = VK_TRUE;
-    CreateInfo.oldSwapchain = OldSwapchain;
+    CreateInfo.oldSwapchain = VK_NULL_HANDLE;
 
     VkSwapchainKHR NewSwapchain = VK_NULL_HANDLE;
     const VkResult Res = Vk.CreateSwapchainKHR(Device.GetDevice(), &CreateInfo, nullptr, &NewSwapchain);
-    if (OldSwapchain != VK_NULL_HANDLE) {
-        Vk.DestroySwapchainKHR(Device.GetDevice(), OldSwapchain, nullptr);
-    }
     if (Res != VK_SUCCESS) {
         LOG(LogRHI, Error, "vkCreateSwapchainKHR failed: %d", static_cast<int>(Res));
         return false;
@@ -360,7 +383,12 @@ ERHISwapchainStatus FVulkanSwapchain::AcquireNextImage(uint32& OutImageIndex) {
         return ERHISwapchainStatus::SurfaceLost;
     }
     const auto& Vk = Device.GetVk();
-    Vk.WaitForFences(Device.GetDevice(), 1, &InFlightFences[CurrentFrame], VK_TRUE, UINT64_MAX);
+    const VkResult Wait = Vk.WaitForFences(Device.GetDevice(), 1, &InFlightFences[CurrentFrame],
+                                          VK_TRUE, UINT64_MAX);
+    if (Wait != VK_SUCCESS) {
+        if (Wait == VK_ERROR_DEVICE_LOST) Device.MarkDeviceLost();
+        return ERHISwapchainStatus::Error;
+    }
 
     const VkResult Res = Vk.AcquireNextImageKHR(
         Device.GetDevice(), Swapchain, UINT64_MAX, ImageAvailableSemaphores[CurrentFrame],
@@ -381,8 +409,12 @@ ERHISwapchainStatus FVulkanSwapchain::AcquireNextImage(uint32& OutImageIndex) {
 
     if (OutImageIndex < static_cast<uint32>(ImagesInFlight.Num()) &&
         ImagesInFlight[static_cast<int32>(OutImageIndex)] != VK_NULL_HANDLE) {
-        Vk.WaitForFences(Device.GetDevice(), 1, &ImagesInFlight[static_cast<int32>(OutImageIndex)],
-                         VK_TRUE, UINT64_MAX);
+        const VkResult ImageWait = Vk.WaitForFences(
+            Device.GetDevice(), 1, &ImagesInFlight[static_cast<int32>(OutImageIndex)], VK_TRUE, UINT64_MAX);
+        if (ImageWait != VK_SUCCESS) {
+            if (ImageWait == VK_ERROR_DEVICE_LOST) Device.MarkDeviceLost();
+            return ERHISwapchainStatus::Error;
+        }
     }
     if (OutImageIndex < static_cast<uint32>(ImagesInFlight.Num())) {
         ImagesInFlight[static_cast<int32>(OutImageIndex)] = InFlightFences[CurrentFrame];
@@ -419,11 +451,10 @@ bool FVulkanSwapchain::Resize(uint32 Width, uint32 Height) {
         return false;
     }
     Device.WaitIdle();
-    Images.Empty();
-    ImagesInFlight.Empty();
-    VkSwapchainKHR Old = Swapchain;
-    Swapchain = VK_NULL_HANDLE;
-    return CreateSwapchainObjects(Old);
+    DestroySwapchainObjects();
+    DestroySyncObjects();
+    CurrentFrame = 0;
+    return CreateSyncObjects() && CreateSwapchainObjects();
 }
 
 bool FVulkanSwapchain::RecoverSurface(void* NativeWindowHandle, uint32 Width, uint32 Height) {
@@ -433,13 +464,15 @@ bool FVulkanSwapchain::RecoverSurface(void* NativeWindowHandle, uint32 Width, ui
     Device.WaitIdle();
     DestroySwapchainObjects();
     DestroySurface();
+    DestroySyncObjects();
+    CurrentFrame = 0;
     if (NativeWindowHandle == nullptr) {
         return true;
     }
     if (!CreateSurface()) {
         return false;
     }
-    return CreateSwapchainObjects(VK_NULL_HANDLE);
+    return CreateSyncObjects() && CreateSwapchainObjects();
 }
 
 IRHITexture* FVulkanSwapchain::GetImage(uint32 Index) const {

@@ -33,7 +33,7 @@ android {
             cmake { arguments '-DANDROID_STL=c++_shared' }
         }
     }
-    buildFeatures { prefab true }
+    buildFeatures { prefab true; buildConfig true }
     testOptions { unitTests.includeAndroidResources = true }
     signingConfigs {
         fixed {

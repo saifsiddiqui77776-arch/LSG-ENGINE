@@ -4,6 +4,7 @@
 #include "Containers/LString.h"
 #include "CoreTypes.h"
 #include "RHICommandList.h"
+#include "RHIQueue.h"
 #include "RHIResources.h"
 #include "RHITypes.h"
 #include "Templates/SmartPointers.h"
@@ -18,9 +19,12 @@ struct FRHIDeviceCapabilities {
     bool bSupportsTimestamps = false;
     bool bValidationEnabled = false;
     bool bSupportsPreRotation = false;
+    bool bSupportsComputeQueue = false;
     float TimestampPeriodNs = 0.0f;
+    uint32 TimestampValidBits = 0;
     uint32 MaxTextureDimension2D = 4096;
     uint32 MaxPushConstantsSize = 128;
+    EPixelFormat PreferredDepthFormat = EPixelFormat::D32_SFLOAT;
 };
 
 /** Top-level graphics device owning resources, queues, pipeline cache and swapchains. */
@@ -30,6 +34,7 @@ public:
 
     virtual ERHIBackend GetBackend() const = 0;
     virtual const FRHIDeviceCapabilities& GetCapabilities() const = 0;
+    virtual IRHIQueue* GetQueue(EQueueType Type = EQueueType::Graphics) = 0;
 
     virtual TUniquePtr<IRHIBuffer> CreateBuffer(const FBufferDesc& Desc) = 0;
     virtual TUniquePtr<IRHITexture> CreateTexture(const FTextureDesc& Desc) = 0;

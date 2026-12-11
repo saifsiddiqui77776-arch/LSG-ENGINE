@@ -17,6 +17,7 @@ enum class EPixelFormat : uint8 {
     B8G8R8A8_SRGB,
     R16G16B16A16_SFLOAT,
     R32_SFLOAT,
+    D16_UNORM,
     D24_UNORM_S8_UINT,
     D32_SFLOAT,
     ASTC_4x4_UNORM,

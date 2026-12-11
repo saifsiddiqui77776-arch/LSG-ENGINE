@@ -395,6 +395,7 @@ bool FLitCubeRenderer::EnsurePipeline(IRHIDevice& Device, EPixelFormat ColorForm
     if (Pipeline && TargetColorFormat == ColorFormat && TargetDepthFormat == DepthFormat) {
         return true;
     }
+    if (Pipeline) Device.WaitIdle();
     TargetColorFormat = ColorFormat;
     TargetDepthFormat = DepthFormat;
 
@@ -424,7 +425,11 @@ bool FLitCubeRenderer::EnsurePipeline(IRHIDevice& Device, EPixelFormat ColorForm
 
 void FLitCubeRenderer::Shutdown() {
     bInitialized = false;
-    RenderGraph.Reset();
+    for (uint32 I = 0; I < MaxFramesInFlight; ++I) {
+        RenderGraphs[I].Reset();
+        DepthTextures[I].reset();
+    }
+    LastGraphStats = {};
     Pipeline.reset();
     PipelineLayout.reset();
     for (uint32 I = 0; I < MaxFramesInFlight; ++I) {
@@ -479,6 +484,8 @@ bool FLitCubeRenderer::RenderFrame(IRHIDevice& Device, IRHICommandList& CommandL
         return false;
     }
 
+    // The caller waits for this slot's fence before reusing its UBO, graph or depth target.
+    FRenderGraph& RenderGraph = RenderGraphs[Slot];
     RenderGraph.Reset();
     const FRGTextureHandle ColorHandle =
         RenderGraph.ImportTexture("FrameColor", TargetColor, InitialColorState, FinalColorState);
@@ -490,7 +497,14 @@ bool FLitCubeRenderer::RenderFrame(IRHIDevice& Device, IRHICommandList& CommandL
     DepthDesc.Format = TargetDepthFormat;
     DepthDesc.Usage = ETextureUsage::DepthStencilAttachment;
     DepthDesc.DebugName = "FrameDepth";
-    const FRGTextureHandle DepthHandle = RenderGraph.CreateTexture("FrameDepth", DepthDesc);
+    bool bNewDepth = !DepthTextures[Slot] || DepthTextures[Slot]->GetWidth() != PixelWidth ||
+                     DepthTextures[Slot]->GetHeight() != PixelHeight ||
+                     DepthTextures[Slot]->GetFormat() != TargetDepthFormat;
+    if (bNewDepth) DepthTextures[Slot] = Device.CreateTexture(DepthDesc);
+    if (!DepthTextures[Slot]) return false;
+    const FRGTextureHandle DepthHandle = RenderGraph.ImportTexture(
+        "FrameDepth", DepthTextures[Slot].get(),
+        bNewDepth ? EResourceState::Undefined : EResourceState::DepthStencilWrite);
 
     const bool bTimestamps = bWriteTimestamps && Device.GetCapabilities().bSupportsTimestamps;
     IRHIBuffer* VB = VertexBuffer.get();
@@ -509,7 +523,7 @@ bool FLitCubeRenderer::RenderFrame(IRHIDevice& Device, IRHICommandList& CommandL
         },
         [=](FRGPassContext& Ctx, IRHICommandList& Cmd) {
             if (bTimestamps) {
-                Cmd.WriteTimestamp(0);
+                Cmd.WriteTimestamp(Slot * 2);
             }
             FRHIRenderPassDesc RPDesc;
             RPDesc.Width = PixelWidth;
@@ -543,12 +557,13 @@ bool FLitCubeRenderer::RenderFrame(IRHIDevice& Device, IRHICommandList& CommandL
             Cmd.DrawIndexed(NumIndices, 1, 0, 0, 0);
             Cmd.EndRenderPass();
             if (bTimestamps) {
-                Cmd.WriteTimestamp(1);
+                Cmd.WriteTimestamp(Slot * 2 + 1);
             }
         });
 
     if (!RenderGraph.Compile()) {
         return false;
     }
+    LastGraphStats = RenderGraph.GetStats();
     return RenderGraph.Execute(Device, CommandList);
 }

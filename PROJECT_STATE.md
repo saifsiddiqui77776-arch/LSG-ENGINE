@@ -1,14 +1,24 @@
 # LSG ENGINE — Project state
 
-**Current phase: 6 — continue the RHI/Vulkan implementation on `feature/phase-6-rhi`.
-Initial Host tests and Android APK failed compilation; fixes and validation are in progress.**
+**Current phase: 6 — implementation and automated validation complete on `feature/phase-6-rhi`;
+phone acceptance remains pending. Code `afa9d82` passed Host tests and Android APK on 2026-12-10.**
 Phase 1, 2 and 4 are complete. Phase 3 phone tests and Phase 5 hardware checks remain pending.
-The Phase 6 scope, implementation and acceptance plan is in [Phase 6 plan](Docs/Phase6Plan.md).
-Build only on GitHub Actions; create a PR after both workflows succeed and do not merge it.
+The scope is in [Phase 6 plan](Docs/Phase6Plan.md); exact acceptance checks and hardware limits
+are in [Phase 6 validation](Docs/Phase6Validation.md). Build only on GitHub Actions.
 
 ## CONTINUE FROM
-- Continue `feature/phase-6-rhi`; repair the failed CI, review frame/resource synchronization and swapchain recovery, then verify both workflows on the final pushed commit.
-- Phone verification for the Vulkan cube, sustained 60 FPS, validation errors, ASTC, pre-rotation, pipeline cache and surface recreation remains pending.
+- Latest testing: see `Docs/TestingReport2026-12-11.md`. Fresh Host tests and Android APK passed for `17dbb9ca`. Phone Vulkan/ASTC cube and zero-error samples are observed. Full input retest: two passed, three failed (tap, Unicode snapshot, mouse scroll), one OEM gesture skip; isolated Unicode passed. Strict FPS and complete Vulkan lifecycle/pre-rotation acceptance remain open.
+- Continue with the phone acceptance matrix in `Docs/Phase6Validation.md`, using the debug and device-test APKs from the same green commit. Vulkan cube, sustained 60 FPS, device validation errors, ASTC sampling, pre-rotation, warm cache restart and Android surface/lifecycle checks are pending.
+- Retest the preserved Phase 5 GLES diagnostics via the debug INPUT/CUBE switch or `lsg.renderer=gles`; its six device cases have not been rerun for Phase 6. Phase 3 arm64 tests/benchmarks and Phase 5 tablet/stylus/physical peripherals remain pending.
+- Keep the follow-up PR for `feature/phase-6-rhi` open and unmerged. PR #7 was merged externally during this session; its main history is integrated, and the remaining fixes belong to the follow-up PR. Do not start Phase 7 automatically.
+- Confirm Host tests and Android APK for the current pushed HEAD with `gh run list --limit 3 --json status,conclusion,name`; the code verification record below identifies the tested implementation.
+
+## Phase 6 implementation and verification
+- RHI devices, ordered graphics/transfer/compute queues, RAII resources, descriptors, pipelines, command lists, fences, barriers, ASTC formats, GPU timestamps and debug markers are implemented. Queue types share one Vulkan graphics family; compute is exposed only when that family supports it.
+- Vulkan 1.1 uses VMA, persisted cache envelopes with bounded size/checksum/device/driver/ABI/layer/UUID checks, build-time SPIR-V, debug-only Khronos validation with synchronization checks, swapchain pre-rotation, native-window retention and surface/synchronization recreation. Android selects a supported D32/D24/D16 depth target.
+- The render graph schedules producer/consumer versions, culls unused passes, aliases compatible physical resources across disjoint lifetimes and inserts state/write barriers. Two frame slots retain separate cube depth targets, UBOs, graphs and timestamp queries until their fences complete.
+- Code `afa9d82`: [Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48616222919) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48616222903) succeeded. Host log: 954 Core/RHI tests passed; one ASTC upload case skipped because Lavapipe lacks ASTC; both object stress tests and both GLES rendering tests passed. Real Vulkan cube/readback, aliases, queue/fence reuse, cache round-trip and 20 XCB surface detach/recover cycles pass with zero validation errors. Shader SPIR-V validation, object ASan/LSan and Release benchmarks passed.
+- Android XML: 33 tests, zero failures/errors/skips, including eight Unicode/Backspace cases. CI builds debug, device-test and signed release APKs, verifies validation is present only in debug, and packages upstream license notices. This does not claim a new phone test run.
 
 ## Previous phase verification
 Phase 2 shell closure (2026-12-10): the SAF bridge imports a picked document
@@ -108,6 +118,8 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point. Storage, crash and splash details are in [Android shell](Docs/AndroidShell.md).
 - `LSGCore`: core runtime, jobs, I/O, config and console; `Objects` and `Reflection` implement Phase 4.
 - `LSGPlatform`: platform-independent surface metrics and touch gestures; Android adapter/debug drawing in `app/src/main/cpp/AndroidInput.*`.
+- `LSGRHI`: resources/queues/commands, render graph and the lit textured cube verification scene; `LSGShaders` embeds GLSL compiled to Vulkan 1.1 SPIR-V during the build.
+- `LSGRHIVulkan`: Vulkan loader, VMA resources, pipelines/cache, validation, timestamps and Android/XCB swapchains. `app/src/main/cpp/VulkanCubeRenderer.*` owns the Android Vulkan scene and recovery loop.
 - `LSGCoreTests`: host unit tests. Register sources by hand in `Engine/Source/Runtime/Core/Tests/CMakeLists.txt`.
 - `LSGObjectModelStress`: separate CTest invocation of the stress/integration suite from `LSGCoreTests`.
 - `LSGCoreBench`: Release benchmark executable; [benchmark log](Docs/BenchmarkLog.md).
@@ -120,9 +132,9 @@ Commands below describe the runners; do not run them on the phone.
 - [Android APK](.github/workflows/android.yml): `gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease` → `lsg-debug-apk`, `lsg-release-apk`, `lsg-input-device-tests-apk` and unit-test XML.
 - [Host tests](.github/workflows/host-tests.yml):
   ```sh
-  cmake -S Engine -B build -DCMAKE_BUILD_TYPE=Debug
+   cmake -S Engine -B build -DCMAKE_BUILD_TYPE=Debug -DLSG_BUILD_INPUT_OVERLAY_TESTS=ON
   cmake --build build -j
-  ctest --test-dir build --output-on-failure
+   xvfb-run -a ctest --test-dir build --output-on-failure --timeout 300
   cmake -S Engine -B build-rel -DCMAKE_BUILD_TYPE=Release -DLSG_BUILD_TESTS=OFF
   cmake --build build-rel --target LSGCoreBench -j
   build-rel/Source/Runtime/Core/Benchmarks/LSGCoreBench --out=benchmark-log.md
@@ -138,6 +150,8 @@ Commands below describe the runners; do not run them on the phone.
 - Failure log: `gh run view <id> --log-failed | tail -n 150`.
 
 ## Known issues
+- Phase 6 phone acceptance is open; XCB/Lavapipe proves the shared recovery path, while Android compositor/driver behavior and 60 FPS require device evidence. ASTC integration is a host capability skip and must be exercised on supporting hardware.
+- RHI access and queue submissions use the game thread. Keep GPU resources and graphs alive until their submission fence signals; graph memory statistics estimate texel payload, excluding driver allocation padding.
 - SAF triggers are debug-shell shortcuts; the editor does not call the bridge yet. Imports copy into app-private storage instead of exposing provider descriptors. Tree grants are persisted but no engine asset path uses them yet.
 - Release builds are signed but not minified; packaging, AAB and R8 keep rules remain Phase 36. `profile` is not built in CI.
 - Native crash frames are raw program counters (no symbols in the APK). Java crash reporting is not opt-in yet; the Phase 36 crash reporter will add consent.

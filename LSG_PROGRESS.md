@@ -6,8 +6,10 @@
 
 ## ABHI KAHAN HO
 
-- Phase 6 ka kaam chal raha hai.
-- GitHub par build aur tests theek karne hain.
+- Phase 6 ka code tayyar hai.
+- GitHub par build aur tests green hain.
+- Phone par cube dikh raha hai.
+- Phone ke touch, text aur mouse tests mein dikkat mili hai.
 
 ## ✅ HO GAYA
 
@@ -19,8 +21,7 @@
 
 - Phase 3 — Core ke phone tests baaki hain.
 - Phase 5 — Tablet aur asli input devices ke checks baaki hain.
-- Phase 6 — Graphics ka code aur tests poore karne hain.
-- Phase 6 ko phone par chala kar dekhna baaki hai.
+- Phase 6 — Phone ki speed aur baar-baar wapas aane ke checks baaki hain.
 
 ## ⬜ ABHI SHURU NAHI HUA
 

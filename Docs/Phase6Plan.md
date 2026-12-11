@@ -11,7 +11,7 @@
   - `Public/RHIResources.h`: descriptors and RAII resource interfaces (`IRHIBuffer`, `IRHITexture`, `IRHISampler`, `IRHIShader`, `IRHIDescriptorSetLayout`, `IRHIDescriptorSet`, `IRHIPipelineLayout`, `IRHIPipeline`, `IRHIFence`, `IRHISwapchain`).
   - `Public/RHICommandList.h`: command recording, render pass, barriers, copy, draw, GPU timestamps, debug markers.
   - `Public/RHIDevice.h`: device creation, capabilities, pipeline cache load/save, timestamp resolution, validation error tracking, device-lost state.
-  - `Public/RenderGraph.h`, `Private/RenderGraph.cpp`: DAG scheduling, dead-pass culling, lifetime analysis, interval-coloring transient resource aliasing, automatic resource barriers, execution.
+   - `Public/RenderGraph.h`, `Private/RenderGraph.cpp`: DAG scheduling, dead-pass culling, lifetime analysis, compatible physical-resource alias slots, automatic resource barriers, execution. Memory statistics estimate texel payload; incompatible resources never report shared storage.
   - `Public/LitCubeScene.h`, `Private/LitCubeScene.cpp`: 24-vertex lit textured cube mesh, procedural RGBA8 & Khronos-spec ASTC 4x4 void-extent texture generator, RenderGraph pass builder, MVP + directional lighting + pre-rotation calculation.
 - `Engine/Shaders/`:
   - `LitCube.vert`, `LitCube.frag` (GLSL 450 -> Vulkan 1.1 SPIR-V at build time).
@@ -39,3 +39,17 @@
 - Build exclusively on GitHub Actions. Read failed job logs and fix failures until Host tests (including stress, sanitizers, Vulkan and GLES) and Android APK succeed for the same final commit.
 - Record phone-only acceptance separately: sustained 60 FPS, zero validation errors, ASTC sampling, pre-rotation, cache warm restart and 20 background/rotation/surface recreation cycles remain pending until observed on hardware.
 - Finish with an open PR to main, no merge, a concise progress file, current license notices and a `CONTINUE FROM` entry in `PROJECT_STATE.md`.
+
+## 5. Review implementation
+- Each in-flight frame retains its depth target and graph until its acquire fence completes; queries use two indices per frame slot and resolve before reset, without waiting on unwritten queries.
+- Render graph tracks state per physical alias slot, inserts write dependencies even without a layout change, rejects invalid/uninitialized/cyclic graphs and culls unused resource versions. Compatible resources share one VMA image/buffer across disjoint lifetimes.
+- Linux XCB WSI under Xvfb exercises the same swapchain implementation through acquire/submit/present, resize and 20 surface detach/recover cycles with synchronization validation enabled. It does not certify Android's compositor or driver.
+- Debug shell provides INPUT/CUBE switching. The `lsg.renderer=gles` intent extra explicitly selects the preserved GLES overlay; Phase 5 instrumentation selects this path.
+- Pipeline cache envelopes carry size, adapter/driver identity, ABI, validation mode, UUID and payload integrity; driver bytes remain opaque and files are replaced by rename. Unknown/corrupt files rebuild an empty cache.
+- RHI exposes graphics/transfer/compute submission queues. Phase 6 maps them to one ordered Vulkan graphics family; compute is advertised only when that family supports it. Queue/fence reuse and actual transient alias render/readback have Vulkan regressions.
+- Query depth attachment support and select D32, D24/S8 or D16 for the Android cube, avoiding an unsupported hard-coded depth format on Vulkan 1.1 hardware.
+
+## 6. Implementation result
+- The implementation above is complete and code `afa9d82` passed Host tests and Android APK on GitHub Actions. Evidence and the ASTC host capability skip are recorded in `Docs/Phase6Validation.md`.
+- Phase 6's physical acceptance target remains open: the phone must demonstrate sustained 60 FPS, zero validation errors and successful Android surface recovery. Phase 3 phone checks and Phase 5 hardware checks are retained.
+- Keep the verified follow-up PR open and unmerged; `PROJECT_STATE.md` records the continuation point. No Phase 7 work is included.

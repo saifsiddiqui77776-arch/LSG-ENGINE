@@ -5,6 +5,13 @@
 #include "Templates/SmartPointers.h"
 #include "VulkanLoader.h"
 
+#if defined(__ANDROID__)
+#include <android/native_window.h>
+struct FNativeWindowRelease {
+    void operator()(ANativeWindow* Window) const { ANativeWindow_release(Window); }
+};
+#endif
+
 class FVulkanDevice;
 class FVulkanTexture;
 
@@ -47,7 +54,7 @@ public:
 private:
     bool CreateSurface();
     void DestroySurface();
-    bool CreateSwapchainObjects(VkSwapchainKHR OldSwapchain);
+    bool CreateSwapchainObjects();
     void DestroySwapchainObjects();
     bool CreateSyncObjects();
     void DestroySyncObjects();
@@ -56,6 +63,9 @@ private:
     FRHISwapchainDesc Desc;
     VkSurfaceKHR Surface = VK_NULL_HANDLE;
     VkSwapchainKHR Swapchain = VK_NULL_HANDLE;
+#if defined(__ANDROID__)
+    TUniquePtr<ANativeWindow, FNativeWindowRelease> RetainedWindow;
+#endif
 
     uint32 LogicalWidth = 0;
     uint32 LogicalHeight = 0;

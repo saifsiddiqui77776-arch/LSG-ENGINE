@@ -10,6 +10,10 @@
 #endif
 #endif
 
+#if defined(LSG_VULKAN_XCB)
+#define VK_USE_PLATFORM_XCB_KHR 1
+#endif
+
 #include <vulkan/vulkan.h>
 
 /** Dynamically loaded Vulkan 1.1 + surface + debug-utils function table. */
@@ -45,6 +49,8 @@ struct FVulkanDispatch {
     PFN_vkGetPhysicalDeviceSurfacePresentModesKHR GetPhysicalDeviceSurfacePresentModesKHR = nullptr;
 #if defined(__ANDROID__)
     PFN_vkCreateAndroidSurfaceKHR CreateAndroidSurfaceKHR = nullptr;
+#elif defined(LSG_VULKAN_XCB)
+    PFN_vkCreateXcbSurfaceKHR CreateXcbSurfaceKHR = nullptr;
 #endif
 
     // Debug utils (instance/device optional)
