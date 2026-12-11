@@ -8,6 +8,7 @@ The current scope is in [Phase 8 plan](Docs/Phase8Plan.md); acceptance evidence 
 in [Phase 8 validation](Docs/Phase8Validation.md). Build only on GitHub Actions.
 
 ## CONTINUE FROM
+- Phase 9 final phone suite now checks actual density and 100/150/200% scale button input with screenshots and visible-tree assertions, in addition to multilingual pixels and twenty surface cycles. New exact-commit CI and phone results pending.
 - Phase 9 completion: replace FreeType's ASan-failing outline-overlap SDF path with normal bitmap rasterization followed by bitmap SDF. Include pending buffer/descriptor reuse and flat quad varyings; verify both exact-commit workflows and unchanged phone acceptance before closure.
 - Phase 9 intermediate UBO phone case passes in 29.26 s, but the gallery scroll case cannot initialize at 59+ FPS (last sample 51 FPS, 13.028 ms CPU). Reuse retired instance buffers/descriptors and eliminate fragment-stage UBO reads via flat varyings; keep the unchanged scrolling threshold for the final retest. Evidence remains under `/sdcard/Download/lsg-phase9-19d51c6/`.
 - Phase 9 phone smoke with the UBO renderer now presents the gallery. Visual review exposed overlapping-contour SDF artifacts and Noto Sans SC's default weight 100; enable SDF overlap handling and choose normal weight 400 before shaping. Revalidate final CI/images/phone after this change.

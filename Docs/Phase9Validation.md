@@ -10,6 +10,9 @@ to preserve filled intersections without that path. Existing intersection,
 normal-weight, atlas and multilingual GPU checks exercise the replacement.
 The buffer/descriptor reuse and flat-varying optimization are included in the
 same final CI/device retest; scrolling thresholds remain unchanged.
+Phone acceptance also taps the actual density/scale buttons, checks both density
+modes and 100/150/200% scaling with a visible bounded tree and zero RHI errors,
+and saves a compositor screenshot at each scale for visual inspection.
 
 Completion review separates the 16/20/40 px icon atlas bands and checks every
 cell against all other sizes for overlap and atlas bounds. Implementation

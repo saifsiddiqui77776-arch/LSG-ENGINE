@@ -3,6 +3,8 @@ package com.lsg.engine
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,6 +28,18 @@ class Phase9RenderingDeviceTest {
             SystemClock.sleep(50)
         }
         assertTrue("$label snapshot=${state()}", predicate())
+    }
+    private fun tapSetting(name: String) {
+        val snapshot = state()
+        val down = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                snapshot.getDouble(name + "X").toFloat(), snapshot.getDouble(name + "Y").toFloat(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            try { assertTrue("setting touch injected", instrumentation.uiAutomation.injectInputEvent(event, true)) }
+            finally { event.recycle() }
+            SystemClock.sleep(50)
+        }
     }
     @Test fun multilingualSdfPixelsAndTwentySurfaceRecreations() {
         val evidence = File(instrumentation.targetContext.filesDir, "phase9-acceptance").apply { mkdirs() }
@@ -68,6 +82,30 @@ class Phase9RenderingDeviceTest {
                 assertEquals(5000, snapshot.getInt("rows"))
                 assertEquals(4, snapshot.getInt("fonts"))
                 report.append("cycle=$cycle $snapshot\n")
+            }
+            val initialDensity = state().getInt("touch")
+            repeat(2) { toggle ->
+                tapSetting("density")
+                val expected = if (toggle == 0) 1 - initialDensity else initialDensity
+                await("density toggles through actual pointer input") { state().optInt("touch") == expected }
+                report.append("density=$toggle ${state()}\n")
+            }
+            for (scale in listOf(1.5, 2.0, 1.0)) {
+                tapSetting("scale")
+                await("UI scale $scale presents fresh frames") { state().optDouble("uiScale") == scale && state().optInt("quads") > 0 }
+                val frame = state().getLong("frame")
+                await("scaled layout settles") { state().optLong("frame") > frame + 10 }
+                val snapshot = state()
+                assertEquals(0, snapshot.getInt("errors"))
+                assertEquals(5000, snapshot.getInt("rows"))
+                assertTrue("scaled tree stays visible", snapshot.getDouble("treeH") > 30)
+                assertTrue("scaled rows stay bounded", snapshot.getInt("live") < 100)
+                instrumentation.waitForIdleSync()
+                SystemClock.sleep(250)
+                val scaled = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+                File(evidence, "Scale${(scale * 100).toInt()}.png").outputStream().use { scaled.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                scaled.recycle()
+                report.append("uiScale=$scale $snapshot\n")
             }
             File(evidence, "Rendering.txt").writeText(report.toString())
         }
