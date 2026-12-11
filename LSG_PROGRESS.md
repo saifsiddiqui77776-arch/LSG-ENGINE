@@ -23,7 +23,7 @@
 
 - Phase 3 — Phone par Core ke sahi kaam karne wale tests chalane hain.
 - Phase 3 — Phone par Core ki speed naapkar naye natije likhne hain.
-- Phase 5 — Phone ke touch, text aur mouse tests ki dikkat door karni hai.
+- Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
 - Phase 6 — Phone ki speed aur baar-baar wapas aane ke checks baaki hain.
 
 ## 🔜 RELEASE SE PEHLE
