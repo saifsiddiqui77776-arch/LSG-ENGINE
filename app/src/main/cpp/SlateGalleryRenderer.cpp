@@ -140,7 +140,7 @@ void FSlateGalleryRenderer::Motion(const GameActivityMotionEvent& E, const FPlat
                       (GameActivityPointerAxes_getY(&E.pointers[Index]) - Top) / Scale};
     Gallery.GetApplication().RouteEvent(std::move(Event));
 }
-void FSlateGalleryRenderer::Device(const FDeviceEvent& E) {
+void FSlateGalleryRenderer::OnDevice(const FDeviceEvent& E) {
     FUIEvent Event;
     if (E.Kind == EInputKind::Text && E.Code == 0) {
         Event.Type = EEventType::Text; Event.Text = E.Text; Event.bTextSnapshot = true;

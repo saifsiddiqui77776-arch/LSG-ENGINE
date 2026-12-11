@@ -26,3 +26,8 @@ Pending acceptance:
 The phone adapter uses the GLES RHI on its platform-owned EGL context. The same
 renderer supports Vulkan through IRHIDevice. GPU resources must be retired with
 their fence before Prepare, atlas reset, Release or destruction.
+
+The renderer clears a D24/S8 attachment, writes per-batch rounded clip geometry
+with color writes disabled, and draws content with stencil equality plus an
+analytic coverage edge. Ordinary rectangles use scissors. Vulkan/GLES use the
+same straight-alpha blend equation, including destination alpha.

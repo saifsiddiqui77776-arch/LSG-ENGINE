@@ -17,6 +17,9 @@ private:
     TUniquePtr<IRHIDescriptorSetLayout> SetLayout;
     TUniquePtr<IRHIPipelineLayout> Layout;
     TUniquePtr<IRHIPipeline> Pipeline;
+    TUniquePtr<IRHIPipeline> StencilClear, StencilWrite, StencilTest;
+    TUniquePtr<IRHITexture> Stencil;
+    IRHIDevice* Owner = nullptr;
     TUniquePtr<IRHISampler> Sampler;
     TUniquePtr<IRHIBuffer> Instances;
     struct FPage {

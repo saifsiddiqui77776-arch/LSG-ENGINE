@@ -480,7 +480,7 @@ extern "C" void android_main(android_app* app) {
                 event.Kind == EInputKind::Device)
             {
                 engine.input.ProcessDevice(event);
-                if (engine.gallery && active) engine.gallery->Device(event);
+                if (engine.gallery && active) engine.gallery->OnDevice(event);
             }
         }
         for (const auto& storage : DrainAndroidStorageEvents()) {

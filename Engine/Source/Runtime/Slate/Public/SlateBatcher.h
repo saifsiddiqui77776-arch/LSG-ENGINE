@@ -9,7 +9,7 @@ namespace LSG::Slate {
 struct FSlateInstance {
     std::array<float, 4> Bounds{}, UV{}, Color{}, EndColor{}, Params{}, Transform{}, Clip{}, RoundedClip{}, Extra{}, Reserved{};
 };
-struct FSlateBatch { std::uint32_t First = 0, Count = 0; int Texture = -1; FRect Scissor; };
+struct FSlateBatch { std::uint32_t First = 0, Count = 0; int Texture = -1; FRect Scissor; FRect Mask{}; float MaskRadius = 0; };
 struct FSlateBatchData { std::vector<FSlateInstance> Instances; std::vector<FSlateBatch> Batches; };
 /** Preserves painter order; adjacent compatible quads become one instanced draw. */
 class FSlateBatcher {

@@ -6,6 +6,7 @@ layout(location=0) in vec2 local;
 layout(location=1) in vec2 texCoord;
 layout(location=2) flat in uint index;
 layout(location=3) in vec2 screen;
+layout(location=4) flat in uint stencilMode;
 layout(location=0) out vec4 outColor;
 float rounded(vec2 p, vec2 halfSize, float radius) {
     radius = min(radius,min(halfSize.x,halfSize.y));
@@ -14,6 +15,11 @@ float rounded(vec2 p, vec2 halfSize, float radius) {
 }
 void main() {
     Quad q=quads[index];
+    if(stencilMode==1u) { outColor=vec4(0); return; }
+    if(stencilMode==2u) {
+        if(rounded(screen-q.roundedClip.xy-q.roundedClip.zw*0.5,q.roundedClip.zw*0.5,q.params.w)>0.0) discard;
+        outColor=vec4(0); return;
+    }
     if(any(lessThan(screen,q.clip.xy))||any(greaterThanEqual(screen,q.clip.xy+q.clip.zw))) discard;
     float coverage=1.0;
     if(q.params.w>0.0) coverage*=1.0-smoothstep(-0.5,0.5,rounded(screen-q.roundedClip.xy-q.roundedClip.zw*0.5,q.roundedClip.zw*0.5,q.params.w));

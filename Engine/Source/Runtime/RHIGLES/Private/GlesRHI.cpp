@@ -621,6 +621,14 @@ struct FCommands final : TOwned<IRHICommandList, EKind::Commands> {
             constexpr GLenum Comparisons[] = {GL_NEVER,   GL_LESS,     GL_EQUAL,  GL_LEQUAL,
                                               GL_GREATER, GL_NOTEQUAL, GL_GEQUAL, GL_ALWAYS};
             glDepthFunc(Comparisons[static_cast<uint32>(D.DepthCompare)]);
+            const GLboolean ColorWrite = D.bColorWrite ? GL_TRUE : GL_FALSE;
+            glColorMask(ColorWrite, ColorWrite, ColorWrite, ColorWrite);
+            if (D.bStencilTest) {
+                glEnable(GL_STENCIL_TEST);
+                glStencilFunc(Comparisons[static_cast<uint32>(D.StencilCompare)], static_cast<GLint>(D.StencilReference), 255);
+                glStencilMask(D.bStencilReplace ? 255 : 0);
+                glStencilOp(GL_KEEP, GL_KEEP, D.bStencilReplace ? GL_REPLACE : GL_KEEP);
+            } else glDisable(GL_STENCIL_TEST);
             if (D.BlendMode == EBlendMode::Opaque)
                 glDisable(GL_BLEND);
             else {

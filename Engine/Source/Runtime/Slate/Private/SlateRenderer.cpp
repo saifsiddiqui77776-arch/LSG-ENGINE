@@ -17,7 +17,7 @@ bool FSlateRenderer::Initialize(IRHIDevice& D, EPixelFormat Format) {
     if (Pipeline) return false;
     auto Shader = CompileShaders();
     if (!Shader.IsValid()) { LOG(LogRHI, Error, "Slate shader: %s", Shader.Error.c_str()); return false; }
-    bGles = D.GetBackend() == ERHIBackend::GLES;
+    bGles = D.GetBackend() == ERHIBackend::GLES; Owner = &D;
     Vertex = Stage(D, Shader.Vertex, EShaderStage::Vertex); Fragment = Stage(D, Shader.Fragment, EShaderStage::Fragment);
     FRHIDescriptorSetLayoutDesc Sets; Sets.Bindings.Add({0, EDescriptorType::StorageBuffer, EShaderStageFlags::AllGraphics, 1}); Sets.Bindings.Add({1, EDescriptorType::CombinedImageSampler, EShaderStageFlags::Fragment, 1});
     SetLayout = D.CreateDescriptorSetLayout(Sets);
@@ -26,8 +26,12 @@ bool FSlateRenderer::Initialize(IRHIDevice& D, EPixelFormat Format) {
     FSamplerDesc S; S.AddressU = S.AddressV = EAddressMode::ClampToEdge; Sampler = D.CreateSampler(S);
     if (!Layout || !Sampler) return false;
     FPipelineDesc P; P.VertexShader = Vertex.get(); P.FragmentShader = Fragment.get(); P.Layout = Layout.get(); P.ColorFormats.Add(Format);
-    P.CullMode = ECullMode::None; P.bDepthTest = P.bDepthWrite = false; P.BlendMode = EBlendMode::AlphaBlend; P.DebugName = "SlateInstancedQuads";
-    Pipeline = D.CreateGraphicsPipeline(P); return Pipeline != nullptr;
+    P.CullMode = ECullMode::None; P.bDepthTest = P.bDepthWrite = false; P.BlendMode = EBlendMode::AlphaBlend; P.DebugName = "SlateInstancedQuads"; P.DepthFormat = EPixelFormat::D24_UNORM_S8_UINT;
+    Pipeline = D.CreateGraphicsPipeline(P);
+    P.bStencilTest = true; P.bStencilReplace = true; P.bColorWrite = false; StencilClear = D.CreateGraphicsPipeline(P);
+    P.StencilReference = 1; StencilWrite = D.CreateGraphicsPipeline(P);
+    P.bStencilReplace = false; P.bColorWrite = true; P.StencilCompare = ECompareOp::Equal; StencilTest = D.CreateGraphicsPipeline(P);
+    return Pipeline && StencilClear && StencilWrite && StencilTest;
 }
 bool FSlateRenderer::Prepare(IRHIDevice& D, IRHICommandList& Commands, const FSlateBatchData& Data, const FSlateText& Text) {
     if (!Pipeline || Data.Instances.size() > FSlateBatcher::MaxInstances) return false;
@@ -56,7 +60,14 @@ bool FSlateRenderer::Prepare(IRHIDevice& D, IRHICommandList& Commands, const FSl
 }
 void FSlateRenderer::Draw(IRHICommandList& C, IRHITexture* Target, const FSlateBatchData& Data, bool bClear) {
     if (!Pipeline || !Target || !Instances) return;
+    const bool bNewStencil = !Stencil || Stencil->GetWidth() != Target->GetWidth() || Stencil->GetHeight() != Target->GetHeight();
+    if (bNewStencil) {
+        Stencil = Owner->CreateTexture({Target->GetWidth(), Target->GetHeight(), 1, EPixelFormat::D24_UNORM_S8_UINT, ETextureUsage::DepthStencilAttachment, "SlateClipStencil"});
+        if (!Stencil) return;
+    }
+    FRHIBarrier DepthBarrier{Stencil.get(), nullptr, bNewStencil ? EResourceState::Undefined : EResourceState::DepthStencilWrite, EResourceState::DepthStencilWrite}; C.ResourceBarrier(&DepthBarrier, 1);
     FRHIRenderPassDesc Pass; Pass.Width = Target->GetWidth(); Pass.Height = Target->GetHeight(); Pass.DebugName = "LSlate";
+    Pass.DepthAttachment.Texture = Stencil.get(); Pass.DepthAttachment.LoadOp = ELoadOp::Clear;
     FRHIColorAttachment Color; Color.Texture = Target; Color.LoadOp = bClear ? ELoadOp::Clear : ELoadOp::Load; Color.ClearColor = FLinearColor(26.0f / 255, 26.0f / 255, 26.0f / 255, 1); Pass.ColorAttachments.Add(Color);
     C.BeginRenderPass(Pass); C.SetViewport(0, 0, static_cast<float>(Pass.Width), static_cast<float>(Pass.Height)); C.SetPipeline(Pipeline.get());
     struct FPush { float Viewport[4]; std::uint32_t Draw[4]; } Push{{static_cast<float>(Pass.Width), static_cast<float>(Pass.Height), bGles ? -1.0f : 1.0f, 0}, {0, 0, 0, 0}};
@@ -68,7 +79,13 @@ void FSlateRenderer::Draw(IRHICommandList& C, IRHITexture* Target, const FSlateB
         const int Bottom = std::min(static_cast<int>(Pass.Height), static_cast<int>(std::ceil(Batch.Scissor.Y + Batch.Scissor.H)));
         if (Right <= X || Bottom <= Y) continue;
         C.SetScissor(X, Y, Right - X, Bottom - Y); C.BindDescriptorSet(Layout.get(), 0, Page.Set.get());
-        Push.Draw[0] = Batch.First; C.SetPushConstants(Layout.get(), EShaderStageFlags::Vertex, 0, sizeof(Push), &Push); C.Draw(6, Batch.Count);
+        Push.Draw[0] = Batch.First;
+        if (Batch.MaskRadius > 0) {
+            C.SetPipeline(StencilClear.get()); Push.Draw[1] = 1; C.SetPushConstants(Layout.get(), EShaderStageFlags::Vertex, 0, sizeof(Push), &Push); C.Draw(6);
+            C.SetPipeline(StencilWrite.get()); Push.Draw[1] = 2; C.SetPushConstants(Layout.get(), EShaderStageFlags::Vertex, 0, sizeof(Push), &Push); C.Draw(6);
+            C.SetPipeline(StencilTest.get());
+        } else C.SetPipeline(Pipeline.get());
+        Push.Draw[1] = 0; C.SetPushConstants(Layout.get(), EShaderStageFlags::Vertex, 0, sizeof(Push), &Push); C.Draw(6, Batch.Count);
     }
     C.EndRenderPass();
 }

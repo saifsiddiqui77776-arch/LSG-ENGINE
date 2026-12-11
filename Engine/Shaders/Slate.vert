@@ -6,6 +6,7 @@ layout(location=0) out vec2 local;
 layout(location=1) out vec2 texCoord;
 layout(location=2) flat out uint index;
 layout(location=3) out vec2 screen;
+layout(location=4) flat out uint stencilMode;
 void main() {
     const vec2 corners[6] = vec2[](vec2(0,0),vec2(1,0),vec2(1,1),vec2(0,0),vec2(1,1),vec2(0,1));
     index = pc.draw.x + gl_InstanceIndex;
@@ -13,6 +14,9 @@ void main() {
     local = (p - 0.5) * q.bounds.zw;
     vec2 rotated = vec2(local.x*q.transform.x-local.y*q.transform.y,local.x*q.transform.y+local.y*q.transform.x);
     screen = q.bounds.xy + q.bounds.zw*0.5 + rotated;
+    stencilMode=pc.draw.y;
+    if(stencilMode==1u) screen=p*pc.viewport.xy;
+    if(stencilMode==2u) screen=q.roundedClip.xy+p*q.roundedClip.zw;
     texCoord = q.uv.xy + p*q.uv.zw;
     vec2 ndc = screen/pc.viewport.xy*2.0-1.0;
     ndc.y *= pc.viewport.z;

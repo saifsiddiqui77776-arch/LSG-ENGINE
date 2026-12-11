@@ -12,7 +12,7 @@ public:
     FSlateGalleryRenderer();
     void Draw(const FPlatformWindow& Window, int Fps, FInputDebugOverlay& Overlay, android_app* App);
     void Motion(const GameActivityMotionEvent& Event, const FPlatformWindow& Window);
-    void Device(const FDeviceEvent& Event);
+    void OnDevice(const FDeviceEvent& Event);
     void Cancel() { Gallery.GetApplication().CancelInput(); }
     void Release();
 private:

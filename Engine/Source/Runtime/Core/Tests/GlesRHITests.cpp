@@ -149,7 +149,8 @@ TEST(SlateGpu, VulkanAndGlesMatchMultilingualTextRoundedClipsAndPainterOrder) {
         for (unsigned Y = 20 + Line * 38; Y < 58 + Line * 38; ++Y) for (unsigned X = 20; X < 300; ++X) Bright += Pixel(X, Y, 0) > 150;
         EXPECT_GT(Bright, 100u) << "language " << Line;
     }
-    for (const auto& Pair : {std::make_pair("SlateVulkan.ppm", &Vk), std::make_pair("SlateGles.ppm", &Gl)}) {
+    const std::pair<const char*, const std::vector<uint8>*> Images[] = {{"SlateVulkan.ppm", &Vk}, {"SlateGles.ppm", &Gl}};
+    for (const auto& Pair : Images) {
         std::ofstream Image(Pair.first, std::ios::binary); Image << "P6\n512 256\n255\n";
         for (std::size_t I = 0; I < Pair.second->size(); I += 4) Image.write(reinterpret_cast<const char*>(Pair.second->data() + I), 3);
     }

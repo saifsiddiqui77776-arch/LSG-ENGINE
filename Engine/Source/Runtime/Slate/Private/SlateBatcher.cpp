@@ -14,8 +14,9 @@ void FSlateBatcher::Quad(const FDrawElement& E, FRect B, FRect UV, int Texture, 
     I.Transform = {std::cos(E.Rotation), std::sin(E.Rotation), 0, 0};
     I.Clip = Rect(E.Clip); I.RoundedClip = Rect(E.RoundedClip);
     const FRect Scissor{I.Clip[0], I.Clip[1], I.Clip[2], I.Clip[3]};
-    if (Data.Batches.empty() || Data.Batches.back().Texture != Texture || !(Data.Batches.back().Scissor == Scissor))
-        Data.Batches.push_back({static_cast<std::uint32_t>(Data.Instances.size()), 0, Texture, Scissor});
+    const FRect Mask{I.RoundedClip[0], I.RoundedClip[1], I.RoundedClip[2], I.RoundedClip[3]};
+    if (Data.Batches.empty() || Data.Batches.back().Texture != Texture || !(Data.Batches.back().Scissor == Scissor) || !(Data.Batches.back().Mask == Mask) || Data.Batches.back().MaskRadius != E.ClipRadius * Scale)
+        Data.Batches.push_back({static_cast<std::uint32_t>(Data.Instances.size()), 0, Texture, Scissor, Mask, E.ClipRadius * Scale});
     ++Data.Batches.back().Count; Data.Instances.push_back(I);
 }
 FSlateBatchData FSlateBatcher::Build(const FDrawList& Draw, FSlateText& Text, float Scale, FVector2 Offset) {
