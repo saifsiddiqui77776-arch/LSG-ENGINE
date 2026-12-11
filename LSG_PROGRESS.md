@@ -9,7 +9,7 @@
 - Phone par graphics ka kaam ho gaya hai.
 - Phone par touch aur text tests pass hain.
 - Core ke phone tests aur release wale checks baaki hain.
-- Core ke phone tests aur speed naapne ki taiyari chal rahi hai.
+- Core ke phone tests aur speed naapne ke tools taiyar hain.
 
 ## ✅ HO GAYA
 

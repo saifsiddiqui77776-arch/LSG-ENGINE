@@ -43,3 +43,20 @@ Temporary test/benchmark files use `/data/local/tmp/lsg/tmp`. Each invocation
 replaces the previous reports. A build or `--gtest_list_tests` smoke check
 does not establish a passing device test run; record device results only
 after the full command finishes.
+
+## Installation verification (2026-12-11)
+
+Tool implementation `6b18909` passed [Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48785955387)
+and [Android APK, including the arm64 Core job](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48785955719).
+The downloaded artifact's checksums matched both before and after copying
+through shared storage into `/data/local/tmp/lsg` with `rish`. Both executables
+and the runner have mode 755. On the Android 15 arm64 phone, the test binary
+listed 895 tests and the benchmark reached its existing argument/usage handler
+(unsupported `--help`, expected exit 2), verifying both executables load.
+
+Runner shell syntax and stubbed success/Core-failure/stress-failure/benchmark-failure
+paths were checked; each runs all three commands and preserves their exit codes
+in the report. These checks do not run the real tests or speed measurements.
+The full phone command above is ready; device test results and benchmark numbers
+remain pending. [PR #14](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/pull/14)
+is open and must remain unmerged.
