@@ -2,6 +2,9 @@
 
 #include <android/input.h>
 #include <jni.h>
+#include <android/asset_manager.h>
+#include "GlesRHI.h"
+#include "SlateStyle.h"
 
 #include <cctype>
 #include <cstdio>
@@ -45,10 +48,31 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_lsg_engine_MainActivity_nativeGall
 FSlateGalleryRenderer::FSlateGalleryRenderer() {
     std::lock_guard Lock(SnapshotMutex); Snapshot = "{}";
 }
+void FSlateGalleryRenderer::Release() {
+    if (Device) Device->WaitIdle();
+    for (auto& Frame : Frames) { Frame.Renderer.reset(); Frame.Commands.reset(); Frame.Fence.reset(); }
+    NextFrame = 0; Target.reset(); Swapchain.reset(); Device.reset();
+}
 void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugOverlay& Overlay, android_app* App) {
+    (void)Overlay;
+    if (!bFontsLoaded) {
+        for (const auto* Name : {"Inter", "NotoSansSC", "NotoSansArabic", "NotoSansDevanagari"}) {
+            const auto Path = std::string("Fonts/") + Name + ".ttf";
+            auto* Asset = AAssetManager_open(App->activity->assetManager, Path.c_str(), AASSET_MODE_BUFFER);
+            if (!Asset) continue;
+            const auto Length = AAsset_getLength64(Asset);
+            if (Length > 0 && Length <= 32 * 1024 * 1024) {
+                std::vector<std::uint8_t> Bytes(static_cast<std::size_t>(Length));
+                if (AAsset_read(Asset, Bytes.data(), Bytes.size()) == Length) Text.AddFont(std::move(Bytes));
+            }
+            AAsset_close(Asset);
+        }
+        bFontsLoaded = true;
+    }
+    FSlateText::Set(&Text);
     const auto Start = std::chrono::steady_clock::now();
     const double Delta = std::chrono::duration<double>(Start - LastFrame).count(); LastFrame = Start;
-    Scale = std::max(1.0f, W.Density); Left = static_cast<float>(W.SafeArea.Left); Top = static_cast<float>(W.SafeArea.Top) + 44 * Scale;
+    Scale = std::max(1.0f, W.Density) * FSlateStyleSet::Get().GetScale(); Left = static_cast<float>(W.SafeArea.Left); Top = static_cast<float>(W.SafeArea.Top) + 44 * Scale;
     Gallery.Frame({std::max(0.0f, (static_cast<float>(W.Width - W.SafeArea.Right) - Left) / Scale),
                    std::max(0.0f, (static_cast<float>(W.Height - W.SafeArea.Bottom) - Top) / Scale)}, Delta, DrawList);
     const auto Focus = Gallery.GetApplication().GetFocus();
@@ -68,32 +92,60 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
         EditingWidget = Focus;
     }
     bRequestText = false;
-    if (!Overlay.Begin(W)) return;
-    for (const auto& E : DrawList) {
-        Overlay.SetClip(static_cast<int>(Left + E.Clip.X * Scale), static_cast<int>(Top + E.Clip.Y * Scale),
-                        static_cast<int>(E.Clip.W * Scale), static_cast<int>(E.Clip.H * Scale));
-        const int X = static_cast<int>(Left + E.Bounds.X * Scale), Y = static_cast<int>(Top + E.Bounds.Y * Scale);
-        const int Width = static_cast<int>(E.Bounds.W * Scale), Height = static_cast<int>(E.Bounds.H * Scale);
-        if (E.Type == EDrawType::Text) {
-            std::string Text = E.Text; for (auto& C : Text) C = static_cast<char>(std::toupper(static_cast<unsigned char>(C)));
-            Overlay.Text(Text.c_str(), X + 2, Y + 4, std::max(1, static_cast<int>(Scale)));
-        } else if (E.Type == EDrawType::Image) {
-            // Original built-in checker image, presented by the Phase 8 debug adapter.
-            for (int R = 0; R < 4; ++R) for (int C = 0; C < 4; ++C) {
-                const float V = (R + C) % 2 ? 0.8f : 0.2f;
-                Overlay.Rect(X + C * Width / 4, Y + R * Height / 4, Width / 4, Height / 4, V, V * 0.8f, 0.6f);
-            }
-        } else Overlay.Rect(X, Y, Width, Height, E.Color.R, E.Color.G, E.Color.B);
+    const auto LayoutEnd = std::chrono::steady_clock::now();
+    if (!Device) {
+        Device = CreateGlesRHIDevice();
+        if (!Device) return;
+        FRHISwapchainDesc Desc; Desc.Width = W.Width; Desc.Height = W.Height;
+        Swapchain = Device->CreateSwapchain(Desc);
+        if (!Swapchain) { Release(); return; }
+        for (auto& Frame : Frames) {
+            Frame.Commands = Device->CreateCommandList(); Frame.Fence = Device->CreateFence(true);
+            Frame.Renderer = std::make_unique<FSlateRenderer>();
+            if (!Frame.Commands || !Frame.Fence || !Frame.Renderer->Initialize(*Device, Swapchain->GetFormat())) { Release(); return; }
+        }
     }
-    Overlay.End();
+    // Each slot owns its mutable instances, atlas uploads, descriptors and stencil.
+    // Wait only when reusing that slot, allowing CPU work to overlap the prior GPU frame.
+    auto& Frame = Frames[NextFrame];
+    auto& Commands = Frame.Commands; auto& Fence = Frame.Fence; auto& Renderer = Frame.Renderer;
+    if (!Fence->Wait()) { Release(); return; }
+    const auto WaitEnd = std::chrono::steady_clock::now();
+    if (Swapchain->GetWidth() != static_cast<unsigned>(W.Width) || Swapchain->GetHeight() != static_cast<unsigned>(W.Height)) {
+        if (!Swapchain->Resize(W.Width, W.Height)) { Release(); return; }
+    }
+    unsigned Image = 0;
+    if (Swapchain->AcquireNextImage(Image) != ERHISwapchainStatus::Ok || !Commands->Begin()) { Release(); return; }
+    FSlateBatcher Batcher; const auto Batches = Batcher.Build(DrawList, Text, Scale, {Left, Top});
+    const auto BatchEnd = std::chrono::steady_clock::now();
+    if (!Renderer->Prepare(*Device, *Commands, Batches, Text)) { Release(); return; }
+    auto* ImageTarget = Swapchain->GetImage(Image);
+    FRHIBarrier Barrier{ImageTarget, nullptr, EResourceState::Undefined, EResourceState::ColorAttachment}; Commands->ResourceBarrier(&Barrier, 1);
+    Renderer->Draw(*Commands, ImageTarget, Batches);
+    Barrier.Before = EResourceState::ColorAttachment; Barrier.After = EResourceState::Present; Commands->ResourceBarrier(&Barrier, 1);
+    Fence->Reset();
+    if (!Commands->End() || !Device->Submit(Commands.get(), Fence.get())) { Release(); return; }
+    const auto SubmitEnd = std::chrono::steady_clock::now();
+    if (Swapchain->Present(Image) != ERHISwapchainStatus::Ok) { Release(); return; }
+    NextFrame = (NextFrame + 1) % Frames.size();
+    const auto PresentEnd = std::chrono::steady_clock::now();
     const auto Tree = Gallery.GetTree();
     const auto B = Tree->GetGeometry().Bounds;
+    const auto Language = Gallery.GetLanguageBounds();
+    const auto DensityButton = Gallery.GetDensityButtonBounds(), ScaleButton = Gallery.GetScaleButtonBounds();
     const double CpuMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - Start).count();
-    char Buffer[512];
-    std::snprintf(Buffer, sizeof(Buffer), "{\"fps\":%d,\"rows\":%zu,\"live\":%zu,\"created\":%zu,\"first\":%zu,\"offset\":%.2f,\"cpuMs\":%.3f,\"treeX\":%.1f,\"treeY\":%.1f,\"treeW\":%.1f,\"treeH\":%.1f,\"clicks\":%zu,\"frame\":%llu}",
+    const auto Milliseconds = [](auto Begin, auto End) { return std::chrono::duration<double, std::milli>(End - Begin).count(); };
+    char Buffer[1280];
+    std::snprintf(Buffer, sizeof(Buffer), "{\"fps\":%d,\"rows\":%zu,\"live\":%zu,\"created\":%zu,\"first\":%zu,\"offset\":%.2f,\"cpuMs\":%.3f,\"treeX\":%.1f,\"treeY\":%.1f,\"treeW\":%.1f,\"treeH\":%.1f,\"clicks\":%zu,\"frame\":%llu,\"fonts\":%zu,\"pages\":%zu,\"quads\":%zu,\"batches\":%zu,\"errors\":%u,\"scale\":%.2f,\"touch\":%d,\"languageX\":%.1f,\"languageY\":%.1f,\"languageLine\":%.1f,\"uiScale\":%.2f,\"densityX\":%.1f,\"densityY\":%.1f,\"scaleX\":%.1f,\"scaleY\":%.1f,\"layoutMs\":%.3f,\"waitMs\":%.3f,\"batchMs\":%.3f,\"submitMs\":%.3f,\"presentMs\":%.3f}",
                   Fps, Tree->GetItemCount(), Tree->GetLiveRowCount(), Tree->GetCreatedRowCount(), Tree->GetFirstVisibleIndex(),
                   static_cast<double>(Tree->GetScrollOffset()), CpuMs, static_cast<double>(Left + B.X * Scale),
-                  static_cast<double>(Top + B.Y * Scale), static_cast<double>(B.W * Scale), static_cast<double>(B.H * Scale), Gallery.GetClickCount(), static_cast<unsigned long long>(++FrameNumber));
+                  static_cast<double>(Top + B.Y * Scale), static_cast<double>(B.W * Scale), static_cast<double>(B.H * Scale), Gallery.GetClickCount(), static_cast<unsigned long long>(++FrameNumber),
+                  Text.GetFontCount(), Text.GetPages().size(), Batches.Instances.size(), Batches.Batches.size(), Device->GetValidationErrorCount(), static_cast<double>(Scale),
+                  FSlateStyleSet::Get().GetDensity() == ESlateDensity::Touch ? 1 : 0, static_cast<double>(Left + Language.X * Scale), static_cast<double>(Top + Language.Y * Scale), static_cast<double>(Language.H * Scale / 4),
+                  static_cast<double>(FSlateStyleSet::Get().GetScale()),
+                  static_cast<double>(Left + (DensityButton.X + DensityButton.W / 2) * Scale), static_cast<double>(Top + (DensityButton.Y + DensityButton.H / 2) * Scale),
+                  static_cast<double>(Left + (ScaleButton.X + ScaleButton.W / 2) * Scale), static_cast<double>(Top + (ScaleButton.Y + ScaleButton.H / 2) * Scale),
+                  Milliseconds(Start, LayoutEnd), Milliseconds(LayoutEnd, WaitEnd), Milliseconds(WaitEnd, BatchEnd), Milliseconds(BatchEnd, SubmitEnd), Milliseconds(SubmitEnd, PresentEnd));
     std::lock_guard Lock(SnapshotMutex); Snapshot = Buffer;
 }
 void FSlateGalleryRenderer::Motion(const GameActivityMotionEvent& E, const FPlatformWindow&) {
@@ -113,7 +165,7 @@ void FSlateGalleryRenderer::Motion(const GameActivityMotionEvent& E, const FPlat
                       (GameActivityPointerAxes_getY(&E.pointers[Index]) - Top) / Scale};
     Gallery.GetApplication().RouteEvent(std::move(Event));
 }
-void FSlateGalleryRenderer::Device(const FDeviceEvent& E) {
+void FSlateGalleryRenderer::OnDevice(const FDeviceEvent& E) {
     FUIEvent Event;
     if (E.Kind == EInputKind::Text && E.Code == 0) {
         Event.Type = EEventType::Text; Event.Text = E.Text; Event.bTextSnapshot = true;
@@ -125,6 +177,10 @@ void FSlateGalleryRenderer::Device(const FDeviceEvent& E) {
         const int Meta = static_cast<int>(E.X); Event.bShift = (Meta & 1) != 0; Event.bAlt = (Meta & 2) != 0; Event.bControl = (Meta & 0x1000) != 0;
         if (Event.Key == EKey::None) return;
     } else if (E.Kind == EInputKind::Scroll && E.Code == AMOTION_EVENT_AXIS_VSCROLL) { Event.Type = EEventType::Wheel; Event.WheelDelta = E.Value; Event.Position = {(E.X - Left) / Scale, (E.Y - Top) / Scale}; }
+    else if (E.Kind == EInputKind::Hover) {
+        if (E.Code == AMOTION_EVENT_ACTION_HOVER_EXIT) { Gallery.GetApplication().CancelInput(); return; }
+        Event.Type = EEventType::PointerMove; Event.Position = {(E.X - Left) / Scale, (E.Y - Top) / Scale};
+    }
     else if (E.Kind == EInputKind::Pointer) {
         Event.Position = {(E.X - Left) / Scale, (E.Y - Top) / Scale};
         if (E.Code == AMOTION_EVENT_ACTION_DOWN) Event.Type = EEventType::PointerDown;

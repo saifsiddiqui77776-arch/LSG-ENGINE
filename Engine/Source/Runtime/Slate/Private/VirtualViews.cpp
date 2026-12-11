@@ -1,4 +1,5 @@
 #include "VirtualViews.h"
+#include "SlateStyle.h"
 
 #include <unordered_set>
 
@@ -57,9 +58,9 @@ void SListView::ArrangeRows() {
     }
 }
 void SListView::PaintRows(FDrawList& Out) const {
-    AddRect(Out, Geometry.Bounds, {0.08f, 0.09f, 0.11f, 1});
+    AddRect(Out, Geometry.Bounds, FSlateStyleSet::Get().Color("panel"));
     for (const auto& R : Rows) if (R.Index < Items.size() && Items[R.Index].Id == SelectedId)
-        AddRect(Out, R.Widget->GetGeometry().Bounds, {0.15f, 0.35f, 0.55f, 1});
+        AddRect(Out, R.Widget->GetGeometry().Bounds, FSlateStyleSet::Get().Color("accent"));
 }
 void SListView::Select(std::size_t I) {
     if (I >= Items.size()) return;

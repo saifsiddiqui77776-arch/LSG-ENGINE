@@ -14,3 +14,5 @@ __pycache__/
 *.pyc
 app/src/main/assets/licenses/
 app/src/debug/assets/licenses/
+# Downloaded by Scripts/FetchSlateFonts.py at a pinned upstream revision.
+Engine/Content/Slate/Fonts/

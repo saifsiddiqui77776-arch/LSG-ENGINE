@@ -1,7 +1,24 @@
 #include "Gallery.h"
+#include "SlateStyle.h"
+#include "SlateIcons.h"
 
 namespace LSG::Slate {
 namespace {
+class SRenderingSamples : public SWidget {
+public:
+    std::string GetTypeName() const override { return "SRenderingSamples"; }
+protected:
+    FVector2 ComputeDesiredSize() override { return {280, 140}; }
+    void OnPaint(FDrawList& Out) const override {
+        const auto B = Geometry.Bounds;
+        FDrawElement Shadow; Shadow.Type = EDrawType::Shadow; Shadow.Bounds = {B.X + 10, B.Y + 10, 100, 64}; Shadow.Clip = Geometry.Clip; Shadow.Color = {0, 0, 0, .6f}; Shadow.Radius = 8; Shadow.BorderWidth = 8; Out.push_back(Shadow);
+        auto Gradient = Shadow; Gradient.Type = EDrawType::Rect; Gradient.Bounds = {B.X + 8, B.Y + 4, 100, 60}; Gradient.Color = {.1f, .35f, .65f, 1}; Gradient.EndColor = {.05f, .12f, .2f, 1}; Gradient.BorderWidth = 0; Out.push_back(Gradient);
+        Gradient.Color = FSlateStyleSet::Get().Color("accent"); Gradient.EndColor = {}; Gradient.BorderWidth = 1; Out.push_back(Gradient);
+        auto Rotated = Gradient; Rotated.Bounds = {B.X + 132, B.Y + 12, 48, 48}; Rotated.Rotation = .35f; Rotated.BorderWidth = 0; Rotated.Color = FSlateStyleSet::Get().Color("warning"); Out.push_back(Rotated);
+        auto Nine = Gradient; Nine.Type = EDrawType::NineSlice; Nine.Bounds = {B.X + 200, B.Y + 8, 60, 56}; Nine.Slice = FMargin(8); Nine.Color = {1, 1, 1, 1}; Nine.UV = {0, 0, 16.0f / 256, 16.0f / 256}; Out.push_back(Nine);
+        FDrawElement Wire; Wire.Type = EDrawType::Spline; Wire.Bounds = {B.X + 12, B.Y + 100, 0, 0}; Wire.Control1 = {B.X + 130, B.Y + 60}; Wire.Control2 = {B.X + 90, B.Y + 140}; Wire.End = {B.X + 265, B.Y + 96}; Wire.BorderWidth = 2; Wire.Color = FSlateStyleSet::Get().Color("axisY"); Wire.Clip = Geometry.Clip; Out.push_back(Wire);
+    }
+};
 std::shared_ptr<STextBlock> Label(std::string Text) {
     auto Widget = std::make_shared<STextBlock>(); Widget->SetText(std::move(Text)); return Widget;
 }
@@ -14,19 +31,41 @@ void Example(const std::shared_ptr<SVerticalBox>& Box, const std::string& Name, 
 }
 }
 FWidgetGallery::FWidgetGallery() {
-    auto Root = std::make_shared<SBorder>(); Root->SetPadding(FMargin(8)); Root->SetColor({0.045f, 0.055f, 0.07f, 1});
+    auto Root = std::make_shared<SBorder>(); Root->SetPadding(FMargin(8)); Root->SetColor(FSlateStyleSet::Get().Color("window"));
     auto Main = std::make_shared<SVerticalBox>(); Root->SetContent(Main);
-    Main->AddSlot(FSlot{.Widget = Label("LSLATE WIDGET GALLERY - PHASE 8")});
-    Status = Label("TOUCH CONTROLS - DRAG TREE TO SCROLL"); Main->AddSlot(FSlot{.Widget = Status});
+    Main->AddSlot(FSlot{.Widget = Label("LSlate · Rendering, theme & text")});
+    const auto LanguageSamples = [] {
+        auto Box = std::make_shared<SVerticalBox>();
+        for (const auto* Sample : {"English: The quick brown fox · AV fi", "中文：场景编辑器 · 欢迎使用", "العربية: مرحباً بالعالم · LSG 123", "हिन्दी: नमस्ते दुनिया"}) Box->AddSlot(FSlot{.Widget = Label(Sample)});
+        return Box;
+    };
+    Languages = LanguageSamples(); Main->AddSlot(FSlot{.Widget = Languages});
+    Status = Label("Drag the tree · 5,000 rows"); Main->AddSlot(FSlot{.Widget = Status});
     auto Commands = std::make_shared<FUICommandList>();
     Commands->Register({"Reset", "RESET TREE", {EKey::Home, false, true, false}, [this] { Tree->SetScrollOffset(0); }, {}, {}});
     Commands->Register({"End", "LAST ROW", {EKey::End, false, true, false}, [this] { Tree->SetScrollOffset(1.0e9f); }, {}, {}});
     Application.SetCommands(Commands);
     FToolBarBuilder Toolbar(Commands); Toolbar.AddToolBarButton("Reset"); Toolbar.AddToolBarButton("End");
-    Main->AddSlot(FSlot{.Widget = Toolbar.Build()});
+    CommandBar = Toolbar.Build(); Main->AddSlot(FSlot{.Widget = CommandBar});
+    auto Settings = std::make_shared<SHorizontalBox>();
+    DensityButton = SNew(SButton).Text(std::string("Compact / Touch")).OnClicked([] {
+        auto& Style = FSlateStyleSet::Get(); Style.SetDensity(Style.GetDensity() == ESlateDensity::Touch ? ESlateDensity::Compact : ESlateDensity::Touch);
+    }).Build();
+    Settings->AddSlot(FSlot{.Widget = DensityButton, .Padding = FMargin(2)});
+    ScaleButton = SNew(SButton).Text(std::string("Scale 100 / 150 / 200%")).OnClicked([] {
+        auto& Style = FSlateStyleSet::Get(); Style.SetScale(Style.GetScale() >= 2 ? 1 : Style.GetScale() + .5f);
+    }).Build();
+    Settings->AddSlot(FSlot{.Widget = ScaleButton, .Padding = FMargin(2)});
+    Main->AddSlot(FSlot{.Widget = Settings});
+    auto Icons = std::make_shared<SHorizontalBox>();
+    for (const auto& Name : FSlateIcons::Names()) { auto Icon = std::make_shared<SImage>(); Icon->SetImage(Name, {20, 20}); Icons->AddSlot(FSlot{.Widget = Icon, .Padding = FMargin(4)}); }
+    Main->AddSlot(FSlot{.Widget = Icons});
+    IconRow = Icons;
     auto Splitter = std::make_shared<SSplitter>(); Splitter->SetRatio(0.52f); Main->AddSlot(FSlot{.Widget = Splitter, .Fill = 1});
     auto Samples = std::make_shared<SVerticalBox>();
     auto Scroll = std::make_shared<SScrollBox>(); Scroll->SetContent(Samples); Splitter->AddSlot(FSlot{.Widget = Scroll});
+    SmallLanguages = LanguageSamples(); Samples->AddSlot(FSlot{.Widget = SmallLanguages});
+    Example(Samples, "Brushes · rounded borders · gradient · shadow · rotation · spline", std::make_shared<SRenderingSamples>());
     Tree = std::make_shared<STreeView>(); Tree->SetRowHeight(32); Splitter->AddSlot(FSlot{.Widget = Tree});
     std::vector<FTreeItem> Nodes; std::vector<std::uint64_t> Roots;
     for (std::uint64_t Group = 0; Group < 50; ++Group) {
@@ -92,6 +131,9 @@ FWidgetGallery::FWidgetGallery() {
     Application.SetRoot(Root);
 }
 void FWidgetGallery::Frame(FVector2 Size, double Delta, FDrawList& Out) {
+    const bool bSmall = Size.Y < 260;
+    for (const auto& W : {Languages, IconRow, CommandBar, FWidget(Status)}) W->SetVisibility(bSmall ? EVisibility::Collapsed : EVisibility::Visible);
+    SmallLanguages->SetVisibility(bSmall ? EVisibility::Visible : EVisibility::Collapsed);
     Animation.Tick(Delta); Progress->SetValue(Curve.Evaluate(Animation.GetTime())); Application.Frame(Size, Delta, Out);
 }
 } // namespace LSG::Slate

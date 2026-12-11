@@ -1142,6 +1142,14 @@ TUniquePtr<IRHIPipeline> FVulkanDevice::CreateGraphicsPipeline(const FPipelineDe
     DepthStencil.depthTestEnable = Desc.bDepthTest ? VK_TRUE : VK_FALSE;
     DepthStencil.depthWriteEnable = Desc.bDepthWrite ? VK_TRUE : VK_FALSE;
     DepthStencil.depthCompareOp = ToVkCompareOp(Desc.DepthCompare);
+    DepthStencil.stencilTestEnable = Desc.bStencilTest ? VK_TRUE : VK_FALSE;
+    DepthStencil.front.compareOp = ToVkCompareOp(Desc.StencilCompare);
+    DepthStencil.front.failOp = DepthStencil.front.depthFailOp = VK_STENCIL_OP_KEEP;
+    DepthStencil.front.passOp = Desc.bStencilReplace ? VK_STENCIL_OP_REPLACE : VK_STENCIL_OP_KEEP;
+    DepthStencil.front.compareMask = 255;
+    DepthStencil.front.writeMask = Desc.bStencilReplace ? 255 : 0;
+    DepthStencil.front.reference = Desc.StencilReference;
+    DepthStencil.back = DepthStencil.front;
 
     TArray<VkPipelineColorBlendAttachmentState> BlendAttachments;
     BlendAttachments.SetNum(Desc.ColorFormats.Num());
@@ -1149,13 +1157,14 @@ TUniquePtr<IRHIPipeline> FVulkanDevice::CreateGraphicsPipeline(const FPipelineDe
         VkPipelineColorBlendAttachmentState& Att = BlendAttachments[I];
         Att.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
                              VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+        if (!Desc.bColorWrite) Att.colorWriteMask = 0;
         if (Desc.BlendMode == EBlendMode::AlphaBlend) {
             Att.blendEnable = VK_TRUE;
             Att.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
             Att.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
             Att.colorBlendOp = VK_BLEND_OP_ADD;
             Att.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-            Att.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+            Att.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
             Att.alphaBlendOp = VK_BLEND_OP_ADD;
         } else if (Desc.BlendMode == EBlendMode::Additive) {
             Att.blendEnable = VK_TRUE;
@@ -1492,8 +1501,8 @@ VkRenderPass FVulkanDevice::GetOrCreateRenderPass(const FVulkanRenderPassKey& Ke
         Desc.samples = VK_SAMPLE_COUNT_1_BIT;
         Desc.loadOp = ToVkLoadOp(Key.DepthLoadOp);
         Desc.storeOp = ToVkStoreOp(Key.DepthStoreOp);
-        Desc.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        Desc.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        Desc.stencilLoadOp = ToVkLoadOp(Key.DepthLoadOp);
+        Desc.stencilStoreOp = ToVkStoreOp(Key.DepthStoreOp);
         Desc.initialLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
         Desc.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 

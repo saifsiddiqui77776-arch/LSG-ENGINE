@@ -119,6 +119,9 @@ struct FPipelineDesc {
     ECompareOp DepthCompare = ECompareOp::Less;
     EBlendMode BlendMode = EBlendMode::Opaque;
     LString DebugName;
+    bool bStencilTest = false, bStencilReplace = false, bColorWrite = true;
+    ECompareOp StencilCompare = ECompareOp::Always;
+    uint32 StencilReference = 0;
 };
 
 /** Descriptor for creating a platform swapchain. */
