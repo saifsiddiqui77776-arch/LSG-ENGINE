@@ -1,16 +1,16 @@
 # LSG ENGINE — Simple Progress
 
 ✅ = ho gaya
-🟡 = kuch kaam baaki
+🟡 = thoda kaam baaki
 ⬜ = abhi shuru nahi hua
 
-## ABHI KAHAN HO
+## ABHI KAHAN HO (11 Dec 2026)
 
-- Phase 6 ka code tayyar hai.
-- GitHub par build aur tests green hain.
-- Phone par cube dikh raha hai.
-- Phone ke touch, text aur mouse tests mein dikkat mili hai.
-- Cube aur input badalne par kaali screen mili hai.
+- Phase 6 chal raha hai.
+- Phone par cube smooth chal raha hai.
+- Kaali screen wali dikkat theek ho gayi.
+- Text likhne aur touch wale tests pass.
+- GitHub par sab green hai.
 
 ## ✅ HO GAYA
 
@@ -20,9 +20,11 @@
 
 ## 🟡 KAAM BAAKI
 
-- Phase 3 — Core ke phone tests baaki hain.
-- Phase 5 — Tablet aur asli input devices ke checks baaki hain.
-- Phase 6 — Phone ki speed aur baar-baar wapas aane ke checks baaki hain.
+- Phase 3 — Phone par kuch tests baaki.
+- Phase 5 — Tablet, pen aur asli mouse/keyboard se check baaki.
+- Phase 6 — Bas 2 chhote log theek karne baaki.
+
+Poori detail: Docs/PhoneVerification.md
 
 ## ⬜ ABHI SHURU NAHI HUA
 
