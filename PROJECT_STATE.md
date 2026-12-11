@@ -7,6 +7,7 @@ The scope is in [Phase 6 plan](Docs/Phase6Plan.md); exact acceptance checks and 
 are in [Phase 6 validation](Docs/Phase6Validation.md). Build only on GitHub Actions.
 
 ## CONTINUE FROM
+- Phase 3 device tooling on `phase3/device-core`, based on fresh `main`: Android APK CI now builds Debug Core tests and the Release benchmark as standalone arm64 executables in `lsg-core-android-arm64`. Core-only CMake selection and a device test logging entry point preserve engine/test/benchmark logic. CI and artifact installation are pending; the full phone run remains pending. See [device Core tools](Docs/DeviceCore.md). Keep the PR unmerged.
 - Phase 6 logging follow-up on `fix/phase6-logs`: cache load/none/rejection diagnostics and selected GLES message only; host log regression added. GitHub Actions verification pending; keep the PR unmerged.
 - Phone scene-switch test also fails: INPUT/CUBE taps leave a black native rendering area in inspected screenshots; investigate activity/renderer recreation before accepting Phase 6.
 - Latest testing: see `Docs/TestingReport2026-12-11.md`. Fresh Host tests and Android APK passed for `17dbb9ca`. Phone Vulkan/ASTC cube and zero-error samples are observed. Full input retest: two passed, three failed (tap, Unicode snapshot, mouse scroll), one OEM gesture skip; isolated Unicode passed. Strict FPS and complete Vulkan lifecycle/pre-rotation acceptance remain open.
@@ -125,6 +126,7 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 - `LSGCoreTests`: host unit tests. Register sources by hand in `Engine/Source/Runtime/Core/Tests/CMakeLists.txt`.
 - `LSGObjectModelStress`: separate CTest invocation of the stress/integration suite from `LSGCoreTests`.
 - `LSGCoreBench`: Release benchmark executable; [benchmark log](Docs/BenchmarkLog.md).
+- Android Core tools: [build, artifact and one-command device runner](Docs/DeviceCore.md); `LSG_BUILD_CORE_ONLY=ON` omits non-Core modules while retaining the existing Core/object test sources and CTest filters.
 
 ## Build and verification
 Build only on GitHub Actions. Pushes to any branch trigger both workflows;
