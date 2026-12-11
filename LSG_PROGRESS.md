@@ -7,6 +7,7 @@
 ## ABHI KAHAN HO
 
 - Phase 6 ka code tayyar hai.
+- Cache aur chune hue renderer ke sandesh saaf kiye hain.
 - GitHub par build aur tests green hain.
 - Phone par cube dikh raha hai.
 - Phone ke touch, text aur mouse tests mein dikkat mili hai.

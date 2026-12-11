@@ -244,7 +244,11 @@ void handleCmd(android_app* app, int32_t cmd) {
                     e->renderMode = ERenderMode::Vulkan;
                     e->window.Attach(app->window);
                 } else {
-                    LSG_LOGI("Vulkan unavailable; initializing GLES3 fallback");
+                    if (e->bGlesDiagnostics) {
+                        LSG_LOGI("Renderer: GLES (selected)");
+                    } else {
+                        LSG_LOGI("Vulkan unavailable; initializing GLES3 fallback");
+                    }
                     e->vulkan.Shutdown();
                     if (!initEgl(*e, app->window)) {
                         LSG_LOGE("EGL init failed");
