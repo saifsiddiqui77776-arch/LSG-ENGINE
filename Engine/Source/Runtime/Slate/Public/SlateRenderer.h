@@ -8,6 +8,8 @@ namespace LSG::Slate {
 /** One retired frame at a time: wait its submission fence before Prepare or destruction. */
 class FSlateRenderer {
 public:
+    /** Matches the shader array; 10 KiB chunks fit the GLES minimum uniform block. */
+    static constexpr std::size_t InstancesPerChunk = 64;
     bool Initialize(IRHIDevice& Device, EPixelFormat Format);
     bool Prepare(IRHIDevice& Device, IRHICommandList& Commands, const FSlateBatchData& Data, const FSlateText& Text);
     void Draw(IRHICommandList& Commands, IRHITexture* Target, const FSlateBatchData& Data, bool bClear = true);
@@ -25,7 +27,7 @@ private:
     struct FPage {
         TUniquePtr<IRHITexture> Texture;
         TUniquePtr<IRHIBuffer> Upload;
-        TUniquePtr<IRHIDescriptorSet> Set;
+        std::vector<TUniquePtr<IRHIDescriptorSet>> Sets;
         std::uint64_t Revision = 0;
     };
     std::vector<FPage> Pages;

@@ -19,7 +19,7 @@ bool FSlateRenderer::Initialize(IRHIDevice& D, EPixelFormat Format) {
     if (!Shader.IsValid()) { LOG(LogRHI, Error, "Slate shader: %s", Shader.Error.c_str()); return false; }
     bGles = D.GetBackend() == ERHIBackend::GLES; Owner = &D;
     Vertex = Stage(D, Shader.Vertex, EShaderStage::Vertex); Fragment = Stage(D, Shader.Fragment, EShaderStage::Fragment);
-    FRHIDescriptorSetLayoutDesc Sets; Sets.Bindings.Add({0, EDescriptorType::StorageBuffer, EShaderStageFlags::AllGraphics, 1}); Sets.Bindings.Add({1, EDescriptorType::CombinedImageSampler, EShaderStageFlags::Fragment, 1});
+    FRHIDescriptorSetLayoutDesc Sets; Sets.Bindings.Add({0, EDescriptorType::UniformBuffer, EShaderStageFlags::AllGraphics, 1}); Sets.Bindings.Add({1, EDescriptorType::CombinedImageSampler, EShaderStageFlags::Fragment, 1});
     SetLayout = D.CreateDescriptorSetLayout(Sets);
     if (!Vertex || !Fragment || !SetLayout) return false;
     FRHIPipelineLayoutDesc L; L.SetLayouts.Add(SetLayout.get()); L.PushConstants.Add({EShaderStageFlags::Vertex, 0, 32}); Layout = D.CreatePipelineLayout(L);
@@ -35,7 +35,10 @@ bool FSlateRenderer::Initialize(IRHIDevice& D, EPixelFormat Format) {
 }
 bool FSlateRenderer::Prepare(IRHIDevice& D, IRHICommandList& Commands, const FSlateBatchData& Data, const FSlateText& Text) {
     if (!Pipeline || Owner != &D || Data.Instances.size() > FSlateBatcher::MaxInstances) return false;
-    Instances = D.CreateBuffer({std::max<std::uint64_t>(sizeof(FSlateInstance), Data.Instances.size() * sizeof(FSlateInstance)), EBufferUsage::Storage, true, "SlateInstances"});
+    constexpr std::size_t ChunkBytes = InstancesPerChunk * sizeof(FSlateInstance);
+    static_assert(sizeof(FSlateInstance) == 160 && ChunkBytes <= 16384 && ChunkBytes % 256 == 0);
+    const auto Chunks = std::max<std::size_t>(1, (Data.Instances.size() + InstancesPerChunk - 1) / InstancesPerChunk);
+    Instances = D.CreateBuffer({Chunks * ChunkBytes, EBufferUsage::Uniform, true, "SlateInstances"});
     if (!Instances || (!Data.Instances.empty() && !Instances->Update(Data.Instances.data(), Data.Instances.size() * sizeof(FSlateInstance)))) return false;
     const auto Upload = [&](FPage& Page, const std::vector<std::uint8_t>& Pixels, unsigned Size, std::uint64_t Revision) {
         const bool bNew = !Page.Texture || Page.Texture->GetWidth() != Size;
@@ -47,9 +50,14 @@ bool FSlateRenderer::Prepare(IRHIDevice& D, IRHICommandList& Commands, const FSl
             FRHIBarrier B{Page.Texture.get(), nullptr, bNew ? EResourceState::Undefined : EResourceState::ShaderRead, EResourceState::TransferDst}; Commands.ResourceBarrier(&B, 1);
             Commands.CopyBufferToTexture(Page.Upload.get(), Page.Texture.get()); B.Before = EResourceState::TransferDst; B.After = EResourceState::ShaderRead; Commands.ResourceBarrier(&B, 1); Page.Revision = Revision;
         }
-        Page.Set = D.CreateDescriptorSet(SetLayout.get()); if (!Page.Set) return false;
-        FRHIDescriptorWrite W[2]; W[0].Binding = 0; W[0].Type = EDescriptorType::StorageBuffer; W[0].Buffer = Instances.get(); W[0].BufferRange = Instances->GetSize();
-        W[1].Binding = 1; W[1].Type = EDescriptorType::CombinedImageSampler; W[1].Texture = Page.Texture.get(); W[1].Sampler = Sampler.get(); D.UpdateDescriptorSet(Page.Set.get(), W, 2); return true;
+        Page.Sets.clear(); Page.Sets.reserve(Chunks);
+        for (std::size_t Chunk = 0; Chunk < Chunks; ++Chunk) {
+            auto Set = D.CreateDescriptorSet(SetLayout.get()); if (!Set) return false;
+            FRHIDescriptorWrite W[2]; W[0].Binding = 0; W[0].Type = EDescriptorType::UniformBuffer; W[0].Buffer = Instances.get(); W[0].BufferOffset = Chunk * ChunkBytes; W[0].BufferRange = ChunkBytes;
+            W[1].Binding = 1; W[1].Type = EDescriptorType::CombinedImageSampler; W[1].Texture = Page.Texture.get(); W[1].Sampler = Sampler.get(); D.UpdateDescriptorSet(Set.get(), W, 2);
+            Page.Sets.push_back(std::move(Set));
+        }
+        return true;
     };
     static const auto BrushPixels = FSlateIcons::Rasterize();
     if (!Upload(Brush, BrushPixels, FSlateIcons::AtlasSize, 1)) return false;
@@ -79,14 +87,21 @@ void FSlateRenderer::Draw(IRHICommandList& C, IRHITexture* Target, const FSlateB
         const int Right = static_cast<int>(std::ceil(std::clamp(Batch.Scissor.X + Batch.Scissor.W, 0.0f, static_cast<float>(Pass.Width))));
         const int Bottom = static_cast<int>(std::ceil(std::clamp(Batch.Scissor.Y + Batch.Scissor.H, 0.0f, static_cast<float>(Pass.Height))));
         if (Right <= X || Bottom <= Y) continue;
-        C.SetScissor(X, Y, Right - X, Bottom - Y); C.BindDescriptorSet(Layout.get(), 0, Page.Set.get());
-        Push.Draw[0] = Batch.First;
-        if (Batch.MaskRadius > 0) {
-            C.SetPipeline(StencilClear.get()); Push.Draw[1] = 1; C.SetPushConstants(Layout.get(), EShaderStageFlags::Vertex, 0, sizeof(Push), &Push); C.Draw(6);
-            C.SetPipeline(StencilWrite.get()); Push.Draw[1] = 2; C.SetPushConstants(Layout.get(), EShaderStageFlags::Vertex, 0, sizeof(Push), &Push); C.Draw(6);
-            C.SetPipeline(StencilTest.get());
-        } else C.SetPipeline(Pipeline.get());
-        Push.Draw[1] = 0; C.SetPushConstants(Layout.get(), EShaderStageFlags::Vertex, 0, sizeof(Push), &Push); C.Draw(6, Batch.Count);
+        C.SetScissor(X, Y, Right - X, Bottom - Y);
+        for (std::size_t First = Batch.First, Remaining = Batch.Count; Remaining;) {
+            const auto Chunk = First / InstancesPerChunk, Local = First % InstancesPerChunk;
+            if (Chunk >= Page.Sets.size()) break;
+            const auto Count = std::min(Remaining, InstancesPerChunk - Local);
+            C.BindDescriptorSet(Layout.get(), 0, Page.Sets[Chunk].get());
+            Push.Draw[0] = static_cast<std::uint32_t>(Local);
+            if (Batch.MaskRadius > 0) {
+                C.SetPipeline(StencilClear.get()); Push.Draw[1] = 1; C.SetPushConstants(Layout.get(), EShaderStageFlags::Vertex, 0, sizeof(Push), &Push); C.Draw(6);
+                C.SetPipeline(StencilWrite.get()); Push.Draw[1] = 2; C.SetPushConstants(Layout.get(), EShaderStageFlags::Vertex, 0, sizeof(Push), &Push); C.Draw(6);
+                C.SetPipeline(StencilTest.get());
+            } else C.SetPipeline(Pipeline.get());
+            Push.Draw[1] = 0; C.SetPushConstants(Layout.get(), EShaderStageFlags::Vertex, 0, sizeof(Push), &Push); C.Draw(6, static_cast<uint32>(Count));
+            First += Count; Remaining -= Count;
+        }
     }
     C.EndRenderPass();
 }

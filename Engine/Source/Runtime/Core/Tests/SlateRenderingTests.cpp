@@ -121,9 +121,14 @@ TEST(SlateIcons, OriginalVectorsRasterizeEveryRequestedSizeWithoutOverlap) {
         EXPECT_GT(Covered, 0u) << Name;
     }
 }
-TEST(SlateRendering, SharedShaderCompilesAndReflectsStorageAtlasAndPushAbi) {
+TEST(SlateRendering, SharedShaderUsesMobileUniformChunksAtlasAndPushAbi) {
     const auto Shader = FSlateRenderer::CompileShaders(); ASSERT_TRUE(Shader.IsValid()) << Shader.Error;
     EXPECT_EQ(Shader.Vertex.PushSize, 32u); EXPECT_EQ(Shader.Vertex.Bindings.size(), 1u); EXPECT_EQ(Shader.Fragment.Bindings.size(), 2u);
+    ASSERT_EQ(Shader.Vertex.Bindings.size(), 1u);
+    EXPECT_EQ(Shader.Vertex.Bindings[0].Kind, 0u); // UBO, supported even with zero vertex SSBO blocks.
+    for (const auto& Binding : Shader.Fragment.Bindings) EXPECT_NE(Binding.Kind, 2u);
+    EXPECT_EQ(FSlateRenderer::InstancesPerChunk, 64u);
+    EXPECT_EQ(Shader.Vertex.Gles.find("readonly buffer"), std::string::npos);
 }
 TEST(SlateRendering, FontMeasuredGalleryKeepsTreeVisibleAtTwoHundredPercentPhoneScale) {
     FSlateText Text; Fonts(Text); FSlateText::Set(&Text);

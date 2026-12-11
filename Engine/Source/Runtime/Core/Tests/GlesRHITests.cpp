@@ -120,8 +120,15 @@ TEST(SlateGpu, VulkanAndGlesMatchMultilingualTextRoundedClipsAndPainterOrder) {
     FDrawElement Wire; Wire.Type = EDrawType::Spline; Wire.Bounds = {120, 225, 0, 0}; Wire.Clip = Clip; Wire.Control1 = {150, 190}; Wire.Control2 = {200, 250}; Wire.End = {250, 220}; Wire.Color = {0, 1, 0, 1}; Wire.BorderWidth = 2; Draw.push_back(Wire);
     FDrawElement Gradient; Gradient.Bounds = {280, 200, 80, 40}; Gradient.Clip = Clip; Gradient.Color = {1, 0, 0, 1}; Gradient.EndColor = {0, 0, 1, 1}; Draw.push_back(Gradient);
     FDrawElement Shadow; Shadow.Type = EDrawType::Shadow; Shadow.Bounds = {400, 205, 40, 20}; Shadow.Clip = Clip; Shadow.Color = {0, 0, 0, .6f}; Shadow.BorderWidth = 4; Draw.push_back(Shadow);
+    // One masked batch crosses multiple 64-instance UBO boundaries. Distinct colors
+    // catch wrong buffer offsets, local instance indices and stencil chunk replay.
+    for (unsigned I = 0; I < 130; ++I) {
+        FDrawElement Marker; Marker.Bounds = {470.0f + (I % 16) * 2, 200.0f + (I / 16) * 2, 2, 2}; Marker.Clip = Clip;
+        Marker.RoundedClip = {468, 196, 40, 28}; Marker.ClipRadius = 2;
+        Marker.Color = I < 64 ? FColor{1, 0, 0, 1} : I < 128 ? FColor{0, 1, 0, 1} : FColor{0, 0, 1, 1}; Draw.push_back(Marker);
+    }
     FSlateBatcher Batcher; const auto Data = Batcher.Build(Draw, Text);
-    ASSERT_FALSE(Data.Instances.empty());
+    ASSERT_GT(Data.Instances.size(), 3 * FSlateRenderer::InstancesPerChunk);
     auto Render = [&](IRHIDevice& Device, std::vector<uint8>& Pixels) {
         FSlateRenderer Renderer;
         if (!Renderer.Initialize(Device, EPixelFormat::R8G8B8A8_UNORM)) return false;
@@ -155,6 +162,9 @@ TEST(SlateGpu, VulkanAndGlesMatchMultilingualTextRoundedClipsAndPainterOrder) {
     for (unsigned Y = 200; Y < 240; ++Y) for (unsigned X = 80; X < 100; ++X) IconPixels += Pixel(X, Y, 0) > 150;
     for (unsigned Y = 195; Y < 245; ++Y) for (unsigned X = 120; X < 255; ++X) WirePixels += Pixel(X, Y, 1) > 150;
     EXPECT_GT(IconPixels, 10u); EXPECT_GT(WirePixels, 30u);
+    EXPECT_GT(Pixel(471, 201, 0), 240); EXPECT_LT(Pixel(471, 201, 1), 10);
+    EXPECT_GT(Pixel(471, 209, 1), 240); EXPECT_LT(Pixel(471, 209, 2), 10);
+    EXPECT_GT(Pixel(471, 217, 2), 240); EXPECT_LT(Pixel(471, 217, 0), 10);
     for (unsigned Line = 0; Line < 4; ++Line) {
         unsigned Bright = 0;
         for (unsigned Y = 20 + Line * 38; Y < 58 + Line * 38; ++Y) for (unsigned X = 20; X < 300; ++X) Bright += Pixel(X, Y, 0) > 150;

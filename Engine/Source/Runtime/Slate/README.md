@@ -73,11 +73,14 @@ rasterization uses a fixed 48 px em and six-pixel distance spread; pages are
 Reset the atlas only after retiring its previous GPU frame. Full atlases retire
 on the next batch build; revisions remain monotonic across retirement.
 
-`FSlateBatcher::Build` converts draw elements to a bounded std430 instance array,
+`FSlateBatcher::Build` converts draw elements to a bounded std140 instance array,
 preserving painter order and batching adjacent compatible textures/scissors/masks.
 Rect instances include gradient colors, rounded/border widths and rotations;
 nine-slice brushes generate nine quads and cubic splines generate 64 line quads.
 Rounded clips use a real D24/S8 stencil mask and analytic coverage edges.
+Instance draws use 64-quad, 10 KiB uniform-buffer chunks, below the GLES minimum
+16 KiB block size; vertex-stage storage buffers are not required. Batch splitting
+preserves painter order and rounded stencil masks across chunk boundaries.
 `FSlateRenderer::Prepare` uploads changed atlas pages and instance data. Initialize,
 Prepare and Draw use only IRHIDevice/IRHICommandList. Wait the previous submission
 fence before reusing the renderer, atlas reset or destruction. The Android

@@ -1,0 +1,41 @@
+LSG Phase 9 acceptance: FAIL (phone presentation)
+Implementation: 864d04e34ca572767712fe02bc465f5f778a4262
+Branch: feature/phase-9-slate-rendering
+PR: https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/pull/17 (stacked on #16)
+Device: RMX3785, Android 15; user-authorized Shizuku shell uid=2000
+Evidence directory: /sdcard/Download/lsg-phase9-864d04e/
+
+Exact implementation workflows, both completed/success:
+Host tests: https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48881385397
+Android APK: https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48881385459
+Host: 1005 pass, one Vulkan ASTC capability skip; two stress/three overlay cases pass.
+ASan/LSan: 136 cases pass, including 36 Slate cases; no memory errors/leaks reported.
+Android unit XML: tests=37 failures=0 errors=0 skipped=0.
+Shared UI 512x256 GPU parity: mean RGBA error 0.0000038147/255; zero channels above 16/255.
+Independent RGB image comparison: mean 0.000005086263/255; zero channels above 16/255.
+Shared renderer reports zero validation errors on both backends.
+The first Android attempt hit Maven HTTP 429; the same-commit rerun succeeds.
+
+Artifact ZIP SHA256 values, checked against GitHub metadata:
+host-test-log (16570134977): b078044ddd0de0c935221a94e482f2b9cc045f1b6318458c84a908126dc25c8b
+slate-render-images (16571687920): 71d0839ad905e5e1385fa5276bed9331bb1b1badda23cd7d71be81148b61acd4
+object-sanitizers (16572677809): 753fb9f193258241c7d30821322ae4b8fc7507cc27c0612ccc79dcc1fd51b991
+android-input-unit-tests, successful attempt (16571828819): 65aaa72918788f2ab8855619666c338a32b6059f701a8dba6e33858320af9291
+lsg-debug-apk (16572543804): f4c10e4807018da5973dd782a275406d1c8f26d662de9880148c2cd7cf66dca8
+lsg-input-device-tests-apk (16572053699): 9aeec76749a3cbc8694290216bbcfad9c1f2333bc43428ca820c2c51a4ce7060
+
+Extracted APK SHA256 values:
+com.lsg.engine: 7855960d0e4583ec592f5e2eb19bfb4dacec30f222cefb33b60eb244ea55f991
+com.lsg.engine.test: 64ecf097793895291987e09be37c64bc60fab4058f939f8daa5a58eae579528a
+
+Host image inspection:
+English readable; Chinese fallback present; Arabic joins and mixed Latin/digits retain visual order;
+Hindi marks/conjuncts present. Rounded corners/stencil clip, painter-order alpha overlap,
+nine-slice checker, Save icon, green spline, gradient and blurred shadow are visible.
+Background and panel samples match #1A1A1A and #242424 exactly.
+
+Installed APK hashes independently match both extracted APKs above.
+Phone instrumentation: one case failed after 49.018 seconds, snapshot={}.
+Mali-G57 MC2 / GLES 3.2 v1.r38p1 reports zero vertex-stage storage blocks:
+"The number of vertex shader storage blocks (1) is greater than the maximum number allowed (0)."
+No phone acceptance pass is claimed. Host evidence does not establish phone compatibility.

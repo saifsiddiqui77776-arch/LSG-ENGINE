@@ -1,6 +1,6 @@
 #version 450
 struct Quad { vec4 bounds; vec4 uv; vec4 color; vec4 endColor; vec4 params; vec4 transform; vec4 clip; vec4 roundedClip; vec4 extra; vec4 reserved; };
-layout(std430, set=0, binding=0) readonly buffer Instances { Quad quads[]; };
+layout(std140, set=0, binding=0) uniform Instances { Quad quads[64]; };
 layout(set=0,binding=1) uniform sampler2D atlas;
 layout(location=0) in vec2 local;
 layout(location=1) in vec2 texCoord;

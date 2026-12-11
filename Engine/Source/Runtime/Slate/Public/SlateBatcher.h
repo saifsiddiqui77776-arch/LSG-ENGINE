@@ -5,7 +5,7 @@
 #include <array>
 
 namespace LSG::Slate {
-/** std430 ABI: ten vec4 values, shared by Vulkan and GLES. */
+/** std140 ABI: ten vec4 values, shared by Vulkan and GLES. */
 struct FSlateInstance {
     std::array<float, 4> Bounds{}, UV{}, Color{}, EndColor{}, Params{}, Transform{}, Clip{}, RoundedClip{}, Extra{}, Reserved{};
 };

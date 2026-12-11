@@ -4,9 +4,29 @@ Work is in progress on `feature/phase-9-slate-rendering`, stacked on Phase 8
 `feature/phase-8-lslate`. Phase 8 PR #16 remains open. No Phase 9 pass is claimed.
 
 Completion review separates the 16/20/40 px icon atlas bands and checks every
-cell against all other sizes for overlap and atlas bounds. Host tests for
-`5064d96` succeeded. Final implementation CI and matching phone acceptance are
-being collected, including comparison with the locally supplied references.
+cell against all other sizes for overlap and atlas bounds. Implementation
+`864d04e34ca572767712fe02bc465f5f778a4262` passes
+[Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48881385397):
+1,005 passes, one Lavapipe ASTC capability skip, two stress cases and three overlay
+cases. All 136 ASan/LSan cases pass, including 36 Slate cases, without reported
+memory errors or leaks. The shared 512×256 Vulkan/GLES image comparison reports
+mean RGBA channel error 0.0000038147/255 and zero channels above 16/255. Independently
+decoded RGB images report mean error 0.000005086263/255 and zero bad channels;
+background/panel samples are exactly #1A1A1A/#242424.
+
+[Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48881385459)
+also succeeds for that exact implementation. Its 37 unit cases pass with no
+failures/errors/skips; debug, device-test and signed release packaging pass.
+The first attempt failed before Robolectric tests could run because repo1.maven.org
+returned HTTP 429 fetching the instrumented SDK; the successful rerun used the
+same commit. Matching phone acceptance is being collected, including comparison
+with the locally supplied references.
+
+The exact CI APK failed the first phone presentation check (`snapshot={}`). Device
+logs identify Mali-G57's zero vertex-stage shader-storage-block limit. The shared
+renderer now uses 64-quad/10 KiB uniform blocks, splitting draws and replaying masks
+at chunk boundaries. A 130-marker masked GPU batch checks offsets/indices across
+multiple chunks. New matching CI and phone evidence are required before acceptance.
 
 Intermediate implementation `98e00c2`: Android APK workflow `48878640999`
 succeeded. The regular Host GPU test passed with mean Vulkan/GLES channel error
@@ -35,8 +55,6 @@ test retains a visible, scrollable 5,000-row tree at a 380×136 logical viewport
 
 Pending acceptance:
 
-- Shared Vulkan/GLES rendered pixels and primitives, zero validation errors.
-- Atlas saturation/recreation and sanitizer evidence.
 - Exact CI APK hashes and physical phone multilingual screenshot inspection.
 - Reference comparison: use the screenshots under `Docs/UI reference image/`
   as layout/color references only; no copied assets or typefaces.
