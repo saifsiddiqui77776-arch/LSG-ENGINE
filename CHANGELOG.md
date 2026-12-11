@@ -1,4 +1,5 @@
 # Changelog
+- Phase 9 GPU regression: qualify the Slate float-color type at the Core/RHI test boundary; rebuild verification pending.
 - Phase 9 phone fix: Mali-G57 exposes zero vertex-stage storage blocks. Move shared instancing to 64-quad uniform chunks and cover multi-chunk offsets, ordering and stencil replay with actual Vulkan/GLES pixels. Rebuild and phone retest pending.
 - Phase 9 icon review: separate 16/20/40 px atlas bands and assert every cell is disjoint and inside the atlas. Final CI and physical-phone evidence remain pending.
 - Phase 9 robustness: add deterministic bounded-atlas exhaustion/recovery and a font-measured 200% phone layout regression; clamp renderer scissors/font sizes, preserve text rotation pivots, route mouse hover, and verify icon/wire/nine-slice/gradient GPU pixels. Vulkan/GLES intermediate image parity passes; final workflows and phone acceptance pending.

@@ -125,7 +125,7 @@ TEST(SlateGpu, VulkanAndGlesMatchMultilingualTextRoundedClipsAndPainterOrder) {
     for (unsigned I = 0; I < 130; ++I) {
         FDrawElement Marker; Marker.Bounds = {470.0f + (I % 16) * 2, 200.0f + (I / 16) * 2, 2, 2}; Marker.Clip = Clip;
         Marker.RoundedClip = {468, 196, 40, 28}; Marker.ClipRadius = 2;
-        Marker.Color = I < 64 ? FColor{1, 0, 0, 1} : I < 128 ? FColor{0, 1, 0, 1} : FColor{0, 0, 1, 1}; Draw.push_back(Marker);
+        Marker.Color = I < 64 ? LSG::Slate::FColor{1, 0, 0, 1} : I < 128 ? LSG::Slate::FColor{0, 1, 0, 1} : LSG::Slate::FColor{0, 0, 1, 1}; Draw.push_back(Marker);
     }
     FSlateBatcher Batcher; const auto Data = Batcher.Build(Draw, Text);
     ASSERT_GT(Data.Instances.size(), 3 * FSlateRenderer::InstancesPerChunk);
