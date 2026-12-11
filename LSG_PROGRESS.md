@@ -6,25 +6,22 @@
 
 ## ABHI KAHAN HO
 
-- Phase 6 ka code tayyar hai.
-- Cache aur chune hue renderer ke sandesh saaf kiye hain.
-- GitHub par build aur tests green hain.
-- Phone par cube dikh raha hai.
-- Phone ke touch, text aur mouse tests mein dikkat mili hai.
-- Cube aur input badalne par kaali screen mili hai.
+- Phone par graphics ka kaam ho gaya hai.
+- Phone par touch aur text tests pass hain.
+- Core ke phone tests aur release wale checks baaki hain.
 
 ## ✅ HO GAYA
 
 - Phase 1 — Repo aur docs ✅
 - Phase 2 — Android app ki buniyad ✅
 - Phase 4 — Objects aur save/load ✅
+- Phase 6 — Phone par graphics ✅
 
 ## 🟡 KAAM BAAKI
 
 - Phase 3 — Phone par Core ke sahi kaam karne wale tests chalane hain.
 - Phase 3 — Phone par Core ki speed naapkar naye natije likhne hain.
 - Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
-- Phase 6 — Phone ki speed aur baar-baar wapas aane ke checks baaki hain.
 
 ## 🔜 RELEASE SE PEHLE
 
