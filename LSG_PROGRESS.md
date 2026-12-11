@@ -8,20 +8,19 @@
 
 - Phone par graphics ka kaam ho gaya hai.
 - Phone par touch aur text tests pass hain.
-- Core ke phone tests aur release wale checks baaki hain.
-- Core ke phone tests aur speed naapne ke tools taiyar hain.
+- Core ke phone tests pass hain aur speed ke natije likh diye hain.
 
 ## ✅ HO GAYA
 
 - Phase 1 — Repo aur docs ✅
 - Phase 2 — Android app ki buniyad ✅
+- Phase 3 — Core phone par ✅
 - Phase 4 — Objects aur save/load ✅
 - Phase 6 — Phone par graphics ✅
 
 ## 🟡 KAAM BAAKI
 
-- Phase 3 — Phone par Core ke sahi kaam karne wale tests chalane hain.
-- Phase 3 — Phone par Core ki speed naapkar naye natije likhne hain.
+- Speed — memory aur async file read dheeme hain, baad me theek karna.
 - Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
 
 ## 🔜 RELEASE SE PEHLE

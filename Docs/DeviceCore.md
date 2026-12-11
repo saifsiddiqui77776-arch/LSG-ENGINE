@@ -57,6 +57,10 @@ listed 895 tests and the benchmark reached its existing argument/usage handler
 Runner shell syntax and stubbed success/Core-failure/stress-failure/benchmark-failure
 paths were checked; each runs all three commands and preserves their exit codes
 in the report. These checks do not run the real tests or speed measurements.
-The full phone command above is ready; device test results and benchmark numbers
-remain pending. [PR #14](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/pull/14)
-is open and must remain unmerged.
+The subsequent saved phone run for artifact `af049e3` passed 893 Core tests,
+2 stress tests and the full Release benchmark, with all three exit codes zero.
+See [phone verification](PhoneVerification.md) for the complete benchmark table
+and report evidence. Memory allocation and async file read need later performance
+work. [PR #14](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/pull/14)
+is authorized to merge after the new documentation commit passes Host tests
+and Android APK.
