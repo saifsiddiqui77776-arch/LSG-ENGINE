@@ -12,7 +12,7 @@
 - Laal galti ki tasveer aur dono graphics ki rotation ki jaanch pass hai.
 - Galti theek karne par purani tasveer bilkul wapas aati hai.
 - Naye effects ko asli scene par laga diya hai.
-- Badle hue scene ki aakhri jaanch baaki hai.
+- Naye effects wale scene ki poori jaanch pass hai.
 - App se bahar jaakar lautna aur graphics badalna pass hai.
 - Phone par touch aur text tests pass hain.
 - Core ke phone tests pass hain aur speed ke natije likh diye hain.
@@ -24,10 +24,10 @@
 - Phase 3 — Core phone par ✅
 - Phase 4 — Objects aur save/load ✅
 - Phase 6 — Phone par graphics ✅
+- Phase 7 — Shader aur naye effects ki poori jaanch ✅
 
 ## 🟡 KAAM BAAKI
 
-- Phase 7 — Naye effects wale scene ki poori jaanch baaki hai.
 - Speed — memory aur async file read dheeme hain, baad me theek karna.
 - Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
 

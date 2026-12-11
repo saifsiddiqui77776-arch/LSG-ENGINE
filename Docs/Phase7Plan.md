@@ -23,7 +23,8 @@ Build only on GitHub Actions; use feature PRs and keep this PR unmerged.
 
 Runtime dependency and publication decisions are recorded in
 [runtime shader design](Phase7RuntimeDesign.md). Implementation and acceptance
-remain pending until recorded with evidence.
+pass for `81fdc7f`; exact CI, APK hashes, phone results and scope boundaries are
+recorded in [validation evidence](Phase7Validation.md).
 
 `CompileShader.py` expands quoted includes within the shader root, rejects cycles,
 path/symlink escapes and invalid or duplicate defines, and bounds expansion to
@@ -37,8 +38,9 @@ SHA-256 values. These are build artifacts, not a runtime shader cache format.
 Push constants become a GLES uniform block bound to the device's last UBO slot.
 Generated source and reflected names are embedded for the shared cube. The GLES
 backend verifies resource names/slots/types/stage visibility against the RHI layout
-before linking, then maps program UBOs and samplers to RHI slots. General automatic
-RHI layout generation is still pending.
+before linking, then maps program UBOs and samplers to RHI slots. Global programs
+construct descriptor and push layouts from runtime reflection within the supported
+set-zero, non-array binding limits.
 
 CMake rebuilds both cube stages when any shared `.glsl` include changes. The
 compiler function accepts `--define` arguments for additional named permutations.
@@ -61,8 +63,9 @@ must contain foreground and opaque alpha. GL readback rows are explicitly flippe
 to the shared top-left image convention. Thresholds allow rasterizer edge/precision
 differences while detecting incorrect uniforms, UVs, depth, winding or orientation.
 All six comparisons and the 20 EGL surface-replacement cycles passed for
-`f231143`, which passed Host tests and Android APK. See [validation evidence](Phase7Validation.md).
-No new phone evidence is recorded.
+`f231143`, which passed Host tests and Android APK. The later `81fdc7f` acceptance
+also runs actual Post/Fullscreen passes and passes the strengthened phone suite;
+see [validation evidence](Phase7Validation.md).
 
 ## GLES platform and current limits
 
@@ -78,8 +81,10 @@ The first backend supports graphics/transfer on one context, descriptor set zero
 eight non-array slots, 128-byte push constants, triangle draws and zero first
 instance. Unsupported creation/commands fail explicitly. Timestamps and compute
 are advertised unavailable. Readback currently supports RGBA8; BGRA formats,
-descriptor arrays, anisotropy, other readback formats and asynchronous program
-compilation/cache are not exposed. All resource lifetimes and queue operations use
+descriptor arrays, anisotropy and other readback formats are not exposed. Runtime
+CPU shader compilation uses the owned worker; GPU pipeline publication remains on
+the game thread. GLES program binaries persist by driver/source/layout identity.
+All resource lifetimes and queue operations use
 the game thread. Commands hold borrowed resources until execution; callers must
 retain them until their fence completes. Swapchains own one offscreen color image
 and blit to the platform EGL surface on present; callers fence before reusing it.
@@ -87,8 +92,10 @@ and blit to the platform EGL surface on present; callers fence before reusing it
 Android keeps `lsg.renderer=gles` for Phase 5 input diagnostics. Use
 `lsg.renderer=gles-cube` to force the shared cube; normal launch selects Vulkan
 and uses the GLES cube when Vulkan initialization or rendering fails. No phone
-installation or Shizuku operation is part of this implementation step.
+installation or Shizuku operation was part of the initial backend step; final
+acceptance now includes matched CI APK installation and authorized phone tests.
 
-Phase 7 is complete only when both backends meet the image threshold and editing
-a shader reloads live. Runtime async compilation/cache/reload, error banner and
-the global shader library are still open.
+Phase 7 acceptance passes: both backends meet the unchanged image threshold and
+shader edits reload live with a real error banner and exact repair. Fullscreen
+and Post execute on the shared scene. MeshBase currently aliases LitCube; UI is
+compile/reflection tested. PR #15 remains unmerged and Phase 8 is unstarted.

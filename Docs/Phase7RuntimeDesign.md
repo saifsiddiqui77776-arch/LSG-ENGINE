@@ -75,5 +75,6 @@ output with CPU tone-map values from an unprocessed render, then compares Vulkan
 and GLES outputs at 96x64 and 64x96 with the original acceptance thresholds.
 All existing shared-cube tests and phone acceptance captures use these passes by
 default. UI is currently compile/reflection tested only. MeshBase is the LitCube
-program, not a separate general mesh/material renderer. CI/device evidence for
-this integration belongs in `Phase7Validation.md` before phase closure.
+program, not a separate general mesh/material renderer. Passing CI/device
+evidence for implementation `81fdc7f` is recorded in
+[Phase 7 validation](Phase7Validation.md).

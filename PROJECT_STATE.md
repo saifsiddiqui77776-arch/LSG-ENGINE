@@ -1,15 +1,15 @@
 # LSG ENGINE — Project state
 
-**Current phase: 7 — Fullscreen/Post render passes implemented on `feature/phase-7-shaders`.
-Baseline `915aaa1` passed both workflows and strengthened phone acceptance.
-New three-pass rendering and its CPU-reference/Vulkan/GLES image test await CI
-and matching phone validation. Phase 7 stays open; PR #15 stays unmerged.**
+**Current phase: 7 — acceptance complete on `feature/phase-7-shaders`.
+Implementation `81fdc7f` passed Host tests, Android APK and both strengthened phone
+cases with real Post/Fullscreen passes, CPU-reference pixels and backend parity.
+PR #15 stays open and unmerged. Phase 8 is unstarted.**
 Phase 1, 2, 3 and 4 are complete. Phase 5 hardware checks remain pending.
 The scope is in [Phase 6 plan](Docs/Phase6Plan.md); exact acceptance checks and hardware limits
 are in [Phase 6 validation](Docs/Phase6Validation.md). Build only on GitHub Actions.
 
 ## CONTINUE FROM
-- Step 5 implementation: the actual shared cube renders into a sampled scene texture, applies reflected Post exposure/tone mapping, then copies through the reflected Fullscreen pipeline to the final target. Resources are separate per frame slot. Existing image/lifecycle/reload tests now exercise all three passes; a new existing-file GLES test checks CPU tone-map pixels and Vulkan/GLES parity in landscape and portrait. MeshBase remains the LitCube program; UI remains compile/reflection tested. CI and new APK/device acceptance are pending; do not start Phase 8. The older stop-before-Step-5 checkpoint below is superseded by the current user authorization.
+- Phase 7 closure (`81fdc7ff31122591277ee4c923b6c1c2b906569a`): both exact-commit workflows pass; artifact ZIP digests and installed app/test APK hashes match CI. Host: 968 pass, one ASTC capability skip, two stress/two overlay and 100 sanitizer passes; Android unit: 33 pass. Phone: two strengthened cases pass in 17.548 s, actual red pixels, exact repair, Vulkan/GLES rotation 1→3 and automatic fallback. Three-pass 512x384 parity mean RGB is 0.000011867947048611111/255 with zero bad pixels; phone Post pixels match the CPU reference with zero maximum channel error. Full evidence and hashes: `Docs/Phase7Validation.md`, `Docs/Evidence/Phase7-81fdc7f.txt`. MeshBase is LitCube; UI is compile/reflection tested. Keep PR #15 unmerged and Phase 8 unstarted. Older pending Phase 7 notes below are historical and superseded.
 - Current phone validation (`915aaa1`, 2026-12-11): matching green CI APKs installed with verified hashes; 967 host tests pass with one ASTC capability skip, two stress/two overlay cases pass, 33 Android unit cases pass. Phone suite passes two cases in 18.245 s: both backends' live edits/error banners/exact repair, 512x384 parity (mean RGB 0.0000152587890625/255, zero bad pixels), injected automatic fallback and actual Vulkan/GLES rotation 1→3. All 16 evidence files were recovered after the script's zero-byte export and source/export hashes verified; original report retained. Evidence: `/sdcard/Download/lsg-phase7-915aaa1/`; see `Docs/Phase7Validation.md`. Stop here before user-defined Step 5 (scene texture, real Fullscreen/Post passes and Vulkan/GLES image test); do not merge PR #15 or start Phase 8. Older pending runtime/device notes below are historical and superseded by this checkpoint.
 - Runtime phone checkpoint (`fe68f26`, 2026-12-11): both workflows succeeded; installed APK hashes match downloaded artifacts. Phone instrumentation passed two cases in 12.302 s, including live source edits on both backends, compile failure/recovery, fixed-time 512x384 parity (mean RGB 0.000015258789/255, zero pixels above 16/255), fallback and GLES actual rotation 1→3. Screenshot capture raced compositor presentation; strengthen screenshot red-pixel assertion and add Vulkan rotation before closing acceptance. Evidence: `/sdcard/Download/lsg-phase7-runtime-fe68f26/`. PR #15 remains unmerged.
 - Runtime license follow-up: add glslang C API's separate BSD-2-Clause notice to both APK variants; runtime dependencies remain permissive. Ancillary development scripts in upstream's full license bundle are not run or shipped.

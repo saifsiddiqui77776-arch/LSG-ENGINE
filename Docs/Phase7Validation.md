@@ -1,6 +1,50 @@
 # Phase 7 validation
 
-## Runtime phone acceptance — passed (2026-12-11)
+## Phase 7 acceptance — passed
+
+All five requested closure items pass for implementation
+`81fdc7ff31122591277ee4c923b6c1c2b906569a` on `feature/phase-7-shaders`.
+PR #15 stays open and unmerged; Phase 8 is unstarted. The full recorded evidence,
+artifact identities and selected capture hashes are in
+[the acceptance record](Evidence/Phase7-81fdc7f.txt).
+
+1. Exact-commit [Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48839779041)
+   and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48839779055)
+   succeeded, confirmed with `gh run list`. Host: 968 passed, one Vulkan ASTC
+   capability skip; two stress, two overlay and 100 sanitizer cases pass. Android
+   unit XML: 33 tests, zero failures/errors/skips. Builds ran only in Actions.
+2. Both artifact ZIP SHA-256 digests matched GitHub metadata before extraction.
+   Extracted and installed app APK SHA-256:
+   `3ccc6789d01f9d1c0851187ffede590e708bfba23f1c158dbfd98bfb6181cef9`.
+   Device-test APK SHA-256:
+   `d7e13444777b27a1c504865c184903bf1ff1c96890840ccb50a2e1f062eeb9ee`.
+   Installed bytes were independently hashed again after installation.
+3. The strengthened `Phase7ShaderDeviceTest` reports `OK (2 tests)` in 17.548 s
+   on RMX3785 / Android 15. Both backends pass actual live-edit pixels, retained
+   revision on compile failure, red compositor pixels, and byte-identical repair.
+   Independent screenshot counts: Vulkan 126,500 and GLES 126,508 red samples
+   (required >1,000). Actual rotation is **1→3 on Vulkan and fallback GLES**;
+   debug failure injected after real Vulkan creation selects GLES automatically.
+4. Fixed-time 512x384 phone image mean RGB error is
+   **0.000011867947048611111/255**, bad-pixel fraction **0.0**. Thresholds are
+   unchanged: mean <=2/255 and <=1% pixels with any channel error >16/255.
+   Raw evidence is in `/sdcard/Download/lsg-phase7-81fdc7f/`; all 16 exported
+   capture/report hashes match their app-private originals. The shader matches
+   `cache/Phase7Original.frag` before/after testing with SHA-256
+   `1151b47152783da9f9dc5d91c886fa2ec0268ab991c4f885d18950ada08bc2f2`.
+5. The actual shared scene renders **LitCube → Post → Fullscreen → final target**,
+   with reflected descriptor layouts, separate frame-slot resources and graph
+   barriers. The new CPU-reference/Vulkan/GLES image test passes at 96x64
+   (mean RGB 0/255) and 64x96 (mean RGB 0.0000542535/255), both with zero bad
+   pixels. Phone output also matches the CPU tone-map reference against the
+   verified direct-cube baseline: maximum channel error **0 on both backends**,
+   with 99.809265% of pixels changed by more than two channel units.
+
+**MeshBase is currently the LitCube shader program**, not a separate general
+mesh/material renderer. UI remains compile/reflection tested. These limits are
+explicit scope boundaries; Fullscreen and Post now execute in real scene passes.
+
+## Historical runtime phone baseline — passed (2026-12-11)
 
 Tested implementation: `915aaa1015d8421fcf37453006d27a8fb4c51c8b`, on
 `feature/phase-7-shaders`, RMX3785 / Android 15. Matching
@@ -47,22 +91,22 @@ digest-verified `915aaa1` APKs again and rechecked their installed SHA-256 value
 The same strengthened suite passed `OK (2 tests)` in 16.987 seconds. Its fresh
 captures and reports are in `AgentRetest/` below the evidence directory above:
 mean RGB `0.0000152587890625/255`, bad-pixel fraction `0.0`, and actual rotation
-1→3 for both Vulkan and fallback GLES. The screenshot assertions passed on both
-backends and repaired revision 3 is byte-identical to revision 1.
+1→3 for both Vulkan and fallback GLES. An independent PNG pixel decode counted
+126,500 Vulkan and 126,508 GLES red samples under the test's sampling rule
+(required >1,000). Both screenshots are 2400x1080. Repaired revision 3 is
+byte-identical to revision 1 and the restored fragment still matches the original.
 
 Runtime compiler/cache/reload and reflected global shader code is CI verified.
 Phone acceptance above covers the cube, live reload, error recovery, parity,
 rotation and injected fallback; it does not establish long-duration performance
-or a standalone cold-start cache acceptance run. Full Phase 7 remains open:
-user-defined Step 5 (scene texture, real Fullscreen/Post render passes and their
-Vulkan/GLES image test) is the remaining authorized work. Keep PR #15 unmerged
-and do not start Phase 8. MeshBase currently uses the LitCube vertex and fragment
-programs; it is not a separate general mesh/material renderer.
+or a standalone cold-start cache acceptance run. This baseline predates Step 5;
+the complete three-pass acceptance is recorded above. Keep PR #15 unmerged
+and do not start Phase 8.
 
 ## Runtime test procedure
 
 Step 5 implementation now records scene → Post → Fullscreen on the actual shared
-cube path. CI and matching phone verification for that change remain outstanding.
+cube path. CI and matching phone verification for that change passed above.
 The new `GlesRHITests.GlobalFullscreenAndPostMatchVulkanAndCpuReference` checks
 three executed graph passes, a CPU tone-map reference (maximum channel error 2),
 changed scene pixels, alpha, validation counts and the original Vulkan/GLES
@@ -81,13 +125,13 @@ rotation changes for reverse landscape. Evidence is written below
 
 Run only the matching green CI APK/device-test APK:
 `am instrument -w -e class com.lsg.engine.Phase7ShaderDeviceTest com.lsg.engine.test/androidx.test.runner.AndroidJUnitRunner`.
-Keep PR #15 unmerged. The execution above passes; Step 5 remains pending.
+Keep PR #15 unmerged. Both baseline and three-pass executions above pass.
 
 Historical GLES implementation: `5cacc2346f01c0589239d6f5bed0e27e6c9775f9`.
 Builds run only on GitHub Actions. Phone testing below used user-authorized
 Shizuku on RMX3785 / Android 15. PR #15 stays unmerged.
 
-## Phone and current-commit verification (2026-12-11)
+## Historical GLES phone verification (2026-12-11)
 
 [Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48818335645)
 and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48818335738)
@@ -131,7 +175,8 @@ Vulkan samples with validationErrors=0 and 61 FPS GLES samples with errors=0.
 The previous black-screen switch failure did not reproduce in this sequence.
 These are visual smoke checks, not a fixed-time phone image comparison.
 Rotation-lock requests (3 then 1) preserved rendering, but the capture does not
-prove an actual display transform change; physical orientation remains pending.
+prove an actual display transform change in this historical run. Actual rotation
+1→3 on both backends is verified in the closure record above.
 The original rotation lock (0) was restored.
 
 ## Shared shaders and GLES RHI
@@ -172,13 +217,14 @@ compilation and existing automated tests, not a new Android device run.
 
 ## Remaining scope and evidence limits
 
-- Stop before user-defined Step 5: render the scene to a texture, apply the
-  Fullscreen/Post shaders in real passes and add their Vulkan/GLES image test.
-  Global shader definitions/reflected layouts alone do not prove this integration.
+- Step 5 implementation is committed as `81fdc7ff31122591277ee4c923b6c1c2b906569a`:
+  scene texture, real Post/Fullscreen passes and CPU-reference/backend image tests.
+  Its CI and matching APK phone acceptance pass in the closure record above.
 - Cube live edit/error/repair, fixed-time parity, actual rotation on both backends
   and injected automatic fallback passed in the current run above.
 - Earlier GLES foreground and 20 Home/resume evidence remains historical; this
   short suite does not certify long-duration performance, physical peripherals,
   arbitrary hardware-failure fallback or a separate cold-start cache run.
 
-Phase 7 remains in progress. PR #15 stays open and unmerged; Phase 8 is unstarted.
+Phase 7 acceptance passes for the tested implementation. PR #15 stays open and
+unmerged; Phase 8 is unstarted.
