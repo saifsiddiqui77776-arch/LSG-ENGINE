@@ -10,6 +10,7 @@
 - GitHub par build aur tests green hain.
 - Phone par cube dikh raha hai.
 - Phone ke touch, text aur mouse tests mein dikkat mili hai.
+- Cube aur input badalne par kaali screen mili hai.
 
 ## ✅ HO GAYA
 

@@ -7,6 +7,7 @@ The scope is in [Phase 6 plan](Docs/Phase6Plan.md); exact acceptance checks and 
 are in [Phase 6 validation](Docs/Phase6Validation.md). Build only on GitHub Actions.
 
 ## CONTINUE FROM
+- Phone scene-switch test also fails: INPUT/CUBE taps leave a black native rendering area in inspected screenshots; investigate activity/renderer recreation before accepting Phase 6.
 - Latest testing: see `Docs/TestingReport2026-12-11.md`. Fresh Host tests and Android APK passed for `17dbb9ca`. Phone Vulkan/ASTC cube and zero-error samples are observed. Full input retest: two passed, three failed (tap, Unicode snapshot, mouse scroll), one OEM gesture skip; isolated Unicode passed. Strict FPS and complete Vulkan lifecycle/pre-rotation acceptance remain open.
 - Continue with the phone acceptance matrix in `Docs/Phase6Validation.md`, using the debug and device-test APKs from the same green commit. Vulkan cube, sustained 60 FPS, device validation errors, ASTC sampling, pre-rotation, warm cache restart and Android surface/lifecycle checks are pending.
 - Retest the preserved Phase 5 GLES diagnostics via the debug INPUT/CUBE switch or `lsg.renderer=gles`; its six device cases have not been rerun for Phase 6. Phase 3 arm64 tests/benchmarks and Phase 5 tablet/stylus/physical peripherals remain pending.

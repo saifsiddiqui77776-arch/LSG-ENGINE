@@ -1,6 +1,7 @@
 package com.lsg.engine
 
 import android.content.Context
+import android.util.Log
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -48,6 +49,7 @@ class InputDiagnosticEditText(context: Context) : EditText(context) {
                 return result
             }
             override fun finishComposingText(): Boolean {
+                if (BuildConfig.DEBUG) Log.d("LSG", "finishComposingText", Throwable())
                 val result = super.finishComposingText()
                 onSnapshot()
                 return result
