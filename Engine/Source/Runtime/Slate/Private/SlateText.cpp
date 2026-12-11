@@ -51,18 +51,21 @@ struct FSlateText::FImpl {
     std::unordered_map<std::uint64_t, FAtlasGlyph> Glyphs;
     std::vector<FAtlasPage> Pages;
     unsigned X = 1, Y = 1, RowHeight = 0;
+    unsigned PageSize = AtlasSize, PageLimit = MaxPages;
     std::uint64_t AtlasRevision = 0;
     bool bAtlasFull = false;
     void Check() const { check(Thread == std::this_thread::get_id()); }
     ~FImpl() { Fonts.clear(); if (Library) FT_Done_FreeType(Library); }
 };
-FSlateText::FSlateText() : Impl(std::make_unique<FImpl>()) {
+FSlateText::FSlateText(unsigned InAtlasSize, unsigned InMaxPages) : Impl(std::make_unique<FImpl>()) {
+    Impl->PageSize = std::clamp(InAtlasSize, 64u, AtlasSize); Impl->PageLimit = std::clamp(InMaxPages, 1u, MaxPages);
     if (!FT_Init_FreeType(&Impl->Library)) { unsigned Value = Spread; FT_Property_Set(Impl->Library, "sdf", "spread", &Value); }
 }
 FSlateText::~FSlateText() { Impl->Check(); if (ActiveText == this) ActiveText = nullptr; }
 FSlateText* FSlateText::Get() { return ActiveText; }
 void FSlateText::Set(FSlateText* Text) { if (Text) Text->Impl->Check(); ActiveText = Text; }
 std::size_t FSlateText::GetFontCount() const { Impl->Check(); return Impl->Fonts.size(); }
+unsigned FSlateText::GetAtlasSize() const { Impl->Check(); return Impl->PageSize; }
 bool FSlateText::IsAtlasFull() const { Impl->Check(); return Impl->bAtlasFull; }
 bool FSlateText::LoadFont(const std::string& Path) {
     std::ifstream Stream(Path, std::ios::binary | std::ios::ate);
@@ -164,20 +167,21 @@ FAtlasGlyph FSlateText::GetGlyph(std::uint32_t Face, std::uint32_t Glyph) {
     if (FT_Load_Glyph(Font, Glyph, FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP) || FT_Render_Glyph(Font->glyph, FT_RENDER_MODE_SDF)) return Result;
     const auto& Bitmap = Font->glyph->bitmap;
     const unsigned W = Bitmap.width, H = Bitmap.rows;
-    if (!W || !H || W + 2 >= AtlasSize || H + 2 >= AtlasSize) return Result;
-    if (Impl->X + W + 1 >= AtlasSize) { Impl->X = 1; Impl->Y += Impl->RowHeight + 1; Impl->RowHeight = 0; }
-    if (Impl->Pages.empty() || Impl->Y + H + 1 >= AtlasSize) {
-        if (Impl->Pages.size() == MaxPages) { Impl->bAtlasFull = true; return Result; }
-        Impl->Pages.push_back({std::vector<std::uint8_t>(AtlasSize * AtlasSize * 4, 0), 0});
+    const unsigned Size = Impl->PageSize;
+    if (!W || !H || W + 2 >= Size || H + 2 >= Size) return Result;
+    if (Impl->X + W + 1 >= Size) { Impl->X = 1; Impl->Y += Impl->RowHeight + 1; Impl->RowHeight = 0; }
+    if (Impl->Pages.empty() || Impl->Y + H + 1 >= Size) {
+        if (Impl->Pages.size() == Impl->PageLimit) { Impl->bAtlasFull = true; return Result; }
+        Impl->Pages.push_back({std::vector<std::uint8_t>(Size * Size * 4, 0), 0});
         Impl->X = Impl->Y = 1; Impl->RowHeight = 0;
     }
     auto& Page = Impl->Pages.back();
     for (unsigned Y = 0; Y < H; ++Y) for (unsigned X = 0; X < W; ++X) {
-        const auto Index = ((Impl->Y + Y) * AtlasSize + Impl->X + X) * 4;
+        const auto Index = ((Impl->Y + Y) * Size + Impl->X + X) * 4;
         const auto* Row = Bitmap.buffer + (Bitmap.pitch >= 0 ? Y : H - 1 - Y) * static_cast<unsigned>(std::abs(Bitmap.pitch));
         Page.Pixels[Index] = Page.Pixels[Index + 1] = Page.Pixels[Index + 2] = Row[X]; Page.Pixels[Index + 3] = 255;
     }
-    Result = {{static_cast<float>(Impl->X) / AtlasSize, static_cast<float>(Impl->Y) / AtlasSize, static_cast<float>(W) / AtlasSize, static_cast<float>(H) / AtlasSize}, static_cast<float>(W), static_cast<float>(H), static_cast<float>(Font->glyph->bitmap_left), static_cast<float>(Font->glyph->bitmap_top), static_cast<std::uint32_t>(Impl->Pages.size() - 1)};
+    Result = {{static_cast<float>(Impl->X) / Size, static_cast<float>(Impl->Y) / Size, static_cast<float>(W) / Size, static_cast<float>(H) / Size}, static_cast<float>(W), static_cast<float>(H), static_cast<float>(Font->glyph->bitmap_left), static_cast<float>(Font->glyph->bitmap_top), static_cast<std::uint32_t>(Impl->Pages.size() - 1)};
     Impl->X += W + 1; Impl->RowHeight = std::max(Impl->RowHeight, H); Page.Revision = ++Impl->AtlasRevision;
     Impl->Glyphs.emplace(Key, Result); return Result;
 }

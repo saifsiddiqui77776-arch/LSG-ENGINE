@@ -23,6 +23,10 @@ the pushed implementation commit. Host coverage includes text metrics/kerning,
 ligatures, Arabic visual clusters/mixed digits, Chinese/Indic font fallback,
 SDF atlas caching/reset, bounded malformed input, theme validation, ordered
 batches, nine-slice/spline/rotation/masks, icon coverage and shader reflection.
+The bounded-atlas test uses two 64-square pages to force exhaustion and verify
+next-frame retirement and monotonic upload revisions without a slow CJK flood.
+The production default remains eight 1024-square pages. A font-measured gallery
+test retains a visible, scrollable 5,000-row tree at a 380×136 logical viewport.
 
 Pending acceptance:
 

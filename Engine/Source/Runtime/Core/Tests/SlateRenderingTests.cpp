@@ -58,6 +58,17 @@ TEST(SlateText, InvalidFontsMalformedUtf8AndInputBoundsAreHandled) {
     EXPECT_LE(Text.Shape(std::string(70000, 'a')).Glyphs.size(), 65536u);
     EXPECT_GT(Text.Shape("a", -100).Size.X, 0);
 }
+TEST(SlateText, FullAtlasStaysBoundedAndRetiresBeforeBuildingTheNextFrame) {
+    FSlateText Text(64, 2); Fonts(Text);
+    const auto Shape = Text.Shape("WMQXYZABCDEF");
+    for (const auto& G : Shape.Glyphs) Text.GetGlyph(G.Face, G.Glyph);
+    ASSERT_EQ(Text.GetPages().size(), 2u); ASSERT_TRUE(Text.IsAtlasFull());
+    const auto Revision = Text.GetPages().back().Revision;
+    FDrawElement Label; Label.Type = EDrawType::Text; Label.Text = "A"; Label.Bounds = {0, 0, 100, 30}; Label.Clip = {0, 0, 100, 30};
+    FSlateBatcher Batcher; const auto Data = Batcher.Build({Label}, Text);
+    ASSERT_EQ(Data.Instances.size(), 1u); EXPECT_FALSE(Text.IsAtlasFull());
+    ASSERT_EQ(Text.GetPages().size(), 1u); EXPECT_GT(Text.GetPages()[0].Revision, Revision);
+}
 TEST(SlateStyle, ThemeColorsScaleAndTransactionalValidation) {
     FSlateStyleSet Style;
     EXPECT_FLOAT_EQ(Style.Color("window").R, 26.0f / 255);
@@ -109,4 +120,16 @@ TEST(SlateIcons, OriginalVectorsRasterizeEveryRequestedSizeWithoutOverlap) {
 TEST(SlateRendering, SharedShaderCompilesAndReflectsStorageAtlasAndPushAbi) {
     const auto Shader = FSlateRenderer::CompileShaders(); ASSERT_TRUE(Shader.IsValid()) << Shader.Error;
     EXPECT_EQ(Shader.Vertex.PushSize, 32u); EXPECT_EQ(Shader.Vertex.Bindings.size(), 1u); EXPECT_EQ(Shader.Fragment.Bindings.size(), 2u);
+}
+TEST(SlateRendering, FontMeasuredGalleryKeepsTreeVisibleAtTwoHundredPercentPhoneScale) {
+    FSlateText Text; Fonts(Text); FSlateText::Set(&Text);
+    FWidgetGallery Gallery; FDrawList Draw;
+    Gallery.Frame({380, 136}, 1.0 / 60, Draw);
+    EXPECT_GT(Gallery.GetTree()->GetGeometry().Bounds.H, 30);
+    EXPECT_LT(Gallery.GetTree()->GetLiveRowCount(), 10u);
+    Gallery.GetTree()->SetScrollOffset(1000); Gallery.Frame({380, 136}, 1.0 / 60, Draw);
+    EXPECT_GT(Gallery.GetTree()->GetFirstVisibleIndex(), 20u);
+    FSlateBatcher Batcher; const auto Data = Batcher.Build(Draw, Text, 6);
+    EXPECT_FALSE(Data.Instances.empty()); EXPECT_LT(Data.Instances.size(), 5000u);
+    FSlateText::Set(nullptr);
 }

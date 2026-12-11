@@ -30,7 +30,7 @@ struct FAtlasPage {
 class FSlateText {
 public:
     static constexpr unsigned AtlasSize = 1024, RasterSize = 48, Spread = 6, MaxPages = 8;
-    FSlateText();
+    explicit FSlateText(unsigned InAtlasSize = AtlasSize, unsigned InMaxPages = MaxPages);
     ~FSlateText();
     FSlateText(const FSlateText&) = delete;
     FSlateText& operator=(const FSlateText&) = delete;
@@ -40,6 +40,7 @@ public:
     FAtlasGlyph GetGlyph(std::uint32_t Face, std::uint32_t Glyph);
     const std::vector<FAtlasPage>& GetPages() const;
     std::size_t GetFontCount() const;
+    unsigned GetAtlasSize() const;
     bool IsAtlasFull() const;
     /** Only call after retiring all draw lists that refer to the previous atlas. */
     void ResetAtlas();

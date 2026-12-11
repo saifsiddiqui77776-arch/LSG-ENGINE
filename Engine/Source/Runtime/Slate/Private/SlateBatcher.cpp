@@ -32,12 +32,13 @@ FSlateBatchData FSlateBatcher::Build(const FDrawList& Draw, FSlateText& Text, fl
         if (!std::isfinite(E.Bounds.X) || !std::isfinite(E.Bounds.Y) || !std::isfinite(E.Bounds.W) || !std::isfinite(E.Bounds.H) || !std::isfinite(E.Rotation) ||
             !std::isfinite(E.Clip.X) || !std::isfinite(E.Clip.Y) || !std::isfinite(E.Clip.W) || !std::isfinite(E.Clip.H)) continue;
         if (E.Type == EDrawType::Text) {
-            const auto& Shaped = Text.Shape(E.Text, E.FontSize);
-            const float Factor = E.FontSize / FSlateText::RasterSize;
+            const float FontSize = std::clamp(std::isfinite(E.FontSize) ? E.FontSize : 12.0f, 1.0f, 256.0f);
+            const auto& Shaped = Text.Shape(E.Text, FontSize);
+            const float Factor = FontSize / FSlateText::RasterSize;
             for (const auto& G : Shaped.Glyphs) {
                 const auto Atlas = Text.GetGlyph(G.Face, G.Glyph);
                 auto Glyph = E; Glyph.Radius = Glyph.BorderWidth = 0;
-                FRect B{E.Bounds.X + G.X + Atlas.Left * Factor, E.Bounds.Y + E.FontSize + G.Y - Atlas.Top * Factor, Atlas.Width * Factor, Atlas.Height * Factor};
+                FRect B{E.Bounds.X + G.X + Atlas.Left * Factor, E.Bounds.Y + FontSize + G.Y - Atlas.Top * Factor, Atlas.Width * Factor, Atlas.Height * Factor};
                 if (E.Rotation != 0) {
                     const float CX = E.Bounds.X + E.Bounds.W / 2, CY = E.Bounds.Y + E.Bounds.H / 2;
                     const float X = B.X + B.W / 2 - CX, Y = B.Y + B.H / 2 - CY;

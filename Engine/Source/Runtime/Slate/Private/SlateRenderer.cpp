@@ -34,11 +34,11 @@ bool FSlateRenderer::Initialize(IRHIDevice& D, EPixelFormat Format) {
     return Pipeline && StencilClear && StencilWrite && StencilTest;
 }
 bool FSlateRenderer::Prepare(IRHIDevice& D, IRHICommandList& Commands, const FSlateBatchData& Data, const FSlateText& Text) {
-    if (!Pipeline || Data.Instances.size() > FSlateBatcher::MaxInstances) return false;
+    if (!Pipeline || Owner != &D || Data.Instances.size() > FSlateBatcher::MaxInstances) return false;
     Instances = D.CreateBuffer({std::max<std::uint64_t>(sizeof(FSlateInstance), Data.Instances.size() * sizeof(FSlateInstance)), EBufferUsage::Storage, true, "SlateInstances"});
     if (!Instances || (!Data.Instances.empty() && !Instances->Update(Data.Instances.data(), Data.Instances.size() * sizeof(FSlateInstance)))) return false;
     const auto Upload = [&](FPage& Page, const std::vector<std::uint8_t>& Pixels, unsigned Size, std::uint64_t Revision) {
-        const bool bNew = !Page.Texture;
+        const bool bNew = !Page.Texture || Page.Texture->GetWidth() != Size;
         if (bNew) Page.Texture = D.CreateTexture({Size, Size, 1, EPixelFormat::R8G8B8A8_UNORM, ETextureUsage::Sampled | ETextureUsage::TransferDst, "SlateAtlas"});
         if (!Page.Texture) return false;
         if (bNew || Revision != Page.Revision) {
@@ -55,7 +55,7 @@ bool FSlateRenderer::Prepare(IRHIDevice& D, IRHICommandList& Commands, const FSl
     if (!Upload(Brush, BrushPixels, FSlateIcons::AtlasSize, 1)) return false;
     const auto& Atlas = Text.GetPages();
     if (Pages.size() != Atlas.size()) Pages.resize(Atlas.size());
-    for (std::size_t I = 0; I < Atlas.size(); ++I) if (!Upload(Pages[I], Atlas[I].Pixels, FSlateText::AtlasSize, Atlas[I].Revision)) return false;
+    for (std::size_t I = 0; I < Atlas.size(); ++I) if (!Upload(Pages[I], Atlas[I].Pixels, Text.GetAtlasSize(), Atlas[I].Revision)) return false;
     return D.GetValidationErrorCount() == 0;
 }
 void FSlateRenderer::Draw(IRHICommandList& C, IRHITexture* Target, const FSlateBatchData& Data, bool bClear) {
