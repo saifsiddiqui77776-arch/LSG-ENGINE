@@ -21,7 +21,7 @@ public:
     FVulkanCubeApp& operator=(const FVulkanCubeApp&) = delete;
 
     bool OnWindowInitialized(ANativeWindow* Window, const LString& InternalDataPath,
-                             bool bEnableValidation);
+                             bool bEnableValidation, bool bFailInitialization = false);
     void OnWindowTerminated();
     void Shutdown();
 
@@ -29,6 +29,7 @@ public:
     bool RenderFrame(ANativeWindow* Window, float TimeSeconds, int FpsForLog, bool bLogStats);
     const std::string& GetShaderError() const { return LiveShaders.GetError(); }
     uint64 GetShaderRevision() const { return LiveShaders.GetRevision(); }
+    void CaptureShaderAcceptance(const LString& Directory);
 
     uint32 GetLogicalWidth() const { return Swapchain ? Swapchain->GetWidth() : 0; }
     uint32 GetLogicalHeight() const { return Swapchain ? Swapchain->GetHeight() : 0; }

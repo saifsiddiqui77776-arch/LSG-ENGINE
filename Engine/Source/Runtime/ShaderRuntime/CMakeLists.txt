@@ -19,6 +19,8 @@ set(SPIRV_CROSS_ENABLE_REFLECT OFF CACHE BOOL "" FORCE)
 set(SPIRV_CROSS_ENABLE_C_API ON CACHE BOOL "" FORCE)
 FetchContent_Declare(lsg_spirv_cross URL https://github.com/KhronosGroup/SPIRV-Cross/archive/refs/tags/vulkan-sdk-1.4.304.1.tar.gz)
 FetchContent_MakeAvailable(lsg_glslang lsg_spirv_cross)
+# glslang 14's SpvBuilder.h relies on an indirect cstdint include removed by GCC 15.
+target_compile_options(SPIRV PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-include>" "$<$<COMPILE_LANGUAGE:CXX>:cstdint>")
 add_library(LSGShaderRuntime STATIC Private/RuntimeShader.cpp)
 target_include_directories(LSGShaderRuntime PUBLIC Public)
 target_compile_features(LSGShaderRuntime PUBLIC cxx_std_20)

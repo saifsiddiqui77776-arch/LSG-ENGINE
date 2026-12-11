@@ -42,6 +42,17 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     @androidx.annotation.Keep
     fun useGlesCube(): Boolean = intent.getStringExtra("lsg.renderer") == "gles-cube"
 
+    @androidx.annotation.Keep
+    fun useShaderAcceptance(): Boolean = BuildConfig.DEBUG && intent.getBooleanExtra("lsg.shader-acceptance", false)
+    @androidx.annotation.Keep
+    fun failVulkanForAcceptance(): Boolean = BuildConfig.DEBUG && intent.getBooleanExtra("lsg.fail-vulkan", false)
+    @Volatile var lastShaderError: String = ""
+        private set
+    @Volatile var lastShaderRevision: Long = -1
+        private set
+    @Volatile var lastShaderBackend: String = ""
+        private set
+
     private external fun nativeDeviceEvent(kind: Int, device: Int, code: Int, value: Float,
         x: Float, y: Float, text: String, start: Int, end: Int, composeStart: Int, composeEnd: Int)
     private external fun nativeStorageResult(id: Int, kind: Int, ok: Boolean, uri: String,
@@ -65,8 +76,11 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     private var shaderBanner: TextView? = null
 
     @androidx.annotation.Keep
-    fun showShaderStatus(error: String, revision: Long) {
+    fun showShaderStatus(error: String, revision: Long, backend: String) {
         runOnUiThread {
+            lastShaderError = error
+            lastShaderRevision = revision
+            lastShaderBackend = backend
             shaderBanner?.apply {
                 text = if (error.isEmpty()) "Shader revision $revision" else "SHADER ERROR\n$error"
                 visibility = if (error.isEmpty()) View.GONE else View.VISIBLE

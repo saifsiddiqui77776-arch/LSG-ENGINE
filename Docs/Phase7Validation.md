@@ -1,5 +1,26 @@
 # Phase 7 validation
 
+## Runtime continuation — verification pending
+
+Runtime compiler/cache/reload and reflected global shader implementation is under
+CI verification. First runtime commit's Host build failed in upstream glslang
+14.3's missing `<cstdint>` include with the runner compiler; the follow-up scopes
+an include workaround to its SPIRV target. No new acceptance pass is claimed.
+
+`Phase7ShaderDeviceTest` runs the real phone drivers. It edits expanded fragment
+source, waits for asynchronous publication, captures fixed-time 512x384 top-left
+RGBA images, checks changed pixels, forces a compile error and checks the visible
+red banner and retained revision, repairs the source and compares restored pixels.
+It compares Vulkan/GLES images against mean RGB <= 2/255 and <= 1% pixels with
+channel error >16/255; it also injects a debug-only failure after real Vulkan scene
+creation to exercise automatic GLES fallback, and checks the actual display
+rotation changes for reverse landscape. Evidence is written below
+`files/shader-acceptance`. These are test procedures, not recorded results.
+
+Run only the matching green CI APK/device-test APK:
+`am instrument -w -e class com.lsg.engine.Phase7ShaderDeviceTest com.lsg.engine.test/androidx.test.runner.AndroidJUnitRunner`.
+Keep PR #15 unmerged. Phase 7 remains incomplete until this execution passes.
+
 Latest tested implementation: `5cacc2346f01c0589239d6f5bed0e27e6c9775f9`.
 Builds run only on GitHub Actions. Phone testing below used user-authorized
 Shizuku on RMX3785 / Android 15. PR #15 stays unmerged.

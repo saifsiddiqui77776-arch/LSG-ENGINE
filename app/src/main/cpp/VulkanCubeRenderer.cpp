@@ -5,6 +5,7 @@
 #include "Files/PlatformFile.h"
 #include "Logging.h"
 #include "VulkanRHI.h"
+#include "ShaderAcceptance.h"
 
 bool FVulkanCubeApp::InitializeDeviceAndScene(ANativeWindow* Window,
                                               const LString& InternalDataPath,
@@ -76,7 +77,7 @@ bool FVulkanCubeApp::InitializeDeviceAndScene(ANativeWindow* Window,
 }
 
 bool FVulkanCubeApp::OnWindowInitialized(ANativeWindow* Window, const LString& InternalDataPath,
-                                         bool bEnableValidation) {
+                                         bool bEnableValidation, bool bFailInitialization) {
     if (Window == nullptr) {
         return false;
     }
@@ -92,7 +93,24 @@ bool FVulkanCubeApp::OnWindowInitialized(ANativeWindow* Window, const LString& I
         }
         LOG(LogRHI, Warning, "Vulkan surface recovery failed; recreating device");
     }
-    return InitializeDeviceAndScene(Window, InternalDataPath, bEnableValidation);
+    const bool bReady = InitializeDeviceAndScene(Window, InternalDataPath, bEnableValidation);
+#if !defined(NDEBUG)
+    if (bReady && bFailInitialization) {
+        LOG(LogRHI, Display, "Acceptance: injected Vulkan initialization failure after real scene creation");
+        Shutdown();
+        return false;
+    }
+#else
+    (void)bFailInitialization;
+#endif
+    return bReady;
+}
+
+void FVulkanCubeApp::CaptureShaderAcceptance(const LString& Directory) {
+    if (Device && CubeRenderer.IsInitialized()) {
+        const LString Name = LString::Printf("Vulkan-%llu.rgba", static_cast<unsigned long long>(GetShaderRevision()));
+        WriteShaderAcceptanceImage(*Device, CubeRenderer, FPlatformFile::CombinePaths(Directory, Name));
+    }
 }
 
 void FVulkanCubeApp::OnWindowTerminated() {
