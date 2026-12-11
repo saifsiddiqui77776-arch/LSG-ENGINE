@@ -733,6 +733,8 @@ bool FVulkanDevice::CreatePoolsAndCache(const LString& PipelineCachePath) {
         if (LoadPipelineCache(PipelineCachePath)) {
             return true;
         }
+    } else {
+        LOG(LogRHI, Display, "Pipeline cache: none");
     }
 
     VkPipelineCacheCreateInfo CacheInfo{};
@@ -1371,14 +1373,19 @@ bool FVulkanDevice::SavePipelineCache(const LString& FilePath) const {
 
 bool FVulkanDevice::LoadPipelineCache(const LString& FilePath) {
     if (Device == VK_NULL_HANDLE || FilePath.IsEmpty()) {
+        LOG(LogRHI, Warning, "Pipeline cache: rejected (device not initialized or empty path)");
         return false;
     }
     const int64 FileSize = FPlatformFile::FileSize(FilePath);
     if (FileSize < static_cast<int64>(sizeof(FPipelineCacheFileHeader)) ||
-        static_cast<uint64>(FileSize) > kMaxPipelineCacheBytes + sizeof(FPipelineCacheFileHeader)) return false;
+        static_cast<uint64>(FileSize) > kMaxPipelineCacheBytes + sizeof(FPipelineCacheFileHeader)) {
+        LOG(LogRHI, Warning, "Pipeline cache: rejected (invalid file size)");
+        return false;
+    }
     TArray<uint8> FileBytes;
     if (!FPlatformFile::ReadFile(FilePath, FileBytes) ||
         FileBytes.Num() < static_cast<int32>(sizeof(FPipelineCacheFileHeader))) {
+        LOG(LogRHI, Warning, "Pipeline cache: rejected (file read failed or truncated header)");
         return false;
     }
 
@@ -1393,8 +1400,8 @@ bool FVulkanDevice::LoadPipelineCache(const LString& FilePath) {
         Header.DataSize == 0 ||
         Header.DataHash != CacheDataHash(FileBytes.GetData() + sizeof(Header), Header.DataSize)) {
         LOG(LogRHI, Warning,
-            "Ignoring pipeline cache '%s': magic=%x version=%u vendor=%u/%u device=%u/%u "
-            "uuid=%d bytes=%d payload=%u checksum=%u/%u",
+            "Pipeline cache: rejected (envelope mismatch for '%s': magic=%x version=%u vendor=%u/%u device=%u/%u "
+            "uuid=%d bytes=%d payload=%u checksum=%u/%u)",
             *FilePath, Header.Magic, Header.Version, Header.VendorId, PhysicalProps.vendorID,
             Header.DeviceId, PhysicalProps.deviceID,
             std::memcmp(Header.PipelineCacheUUID, PhysicalProps.pipelineCacheUUID, VK_UUID_SIZE) == 0,
@@ -1413,12 +1420,14 @@ bool FVulkanDevice::LoadPipelineCache(const LString& FilePath) {
 
     VkPipelineCache Loaded = VK_NULL_HANDLE;
     if (Vk.CreatePipelineCache(Device, &CacheInfo, nullptr, &Loaded) != VK_SUCCESS) {
+        LOG(LogRHI, Warning, "Pipeline cache: rejected (vkCreatePipelineCache failed)");
         return false;
     }
     if (PipelineCache != VK_NULL_HANDLE) {
         Vk.DestroyPipelineCache(Device, PipelineCache, nullptr);
     }
     PipelineCache = Loaded;
+    LOG(LogRHI, Display, "Pipeline cache: loaded %u B", Header.DataSize);
     return true;
 }
 

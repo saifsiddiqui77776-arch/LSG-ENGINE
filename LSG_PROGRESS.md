@@ -7,6 +7,7 @@
 ## ABHI KAHAN HO
 
 - Phase 6 ka code tayyar hai.
+- Cache aur chune hue renderer ke sandesh saaf kiye hain.
 - GitHub par build aur tests green hain.
 - Phone par cube dikh raha hai.
 - Phone ke touch, text aur mouse tests mein dikkat mili hai.
@@ -20,9 +21,14 @@
 
 ## 🟡 KAAM BAAKI
 
-- Phase 3 — Core ke phone tests baaki hain.
-- Phase 5 — Tablet aur asli input devices ke checks baaki hain.
+- Phase 3 — Phone par Core ke sahi kaam karne wale tests chalane hain.
+- Phase 3 — Phone par Core ki speed naapkar naye natije likhne hain.
+- Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
 - Phase 6 — Phone ki speed aur baar-baar wapas aane ke checks baaki hain.
+
+## 🔜 RELEASE SE PEHLE
+
+- Phase 5 — Tablet, pen aur mouse/keyboard checks (abhi personal use hai)
 
 ## ⬜ ABHI SHURU NAHI HUA
 

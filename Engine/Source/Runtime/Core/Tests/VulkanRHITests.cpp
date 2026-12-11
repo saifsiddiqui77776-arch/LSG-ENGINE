@@ -1,9 +1,12 @@
 #include <gtest/gtest.h>
 
 #include <cstring>
+#include <string>
+#include <vector>
 
 #include "Files/PlatformFile.h"
 #include "LitCubeScene.h"
+#include "Logging.h"
 #include "RHICommandList.h"
 #include "RHIDevice.h"
 #include "RHIResources.h"
@@ -12,6 +15,21 @@
 #include "VulkanRHI.h"
 
 namespace {
+
+std::vector<std::string> PipelineCacheLogs;
+
+void CapturePipelineCacheLog(const FLogCategory& Category, ELogVerbosity, const char* Message) {
+    if (std::strcmp(Category.Name, "LogRHI") == 0 &&
+        std::strncmp(Message, "Pipeline cache: ", 16) == 0) {
+        PipelineCacheLogs.emplace_back(Message);
+    }
+}
+
+struct FScopedPipelineCacheLogCapture {
+    FLogSink Previous = SetLogSink(&CapturePipelineCacheLog);
+    FScopedPipelineCacheLogCapture() { PipelineCacheLogs.clear(); }
+    ~FScopedPipelineCacheLogCapture() { SetLogSink(Previous); }
+};
 
 FVulkanRHICreateInfo MakeTestCreateInfo(const LString& CachePath = LString()) {
     FVulkanRHICreateInfo Info;
@@ -175,6 +193,51 @@ TEST(VulkanRHITests, PipelineCachePersistenceRoundTrip) {
         EXPECT_EQ(Reloaded->GetValidationErrorCount(), 0u);
     }
 
+    FPlatformFile::RemoveFile(CachePath);
+}
+
+TEST(VulkanRHITests, PipelineCacheLogsNoneLoadedAndRejected) {
+    const LString CachePath = FPlatformFile::CombinePaths(
+        FPlatformFile::GetTempDirectory(), "lsg_test_pipeline_logs.cache");
+    FPlatformFile::RemoveFile(CachePath);
+    FScopedPipelineCacheLogCapture Capture;
+    {
+        auto Device = CreateVulkanRHIDevice(MakeTestCreateInfo(CachePath));
+        ASSERT_NE(Device, nullptr);
+        ASSERT_EQ(PipelineCacheLogs.size(), 1u);
+        EXPECT_EQ(PipelineCacheLogs.back(), "Pipeline cache: none");
+        ASSERT_TRUE(Device->SavePipelineCache(CachePath));
+    }
+    TArray<uint8> SavedBytes;
+    ASSERT_TRUE(FPlatformFile::ReadFile(CachePath, SavedBytes));
+    // Version 3 envelope: seven uint32 fields, a 16-byte UUID, then payload size.
+    // A driver's live cache size query can differ from its persisted payload size.
+    constexpr size_t PayloadSizeOffset = 7 * sizeof(uint32) + 16;
+    ASSERT_GE(static_cast<size_t>(SavedBytes.Num()), PayloadSizeOffset + sizeof(uint32));
+    uint32 SavedPayloadSize = 0;
+    std::memcpy(&SavedPayloadSize, SavedBytes.GetData() + PayloadSizeOffset, sizeof(uint32));
+    ASSERT_GT(SavedPayloadSize, 0u);
+    {
+        PipelineCacheLogs.clear();
+        auto Device = CreateVulkanRHIDevice(MakeTestCreateInfo(CachePath));
+        ASSERT_NE(Device, nullptr);
+        ASSERT_EQ(PipelineCacheLogs.size(), 1u);
+        EXPECT_EQ(PipelineCacheLogs.back(),
+                  "Pipeline cache: loaded " + std::to_string(SavedPayloadSize) + " B");
+        SavedBytes[0] ^= 0xFFu;
+        ASSERT_TRUE(FPlatformFile::WriteFile(CachePath, SavedBytes));
+        PipelineCacheLogs.clear();
+        EXPECT_FALSE(Device->LoadPipelineCache(CachePath));
+        ASSERT_EQ(PipelineCacheLogs.size(), 1u);
+        EXPECT_EQ(PipelineCacheLogs.back().find("Pipeline cache: rejected (envelope mismatch"), 0u);
+        SavedBytes.SetNum(8);
+        ASSERT_TRUE(FPlatformFile::WriteFile(CachePath, SavedBytes));
+        PipelineCacheLogs.clear();
+        EXPECT_FALSE(Device->LoadPipelineCache(CachePath));
+        ASSERT_EQ(PipelineCacheLogs.size(), 1u);
+        EXPECT_EQ(PipelineCacheLogs.back(), "Pipeline cache: rejected (invalid file size)");
+        EXPECT_EQ(Device->GetValidationErrorCount(), 0u);
+    }
     FPlatformFile::RemoveFile(CachePath);
 }
 
