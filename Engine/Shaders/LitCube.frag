@@ -5,13 +5,7 @@ layout(location = 1) in vec2 inTexCoord;
 layout(location = 2) in vec3 inWorldPos;
 layout(location = 3) in vec4 inTintColor;
 
-layout(set = 0, binding = 0) uniform FSceneUniforms {
-    mat4 Model;
-    mat4 ViewProj;
-    mat4 PreRotation;
-    vec4 LightDirection;
-    vec4 LightColor;
-} Scene;
+#include "Common/SceneUniforms.glsl"
 
 layout(set = 0, binding = 1) uniform sampler2D AlbedoSampler;
 

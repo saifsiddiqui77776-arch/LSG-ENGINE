@@ -71,6 +71,8 @@ jobs:
       LSG_KEY_PASSWORD: ${{ secrets.LSG_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+      - name: Install shared shader cross compiler
+        run: sudo apt-get update -qq && sudo apt-get install -y spirv-cross
       - name: Validate signing secrets and decode keystore
         shell: bash
         run: |

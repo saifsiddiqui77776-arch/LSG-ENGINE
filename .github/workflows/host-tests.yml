@@ -8,8 +8,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: HeaderTool scanner tests
         run: python3 Engine/Source/Programs/HeaderTool/HeaderToolTests.py
+      - name: Shader preprocessor tests
+        run: python3 Engine/Source/Programs/ShaderCompiler/ShaderCompilerTests.py
       - name: Install offscreen GLES, Vulkan (Lavapipe) and shader compiler dependencies
-        run: sudo apt-get update -qq && sudo apt-get install -y libegl1-mesa-dev libgles2-mesa-dev libvulkan-dev mesa-vulkan-drivers vulkan-validationlayers glslang-tools libxcb1-dev xvfb
+        run: sudo apt-get update -qq && sudo apt-get install -y libegl1-mesa-dev libgles2-mesa-dev libvulkan-dev mesa-vulkan-drivers vulkan-validationlayers glslang-tools spirv-cross libxcb1-dev xvfb
       - name: Select Lavapipe and require its Vulkan loader
         shell: bash
         run: |
@@ -19,10 +21,12 @@ jobs:
       - run: cmake -S Engine -B build -DCMAKE_BUILD_TYPE=Debug -DLSG_BUILD_INPUT_OVERLAY_TESTS=ON
       - run: cmake --build build -j
       - run: xvfb-run -a ctest --test-dir build --output-on-failure --timeout 300
-      - name: Validate generated Vulkan 1.1 SPIR-V
-        run: |
-          spirv-val --target-env vulkan1.1 build/Shaders/spv/LitCube.vert.spv
-          spirv-val --target-env vulkan1.1 build/Shaders/spv/LitCube.frag.spv
+      - name: Validate shared Vulkan and GLES shader outputs
+        run: python3 Engine/Source/Programs/ShaderCompiler/ValidateShaders.py --spv-dir build/Shaders/spv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-shader-artifacts
+          path: build/Shaders/spv/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -47,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install Vulkan and shader compiler build dependencies
-        run: sudo apt-get update -qq && sudo apt-get install -y libvulkan-dev glslang-tools libxcb1-dev
+        run: sudo apt-get update -qq && sudo apt-get install -y libvulkan-dev glslang-tools spirv-cross libxcb1-dev
       - name: Configure instrumented host tests
         run: cmake -S Engine -B build-asan -DCMAKE_BUILD_TYPE=Debug -DLSG_ENABLE_ASAN=ON -DLSG_BUILD_BENCHMARKS=OFF
       - name: Build instrumented host tests

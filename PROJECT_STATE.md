@@ -1,12 +1,13 @@
 # LSG ENGINE — Project state
 
-**Current phase: 6 — implementation and automated validation complete on `feature/phase-6-rhi`;
-phone acceptance remains pending. Code `afa9d82` passed Host tests and Android APK on 2026-12-10.**
+**Current phase: 7 — shared shader pipeline started on `feature/phase-7-shaders`.
+The initial shader-tooling PR is in progress; CI verification is pending.**
 Phase 1, 2, 3 and 4 are complete. Phase 5 hardware checks remain pending.
 The scope is in [Phase 6 plan](Docs/Phase6Plan.md); exact acceptance checks and hardware limits
 are in [Phase 6 validation](Docs/Phase6Validation.md). Build only on GitHub Actions.
 
 ## CONTINUE FROM
+- Phase 7 explicitly requested on 2026-12-11. Work starts from merged `origin/main`; see [Phase 7 plan](Docs/Phase7Plan.md). The first PR adds bounded includes/permutations, GLSL ES 3.2 output and reflection for the existing cube. GLES RHI, runtime async compile/cache/reload, global shaders and backend image comparison remain pending. Keep the PR unmerged; build only on GitHub Actions.
 - Phase 3 phone validation complete (2026-12-11): saved reports for artifact `af049e3` confirm 893 Core tests and 2 stress tests PASS, full Release benchmark exit 0 and combined `RESULT: PASS`. The complete 38-row benchmark table and evidence are in [phone verification](Docs/PhoneVerification.md). Memory allocation and async file read remain performance follow-ups. PR #14 is authorized to merge after Host tests and Android APK succeed for the new documentation commit. Engine/test/benchmark logic is unchanged; see [device Core tools](Docs/DeviceCore.md).
 - Phase 6 logging follow-up on `fix/phase6-logs`: cache load/none/rejection diagnostics and selected GLES message only; host log regression added. GitHub Actions verification pending; keep the PR unmerged.
 - Phone scene-switch test also fails: INPUT/CUBE taps leave a black native rendering area in inspected screenshots; investigate activity/renderer recreation before accepting Phase 6.
@@ -130,7 +131,7 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 
 ## Build and verification
 Build only on GitHub Actions. Pushes to any branch trigger both workflows;
-Phase 6 work stays on `feature/phase-6-rhi`; finish with a PR and do not merge.
+Phase 7 work stays on `feature/phase-7-shaders`; finish with a PR and do not merge.
 Commands below describe the runners; do not run them on the phone.
 
 - [Android APK](.github/workflows/android.yml): `gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease` → `lsg-debug-apk`, `lsg-release-apk`, `lsg-input-device-tests-apk` and unit-test XML.

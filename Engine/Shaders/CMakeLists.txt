@@ -44,24 +44,27 @@ set(LSG_SHADER_HEADER_DIR "${CMAKE_CURRENT_BINARY_DIR}/Generated")
 set(LSG_SHADER_HEADER "${LSG_SHADER_HEADER_DIR}/LitCubeShadersSpirv.h")
 file(MAKE_DIRECTORY "${LSG_SHADER_SPV_DIR}" "${LSG_SHADER_HEADER_DIR}")
 
+find_program(LSG_SPIRV_CROSS NAMES spirv-cross REQUIRED)
+set(LSG_SHADER_COMPILER "${LSG_GLSLANG}")
+if(LSG_GLSLC)
+  set(LSG_SHADER_COMPILER "${LSG_GLSLC}")
+endif()
+set(LSG_SHADER_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../Source/Programs/ShaderCompiler/CompileShader.py")
+# Include edits and newly added include files must invalidate generated shaders.
+file(GLOB_RECURSE LSG_SHADER_INCLUDES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.glsl")
+
 function(lsg_compile_shader SOURCE_FILE STAGE OUT_SPV)
-  if(LSG_GLSLC)
-    add_custom_command(
-      OUTPUT "${OUT_SPV}"
-      COMMAND "${LSG_GLSLC}" --target-env=vulkan1.1 "-fshader-stage=${STAGE}" "${SOURCE_FILE}" -o "${OUT_SPV}"
-      DEPENDS "${SOURCE_FILE}"
-      COMMENT "Compiling shader ${STAGE} -> SPIR-V (${OUT_SPV})"
-      VERBATIM
-    )
-  else()
-    add_custom_command(
-      OUTPUT "${OUT_SPV}"
-      COMMAND "${LSG_GLSLANG}" -V --target-env vulkan1.1 -S "${STAGE}" "${SOURCE_FILE}" -o "${OUT_SPV}"
-      DEPENDS "${SOURCE_FILE}"
-      COMMENT "Compiling shader ${STAGE} -> SPIR-V (${OUT_SPV})"
-      VERBATIM
-    )
-  endif()
+  add_custom_command(
+    OUTPUT "${OUT_SPV}" "${OUT_SPV}.gles" "${OUT_SPV}.json"
+    BYPRODUCTS "${OUT_SPV}.glsl"
+    COMMAND "${Python3_EXECUTABLE}" "${LSG_SHADER_SCRIPT}"
+            --source "${SOURCE_FILE}" --root "${CMAKE_CURRENT_SOURCE_DIR}"
+            --stage "${STAGE}" --compiler "${LSG_SHADER_COMPILER}"
+            --cross "${LSG_SPIRV_CROSS}" --out "${OUT_SPV}" ${ARGN}
+    DEPENDS "${SOURCE_FILE}" "${LSG_SHADER_SCRIPT}" ${LSG_SHADER_INCLUDES}
+    COMMENT "Compiling ${STAGE} -> SPIR-V, GLSL ES 3.2 and reflection"
+    VERBATIM
+  )
 endfunction()
 
 set(_LIT_CUBE_VERT_SPV "${LSG_SHADER_SPV_DIR}/LitCube.vert.spv")

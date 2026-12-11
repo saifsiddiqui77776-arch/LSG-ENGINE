@@ -6,6 +6,7 @@
 
 ## ABHI KAHAN HO
 
+- Phase 7 shuru hai, graphics ke backup raaste ki taiyari chal rahi hai.
 - Phone par graphics ka kaam ho gaya hai.
 - Phone par touch aur text tests pass hain.
 - Core ke phone tests pass hain aur speed ke natije likh diye hain.
@@ -20,6 +21,7 @@
 
 ## 🟡 KAAM BAAKI
 
+- Phase 7 — Dono graphics raaston ke liye ek jaisi shader taiyari.
 - Speed — memory aur async file read dheeme hain, baad me theek karna.
 - Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
 
@@ -29,7 +31,6 @@
 
 ## ⬜ ABHI SHURU NAHI HUA
 
-- Phase 7 — Graphics ka backup raasta
 - Phase 8 — UI ki buniyad
 - Phase 9 — UI ka look aur text
 - Phase 10 — Tabs aur windows
