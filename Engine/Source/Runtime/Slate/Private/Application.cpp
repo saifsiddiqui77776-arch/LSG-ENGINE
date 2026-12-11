@@ -1,0 +1,127 @@
+#include "Application.h"
+
+namespace LSG::Slate {
+namespace {
+bool Hit(const FWidget& Widget, FVector2 P, std::vector<FWidget>& Path) {
+    if (!Widget->IsEnabled() || Widget->GetVisibility() != EVisibility::Visible || !Widget->GetGeometry().Clip.Contains(P)) return false;
+    Path.push_back(Widget);
+    auto Children = Widget->GetChildren();
+    for (auto It = Children.rbegin(); It != Children.rend(); ++It) if (Hit(*It, P, Path)) return true;
+    return true;
+}
+void TickTree(const FWidget& Widget, double Delta) {
+    Widget->Tick(Delta);
+    if (Widget->GetVisibility() == EVisibility::Collapsed) return;
+    for (const auto& Child : Widget->GetChildren()) TickTree(Child, Delta);
+}
+void Focusables(const FWidget& Widget, std::vector<FWidget>& Out) {
+    if (!Widget->IsEnabled() || Widget->GetVisibility() != EVisibility::Visible) return;
+    if (Widget->IsFocusable()) Out.push_back(Widget);
+    for (const auto& Child : Widget->GetChildren()) Focusables(Child, Out);
+}
+}
+void FSlateApplication::SetRoot(FWidget Value) {
+    if (Value) { Value->CheckThread(); if (Value->GetParent()) return; }
+    CancelInput(); SetFocus({}); Root = std::move(Value);
+}
+bool FSlateApplication::IsAttached(const FWidget& Widget) const {
+    if (!Widget || !Root) return false;
+    auto P = Widget; while (P->GetParent()) P = P->GetParent(); return P == Root;
+}
+bool FSlateApplication::IsInteractive(const FWidget& Widget) const {
+    if (!IsAttached(Widget) || !Widget->IsEnabled()) return false;
+    for (auto P = Widget; P; P = P->GetParent()) if (P->GetVisibility() != EVisibility::Visible) return false;
+    return true;
+}
+void FSlateApplication::Frame(FVector2 Size, double Delta, FDrawList& Out) {
+    Out.clear(); if (!Root) return;
+    Root->CheckThread();
+    if (auto C = Capture.lock(); C && !IsInteractive(C)) CancelInput();
+    if (auto F = Focus.lock(); F && !IsInteractive(F)) SetFocus({});
+    TickTree(Root, std::isfinite(Delta) && Delta >= 0 ? Delta : 0);
+    Root->Prepass();
+    FRect Bounds{0, 0, FiniteNonnegative(Size.X), FiniteNonnegative(Size.Y)};
+    Root->Arrange({Bounds, Bounds, 1}); Root->Paint(Out);
+}
+void FSlateApplication::SetFocus(FWidget Widget) {
+    if (Widget && (!IsInteractive(Widget) || !Widget->IsFocusable())) return;
+    if (Focus.lock() == Widget) return;
+    if (auto Old = Focus.lock()) Old->OnFocusChanged(false);
+    Focus = Widget; if (Widget) Widget->OnFocusChanged(true);
+}
+std::vector<FWidget> FSlateApplication::PathTo(FWidget Widget) const {
+    std::vector<FWidget> Path;
+    for (auto P = std::move(Widget); P; P = P->GetParent()) Path.push_back(P);
+    std::reverse(Path.begin(), Path.end());
+    if (Path.empty() || Path.front() != Root) Path.clear();
+    return Path;
+}
+std::vector<FWidget> FSlateApplication::HitTest(FVector2 P) const {
+    std::vector<FWidget> Path;
+    if (Root) Hit(Root, P, Path);
+    return Path;
+}
+void FSlateApplication::ApplyReply(const FWidget& Widget, const FReply& Reply) {
+    if (Reply.bRelease) Capture.reset();
+    if (!IsInteractive(Widget)) return;
+    if (Reply.bCapture) Capture = Widget;
+    if (Reply.bFocus) SetFocus(Widget);
+}
+bool FSlateApplication::Dispatch(const std::vector<FWidget>& Path, const FUIEvent& E) {
+    for (const auto& Widget : Path) {
+        if (!IsInteractive(Widget)) continue;
+        const auto Reply = Widget->OnPreviewEvent(E); ApplyReply(Widget, Reply); if (Reply.bHandled) return true;
+    }
+    for (auto It = Path.rbegin(); It != Path.rend(); ++It) {
+        const auto& Widget = *It;
+        if (!IsInteractive(Widget)) continue;
+        auto Reply = Widget->EventHandler ? Widget->EventHandler(E) : FReply{};
+        if (!Reply.bHandled) Reply = Widget->OnEvent(E);
+        ApplyReply(Widget, Reply); if (Reply.bHandled) return true;
+    }
+    return false;
+}
+bool FSlateApplication::Navigate(bool bReverse) {
+    if (!Root) return false;
+    std::vector<FWidget> Widgets; Focusables(Root, Widgets);
+    if (Widgets.empty()) return false;
+    auto It = std::find(Widgets.begin(), Widgets.end(), Focus.lock());
+    std::size_t Index = It == Widgets.end() ? (bReverse ? Widgets.size() - 1 : 0) :
+        (static_cast<std::size_t>(It - Widgets.begin()) + (bReverse ? Widgets.size() - 1 : 1)) % Widgets.size();
+    SetFocus(Widgets[Index]); return true;
+}
+bool FSlateApplication::RouteEvent(FUIEvent E) {
+    if (!Root) return false;
+    Root->CheckThread();
+    if (auto C = Capture.lock(); C && !IsInteractive(C)) CancelInput();
+    if (auto F = Focus.lock(); F && !IsInteractive(F)) SetFocus({});
+    if (E.Type == EEventType::PointerCancel) { CancelInput(); return true; }
+    if (E.Type == EEventType::KeyDown || E.Type == EEventType::KeyUp || E.Type == EEventType::Text) {
+        if (E.Type == EEventType::KeyDown && E.Key == EKey::Escape && Drag) { CancelInput(); return true; }
+        if (E.Type == EEventType::KeyDown && E.Key == EKey::Tab) return Navigate(E.bShift);
+        if (Dispatch(PathTo(Focus.lock()), E)) return true;
+        return Commands && Commands->Process(E);
+    }
+    if (Drag && (E.Type == EEventType::PointerMove || E.Type == EEventType::PointerUp)) {
+        const bool bDrop = E.Type == EEventType::PointerUp;
+        E.Drag = Drag; const auto Path = HitTest(E.Position); const auto Target = Path.empty() ? FWidget{} : Path.back();
+        if (DragTarget.lock() != Target) {
+            if (auto Old = DragTarget.lock()) { E.Type = EEventType::DragLeave; Dispatch(PathTo(Old), E); }
+            DragTarget = Target; E.Type = EEventType::DragEnter; Dispatch(Path, E);
+        }
+        E.Type = bDrop ? EEventType::Drop : EEventType::DragOver;
+        const bool bHandled = Dispatch(Path, E);
+        if (bDrop) { Drag.reset(); DragTarget.reset(); CancelInput(); }
+        return bHandled;
+    }
+    const auto Captured = Capture.lock();
+    return Dispatch(Captured ? PathTo(Captured) : HitTest(E.Position), E);
+}
+void FSlateApplication::CancelInput() {
+    if (auto C = Capture.lock()) { FUIEvent E; E.Type = EEventType::PointerCancel; C->OnEvent(E); }
+    Capture.reset();
+    if (auto Target = DragTarget.lock()) { FUIEvent E; E.Type = EEventType::DragLeave; E.Drag = Drag; Target->OnEvent(E); }
+    Drag.reset(); DragTarget.reset();
+}
+void FSlateApplication::BeginDrag(std::shared_ptr<FDragDropOperation> Operation) { Drag = std::move(Operation); DragTarget.reset(); }
+} // namespace LSG::Slate

@@ -37,7 +37,13 @@ import java.io.File
 class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     /** Read once by the native loop; also used to keep Phase 5 device tests on their GLES overlay. */
     @androidx.annotation.Keep
-    fun useGlesDiagnostics(): Boolean = intent.getStringExtra("lsg.renderer") == "gles"
+    fun useGlesDiagnostics(): Boolean = intent.getStringExtra("lsg.renderer") == "gles" || useSlateGallery()
+
+    @androidx.annotation.Keep
+    fun useSlateGallery(): Boolean = intent.getStringExtra("lsg.renderer") == "gallery"
+
+    @androidx.annotation.Keep
+    external fun nativeGallerySnapshot(): String
 
     @androidx.annotation.Keep
     fun useGlesCube(): Boolean = intent.getStringExtra("lsg.renderer") == "gles-cube"
@@ -199,6 +205,17 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
             addContentView(switch, FrameLayout.LayoutParams(
                 (88 * resources.displayMetrics.density).toInt(),
                 (40 * resources.displayMetrics.density).toInt(), Gravity.TOP or Gravity.END))
+            val galleryButton = Button(this).apply {
+                text = if (useSlateGallery()) "CUBE" else "GALLERY"
+                contentDescription = "Open widget gallery"
+                setOnClickListener {
+                    intent.putExtra("lsg.renderer", if (useSlateGallery()) "vulkan" else "gallery")
+                    recreate()
+                }
+            }
+            addContentView(galleryButton, FrameLayout.LayoutParams(
+                (108 * resources.displayMetrics.density).toInt(),
+                (40 * resources.displayMetrics.density).toInt(), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         }
         window.decorView.viewTreeObserver.addOnGlobalLayoutListener {
             updateEditorLayout()
@@ -353,7 +370,7 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         // Temporary native diagnostic footer, five equal cells. Respect system
         // gesture/cutout insets; no Android UI toolkit is used for engine UI.
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+        if (!useSlateGallery() && event.actionMasked == MotionEvent.ACTION_DOWN) {
             val insets = stableInsets()
                 .getInsets(WindowInsetsCompat.Type.systemBars() or
                     WindowInsetsCompat.Type.displayCutout() or

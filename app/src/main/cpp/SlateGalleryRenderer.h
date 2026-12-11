@@ -1,0 +1,21 @@
+#pragma once
+
+#include "Gallery.h"
+#include "AndroidInput.h"
+
+#include <chrono>
+
+/** Phone adapter for Phase 8's platform-independent retained UI. */
+class FSlateGalleryRenderer {
+public:
+    void Draw(const FPlatformWindow& Window, int Fps, FInputDebugOverlay& Overlay);
+    void Motion(const GameActivityMotionEvent& Event, const FPlatformWindow& Window);
+    void Device(const FDeviceEvent& Event);
+    void Cancel() { Gallery.GetApplication().CancelInput(); }
+private:
+    LSG::Slate::FWidgetGallery Gallery;
+    LSG::Slate::FDrawList DrawList;
+    std::chrono::steady_clock::time_point LastFrame = std::chrono::steady_clock::now();
+    float Scale = 1, Left = 0, Top = 0;
+    int ActivePointer = -1;
+};

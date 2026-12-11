@@ -118,11 +118,28 @@ bool FInputDebugOverlay::Begin(const FPlatformWindow& Window) {
     Width = Window.Width;
     Height = Window.Height;
     RightEdge = Width - Window.SafeArea.Right;
+    SetClip(0, 0, Width, Height);
     return Width > 0 && Height > 0 && Initialize();
+}
+void FInputDebugOverlay::SetClip(int X, int Y, int W, int H) {
+    ClipLeft = static_cast<float>(std::clamp(X, 0, Width));
+    ClipTop = static_cast<float>(std::clamp(Y, 0, Height));
+    ClipRight = static_cast<float>(std::clamp(X + W, 0, Width));
+    ClipBottom = static_cast<float>(std::clamp(Y + H, 0, Height));
 }
 void FInputDebugOverlay::Quad(float X, float Y, float W, float H, float U0, float V0, float U1,
                               float V1, float R, float G, float B) {
     if (Vertices.size() + 6 > MaxVertices) return;
+    if (W <= 0 || H <= 0) return;
+    const float L = std::max(X, ClipLeft), T = std::max(Y, ClipTop);
+    const float Right = std::min(X + W, ClipRight), Bottom = std::min(Y + H, ClipBottom);
+    if (Right <= L || Bottom <= T) return;
+    const float OldU = U0, OldV = V0;
+    U0 = OldU + (U1 - OldU) * (L - X) / W;
+    V0 = OldV + (V1 - OldV) * (T - Y) / H;
+    U1 = OldU + (U1 - OldU) * (Right - X) / W;
+    V1 = OldV + (V1 - OldV) * (Bottom - Y) / H;
+    X = L; Y = T; W = Right - L; H = Bottom - T;
     const FVertex A{X, Y, U0, V0, R, G, B};
     const FVertex C{X + W, Y + H, U1, V1, R, G, B};
     Vertices.insert(Vertices.end(),
