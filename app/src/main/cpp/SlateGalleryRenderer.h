@@ -8,7 +8,7 @@
 /** Phone adapter for Phase 8's platform-independent retained UI. */
 class FSlateGalleryRenderer {
 public:
-    void Draw(const FPlatformWindow& Window, int Fps, FInputDebugOverlay& Overlay);
+    void Draw(const FPlatformWindow& Window, int Fps, FInputDebugOverlay& Overlay, android_app* App);
     void Motion(const GameActivityMotionEvent& Event, const FPlatformWindow& Window);
     void Device(const FDeviceEvent& Event);
     void Cancel() { Gallery.GetApplication().CancelInput(); }
@@ -18,4 +18,6 @@ private:
     std::chrono::steady_clock::time_point LastFrame = std::chrono::steady_clock::now();
     float Scale = 1, Left = 0, Top = 0;
     int ActivePointer = -1;
+    bool bRequestText = false;
+    std::weak_ptr<LSG::Slate::SWidget> EditingWidget;
 };

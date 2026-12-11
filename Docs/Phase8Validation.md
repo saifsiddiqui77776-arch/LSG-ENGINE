@@ -3,6 +3,11 @@
 Implementation and acceptance are in progress. No Phase 8 completion or phone
 60 FPS claim is made yet.
 
+First implementation `fe38bee`: Android APK succeeded in run `48868398484`;
+Host tests run `48868398419` compiled the toolkit but failed linking RTTI-enabled
+test subclasses against non-RTTI widget bases. All public widget virtuals now use
+inline wrappers around nonvirtual implementation helpers. Fresh verification is pending.
+
 ## Host checks
 
 `SlateTests.cpp` is manually registered in the Core test target outside Core-only
@@ -25,3 +30,11 @@ interim Phase 8 presentation, with production text/theme deferred to Phase 9.
 live/created row widgets, first row, offset, CPU time and physical tree bounds.
 Use matching debug/test APKs for phone instrumentation. Install and execute only
 with user-authorized device access. No new device result has been recorded.
+
+`Phase8GalleryDeviceTest` injects twelve real touch swipes while sampling presented
+FPS (mean >=59, no one-second sample below 55), verifies bounded row allocation,
+actual first-row advancement, all 5,000 rows, pause/resume with retained offset,
+and compositor text pixels. It saves `Scroll.txt`, `Resume.txt` and `Gallery.png`
+under `files/phase8-acceptance`. Run the class with the existing AndroidJUnitRunner
+and retain these files with APK hashes. CI builds this test APK; execution is a
+separate phone acceptance step.

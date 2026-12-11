@@ -31,7 +31,7 @@ void SPanel::ClearSlots() {
     Slots.clear();
     Invalidate();
 }
-std::vector<FWidget> SPanel::GetChildren() const {
+std::vector<FWidget> SPanel::CollectChildren() const {
     std::vector<FWidget> Result;
     Result.reserve(Slots.size());
     for (const auto& Slot : Slots) Result.push_back(Slot.Widget);
@@ -45,17 +45,17 @@ void SPanel::ArrangeSlot(const FSlot& Slot, FRect Bounds) {
     Align(Bounds.Y, Bounds.H, Desired.Y, Slot.Vertical);
     Slot.Widget->Arrange({Bounds, Geometry.Clip.Intersect(Bounds), Geometry.Scale});
 }
-FVector2 SBox::ComputeDesiredSize() {
+FVector2 SBox::MeasureBox() {
     const auto D = SCompoundWidget::ComputeDesiredSize();
     return {Size.X >= 0 ? Size.X : D.X + Padding.Left + Padding.Right,
             Size.Y >= 0 ? Size.Y : D.Y + Padding.Top + Padding.Bottom};
 }
-void SBox::OnArrange() {
+void SBox::ArrangeBox() {
     if (!Content) return;
     auto B = Geometry.Bounds.Inset(Padding);
     Content->Arrange({B, Geometry.Clip.Intersect(B), Geometry.Scale});
 }
-FVector2 SLinearBox::ComputeDesiredSize() {
+FVector2 SLinearBox::MeasureLinear() {
     FVector2 D;
     for (const auto& Slot : Slots) {
         const auto S = Padded(Slot);
@@ -64,7 +64,7 @@ FVector2 SLinearBox::ComputeDesiredSize() {
     }
     return D;
 }
-void SLinearBox::OnArrange() {
+void SLinearBox::ArrangeLinear() {
     float Fixed = 0, Weight = 0;
     for (const auto& Slot : Slots) {
         if (Slot.Widget->GetVisibility() == EVisibility::Collapsed) continue;
@@ -84,23 +84,23 @@ void SLinearBox::OnArrange() {
         Position += Extent;
     }
 }
-FVector2 SOverlay::ComputeDesiredSize() {
+FVector2 SOverlay::MeasureOverlay() {
     FVector2 D;
     for (const auto& Slot : Slots) { const auto S = Padded(Slot); D.X = std::max(D.X, S.X); D.Y = std::max(D.Y, S.Y); }
     return D;
 }
-void SOverlay::OnArrange() { for (const auto& Slot : Slots) ArrangeSlot(Slot, Geometry.Bounds); }
+void SOverlay::ArrangeOverlay() { for (const auto& Slot : Slots) ArrangeSlot(Slot, Geometry.Bounds); }
 void SGridPanel::MeasureTracks() {
     std::size_t C = 0, R = 0;
     for (const auto& Slot : Slots) { C = std::max(C, static_cast<std::size_t>(Slot.Column + 1)); R = std::max(R, static_cast<std::size_t>(Slot.Row + 1)); }
     Columns.assign(C, 0); Rows.assign(R, 0);
     for (const auto& Slot : Slots) { const auto D = Padded(Slot); Columns[Slot.Column] = std::max(Columns[Slot.Column], D.X); Rows[Slot.Row] = std::max(Rows[Slot.Row], D.Y); }
 }
-FVector2 SGridPanel::ComputeDesiredSize() {
+FVector2 SGridPanel::MeasureGrid() {
     MeasureTracks();
     return {std::accumulate(Columns.begin(), Columns.end(), 0.0f), std::accumulate(Rows.begin(), Rows.end(), 0.0f)};
 }
-void SGridPanel::OnArrange() {
+void SGridPanel::ArrangeGrid() {
     MeasureTracks();
     const float CW = std::accumulate(Columns.begin(), Columns.end(), 0.0f), RH = std::accumulate(Rows.begin(), Rows.end(), 0.0f);
     for (const auto& Slot : Slots) {
@@ -116,27 +116,39 @@ void SScrollBox::SetScrollOffset(float Value) {
     Offset = std::clamp(FiniteNonnegative(Value), 0.0f, Max);
     Invalidate();
 }
-void SScrollBox::OnArrange() {
+void SScrollBox::ArrangeScroll() {
     if (!Content) return;
     Offset = std::clamp(Offset, 0.0f, std::max(0.0f, Content->GetDesiredSize().Y - Geometry.Bounds.H));
     auto B = Geometry.Bounds;
     B.Y -= Offset; B.H = std::max(B.H, Content->GetDesiredSize().Y);
     Content->Arrange({B, Geometry.Clip, Geometry.Scale});
 }
-FReply SScrollBox::OnEvent(const FUIEvent& E) {
+FReply SScrollBox::HandleScroll(const FUIEvent& E) {
     if (E.Type == EEventType::Wheel) { SetScrollOffset(Offset - E.WheelDelta * 40); return FReply::Handled(); }
-    if (E.Type == EEventType::PointerDown) { bDragging = true; LastY = E.Position.Y; return FReply::Handled().CapturePointer(); }
+    if (E.Type == EEventType::PointerDown) { bDragging = true; StartY = LastY = E.Position.Y; return FReply::Handled().CapturePointer(); }
     if (E.Type == EEventType::PointerMove && bDragging) { SetScrollOffset(Offset + LastY - E.Position.Y); LastY = E.Position.Y; return FReply::Handled(); }
-    if ((E.Type == EEventType::PointerUp || E.Type == EEventType::PointerCancel) && bDragging) { bDragging = false; return FReply::Handled().ReleasePointer(); }
+    if (E.Type == EEventType::PointerUp || E.Type == EEventType::PointerCancel) {
+        bPotentialDrag = false;
+        if (bDragging) { bDragging = false; return FReply::Handled().ReleasePointer(); }
+    }
+    return {};
+}
+FReply SScrollBox::PreviewScroll(const FUIEvent& E) {
+    if (E.Type == EEventType::PointerDown) { bPotentialDrag = true; StartY = LastY = E.Position.Y; }
+    if (E.Type == EEventType::PointerUp || E.Type == EEventType::PointerCancel) bPotentialDrag = false;
+    if (E.Type == EEventType::PointerMove && bPotentialDrag && !bDragging && std::abs(E.Position.Y - StartY) > 8) {
+        bDragging = true; SetScrollOffset(Offset + LastY - E.Position.Y); LastY = E.Position.Y;
+        return FReply::Handled().CapturePointer();
+    }
     return {};
 }
 void SSplitter::SetRatio(float Value) { CheckThread(); Ratio = std::isfinite(Value) ? std::clamp(Value, 0.05f, 0.95f) : 0.5f; Invalidate(); }
-FVector2 SSplitter::ComputeDesiredSize() {
+FVector2 SSplitter::MeasureSplitter() {
     FVector2 D;
     for (const auto& Slot : Slots) { auto S = Padded(Slot); D.X += S.X; D.Y = std::max(D.Y, S.Y); }
     return {D.X + 8, D.Y};
 }
-void SSplitter::OnArrange() {
+void SSplitter::ArrangeSplitter() {
     if (Slots.empty()) return;
     const auto B = Geometry.Bounds;
     const float Left = std::max(0.0f, B.W - 8) * Ratio;
@@ -144,23 +156,23 @@ void SSplitter::OnArrange() {
     if (Slots.size() > 1) ArrangeSlot(Slots[1], {B.X + Left + 8, B.Y, std::max(0.0f, B.W - Left - 8), B.H});
     for (std::size_t I = 2; I < Slots.size(); ++I) ArrangeSlot(Slots[I], {});
 }
-void SSplitter::OnPaint(FDrawList& Out) const {
+void SSplitter::PaintSplitter(FDrawList& Out) const {
     const auto B = Geometry.Bounds;
     AddRect(Out, {B.X + std::max(0.0f, B.W - 8) * Ratio, B.Y, 8, B.H}, {0.35f, 0.38f, 0.42f, 1});
 }
-FReply SSplitter::OnPreviewEvent(const FUIEvent& E) {
+FReply SSplitter::PreviewSplitter(const FUIEvent& E) {
     const float Handle = Geometry.Bounds.X + std::max(0.0f, Geometry.Bounds.W - 8) * Ratio;
     if (E.Type == EEventType::PointerDown && E.Position.X >= Handle && E.Position.X < Handle + 8) {
         bDragging = true; return FReply::Handled().CapturePointer();
     }
     return {};
 }
-FReply SSplitter::OnEvent(const FUIEvent& E) {
+FReply SSplitter::HandleSplitter(const FUIEvent& E) {
     if (bDragging && E.Type == EEventType::PointerMove) { SetRatio((E.Position.X - Geometry.Bounds.X) / std::max(1.0f, Geometry.Bounds.W - 8)); return FReply::Handled(); }
     if (bDragging && (E.Type == EEventType::PointerUp || E.Type == EEventType::PointerCancel)) { bDragging = false; return FReply::Handled().ReleasePointer(); }
     return {};
 }
-FVector2 SWrapBox::ComputeDesiredSize() {
+FVector2 SWrapBox::MeasureWrap() {
     float X = 0, Y = 0, Line = 0, Width = 0;
     for (const auto& Slot : Slots) {
         const auto D = Padded(Slot);
@@ -169,7 +181,7 @@ FVector2 SWrapBox::ComputeDesiredSize() {
     }
     return {Width, Y + Line};
 }
-void SWrapBox::OnArrange() {
+void SWrapBox::ArrangeWrap() {
     float X = 0, Y = 0, Line = 0;
     for (const auto& Slot : Slots) {
         const auto D = Padded(Slot);
@@ -178,12 +190,12 @@ void SWrapBox::OnArrange() {
         X += D.X; Line = std::max(Line, D.Y);
     }
 }
-FVector2 SCanvas::ComputeDesiredSize() {
+FVector2 SCanvas::MeasureCanvas() {
     FVector2 D;
     for (const auto& Slot : Slots) { D.X = std::max(D.X, Slot.Position.X + Slot.Size.X); D.Y = std::max(D.Y, Slot.Position.Y + Slot.Size.Y); }
     return D;
 }
-void SCanvas::OnArrange() {
+void SCanvas::ArrangeCanvas() {
     for (const auto& Slot : Slots) ArrangeSlot(Slot, {Geometry.Bounds.X + Slot.Position.X, Geometry.Bounds.Y + Slot.Position.Y, Slot.Size.X, Slot.Size.Y});
 }
 } // namespace LSG::Slate

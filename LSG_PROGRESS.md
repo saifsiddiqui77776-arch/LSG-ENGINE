@@ -6,7 +6,7 @@
 
 ## ABHI KAHAN HO
 
-- Phase 8 ki UI aur gallery ban rahi hai.
+- UI ki gallery aur phone ke tests jod diye hain.
 - Badi list ki speed aur phone ki jaanch baaki hai.
 - Phase 7 ka cube phone par sahi chal raha hai.
 - Shader ki zaroori license soochna app mein jod di hai.

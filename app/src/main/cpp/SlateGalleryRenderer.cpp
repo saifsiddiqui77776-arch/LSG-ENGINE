@@ -28,16 +28,43 @@ EKey Key(int Code) {
         default: return EKey::None;
     }
 }
+std::size_t Utf16Offset(const std::string& Text, int Offset) {
+    if (Offset <= 0) return 0;
+    std::size_t I = 0; int Units = 0;
+    while (I < Text.size() && Units < Offset) {
+        const auto C = static_cast<unsigned char>(Text[I]);
+        const std::size_t Bytes = C < 0x80 ? 1 : C < 0xe0 ? 2 : C < 0xf0 ? 3 : 4;
+        Units += Bytes == 4 ? 2 : 1; I = std::min(Text.size(), I + Bytes);
+    }
+    return I;
+}
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_lsg_engine_MainActivity_nativeGallerySnapshot(JNIEnv* Env, jobject) {
     std::lock_guard Lock(SnapshotMutex); return Env->NewStringUTF(Snapshot.c_str());
 }
-void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugOverlay& Overlay) {
+void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugOverlay& Overlay, android_app* App) {
     const auto Start = std::chrono::steady_clock::now();
     const double Delta = std::chrono::duration<double>(Start - LastFrame).count(); LastFrame = Start;
     Scale = std::max(1.0f, W.Density); Left = static_cast<float>(W.SafeArea.Left); Top = static_cast<float>(W.SafeArea.Top) + 44 * Scale;
     Gallery.Frame({std::max(0.0f, (static_cast<float>(W.Width - W.SafeArea.Right) - Left) / Scale),
                    std::max(0.0f, (static_cast<float>(W.Height - W.SafeArea.Bottom) - Top) / Scale)}, Delta, DrawList);
+    const auto Focus = Gallery.GetApplication().GetFocus();
+    if (Focus && Focus->SupportsTextInput() && (bRequestText || EditingWidget.lock() != Focus)) {
+        JNIEnv* Env = nullptr;
+        if (App->activity->vm->AttachCurrentThread(&Env, nullptr) == JNI_OK) {
+            const auto Class = Env->GetObjectClass(App->activity->javaGameActivity);
+            const auto Method = Env->GetMethodID(Class, "beginSlateTextInput", "([B)V");
+            const auto Text = Focus->GetEditableText();
+            const auto Bytes = Env->NewByteArray(static_cast<jsize>(Text.size()));
+            if (Bytes) Env->SetByteArrayRegion(Bytes, 0, static_cast<jsize>(Text.size()), reinterpret_cast<const jbyte*>(Text.data()));
+            if (Method && Bytes) Env->CallVoidMethod(App->activity->javaGameActivity, Method, Bytes);
+            if (Env->ExceptionCheck()) Env->ExceptionClear();
+            if (Bytes) Env->DeleteLocalRef(Bytes);
+            Env->DeleteLocalRef(Class); App->activity->vm->DetachCurrentThread();
+        }
+        EditingWidget = Focus;
+    }
+    bRequestText = false;
     if (!Overlay.Begin(W)) return;
     for (const auto& E : DrawList) {
         Overlay.SetClip(static_cast<int>(Left + E.Clip.X * Scale), static_cast<int>(Top + E.Clip.Y * Scale),
@@ -77,7 +104,7 @@ void FSlateGalleryRenderer::Motion(const GameActivityMotionEvent& E, const FPlat
     FUIEvent Event;
     if (Action == AMOTION_EVENT_ACTION_DOWN) Event.Type = EEventType::PointerDown;
     else if (Action == AMOTION_EVENT_ACTION_MOVE) Event.Type = EEventType::PointerMove;
-    else if (Action == AMOTION_EVENT_ACTION_UP) { Event.Type = EEventType::PointerUp; ActivePointer = -1; }
+    else if (Action == AMOTION_EVENT_ACTION_UP) { Event.Type = EEventType::PointerUp; ActivePointer = -1; bRequestText = true; }
     else return;
     Event.Position = {(GameActivityPointerAxes_getX(&E.pointers[Index]) - Left) / Scale,
                       (GameActivityPointerAxes_getY(&E.pointers[Index]) - Top) / Scale};
@@ -85,11 +112,24 @@ void FSlateGalleryRenderer::Motion(const GameActivityMotionEvent& E, const FPlat
 }
 void FSlateGalleryRenderer::Device(const FDeviceEvent& E) {
     FUIEvent Event;
-    if (E.Kind == EInputKind::Key) {
+    if (E.Kind == EInputKind::Text && E.Code == 0) {
+        Event.Type = EEventType::Text; Event.Text = E.Text; Event.bTextSnapshot = true;
+        Event.SelectionStart = Utf16Offset(E.Text, E.SelectionStart); Event.SelectionEnd = Utf16Offset(E.Text, E.SelectionEnd);
+        Event.CompositionStart = E.CompositionStart < 0 ? -1 : static_cast<int>(Utf16Offset(E.Text, E.CompositionStart));
+        Event.CompositionEnd = E.CompositionEnd < 0 ? -1 : static_cast<int>(Utf16Offset(E.Text, E.CompositionEnd));
+    } else if (E.Kind == EInputKind::Key) {
         Event.Type = E.Value > 0 ? EEventType::KeyDown : EEventType::KeyUp; Event.Key = Key(E.Code);
         const int Meta = static_cast<int>(E.X); Event.bShift = (Meta & 1) != 0; Event.bAlt = (Meta & 2) != 0; Event.bControl = (Meta & 0x1000) != 0;
         if (Event.Key == EKey::None) return;
-    } else if (E.Kind == EInputKind::Scroll) { Event.Type = EEventType::Wheel; Event.WheelDelta = E.Value; Event.Position = {(E.X - Left) / Scale, (E.Y - Top) / Scale}; }
+    } else if (E.Kind == EInputKind::Scroll && E.Code == AMOTION_EVENT_AXIS_VSCROLL) { Event.Type = EEventType::Wheel; Event.WheelDelta = E.Value; Event.Position = {(E.X - Left) / Scale, (E.Y - Top) / Scale}; }
+    else if (E.Kind == EInputKind::Pointer) {
+        Event.Position = {(E.X - Left) / Scale, (E.Y - Top) / Scale};
+        if (E.Code == AMOTION_EVENT_ACTION_DOWN) Event.Type = EEventType::PointerDown;
+        else if (E.Code == AMOTION_EVENT_ACTION_UP) Event.Type = EEventType::PointerUp;
+        else if (E.Code == AMOTION_EVENT_ACTION_MOVE) Event.Type = EEventType::PointerMove;
+        else if (E.Code == AMOTION_EVENT_ACTION_CANCEL) { Cancel(); return; }
+        else return;
+    }
     else if (E.Kind == EInputKind::Back) { Event.Type = EEventType::KeyDown; Event.Key = EKey::Escape; }
     else return;
     Gallery.GetApplication().RouteEvent(std::move(Event));

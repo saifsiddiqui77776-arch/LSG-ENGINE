@@ -45,6 +45,17 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     @androidx.annotation.Keep
     external fun nativeGallerySnapshot(): String
 
+    /** The platform editable is an IME bridge; native widgets keep the UI state. */
+    @androidx.annotation.Keep
+    fun beginSlateTextInput(bytes: ByteArray) {
+        runOnUiThread {
+            if (!useSlateGallery() || isFinishing || isDestroyed) return@runOnUiThread
+            textEditor.setText(bytes.toString(Charsets.UTF_8))
+            textEditor.setSelection(textEditor.length())
+            service(0)
+        }
+    }
+
     @androidx.annotation.Keep
     fun useGlesCube(): Boolean = intent.getStringExtra("lsg.renderer") == "gles-cube"
 
@@ -394,7 +405,8 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
-            event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
+             event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
+        if (useSlateGallery() && textEditor.hasFocus()) return textEditor.dispatchKeyEvent(event)
         emit(if (event.isFromSource(InputDevice.SOURCE_GAMEPAD)) 1 else 0, event.deviceId,
             event.keyCode, if (event.action == KeyEvent.ACTION_UP) 0f else 1f,
             event.metaState.toFloat(), event.repeatCount.toFloat())

@@ -29,6 +29,9 @@ struct FUIEvent {
     bool bShift = false, bControl = false, bAlt = false;
     std::string Text;
     std::shared_ptr<FDragDropOperation> Drag;
+    bool bTextSnapshot = false;
+    std::size_t SelectionStart = 0, SelectionEnd = 0;
+    int CompositionStart = -1, CompositionEnd = -1;
 };
 struct FReply {
     bool bHandled = false, bCapture = false, bRelease = false, bFocus = false;
@@ -66,6 +69,11 @@ public:
     virtual void OnFocusChanged(bool bInFocused) { bFocused = bInFocused; Invalidate(); }
     virtual bool IsFocusable() const { return false; }
     virtual std::vector<FWidget> GetChildren() const { return {}; }
+    virtual FWidget GetPopup() const { return {}; }
+    virtual void ArrangePopup(FRect) {}
+    virtual void OnOutsidePointerDown(FVector2) {}
+    virtual bool SupportsTextInput() const { return false; }
+    virtual std::string GetEditableText() const { return {}; }
     virtual std::string GetTypeName() const { return "SWidget"; }
     const FGeometry& GetGeometry() const { return Geometry; }
     FVector2 GetDesiredSize() const { return DesiredSize; }
@@ -107,7 +115,8 @@ public:
 protected:
     FWidget Content;
     FVector2 ComputeDesiredSize() override { return Content ? Content->GetDesiredSize() : FVector2{}; }
-    void OnArrange() override;
+    void OnArrange() override { ArrangeContent(); }
+    void ArrangeContent();
 };
 
 template <class T> class TWidgetBuilder {

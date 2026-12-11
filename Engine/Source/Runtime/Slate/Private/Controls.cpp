@@ -23,7 +23,7 @@ std::size_t Boundary(const std::string& S, std::size_t P) {
     return P;
 }
 }
-bool STextBlock::PollAttributes() {
+bool STextBlock::RefreshText() {
     const auto New = Text.Get();
     if (New == Current) return false;
     Current = New; return true;
@@ -31,18 +31,18 @@ bool STextBlock::PollAttributes() {
 void SButton::SetText(TAttribute<std::string> Value) {
     auto Label = std::make_shared<STextBlock>(); Label->SetText(std::move(Value)); SetContent(Label);
 }
-FVector2 SButton::ComputeDesiredSize() {
+FVector2 SButton::MeasureButton() {
     const auto D = SCompoundWidget::ComputeDesiredSize();
     return {std::max(88.0f, D.X + 20), std::max(40.0f, D.Y + 8)};
 }
-void SButton::OnArrange() {
+void SButton::ArrangeButton() {
     if (Content) { auto B = Geometry.Bounds.Inset(FMargin(10, 4, 10, 4)); Content->Arrange({B, Geometry.Clip, Geometry.Scale}); }
 }
-void SButton::OnPaint(FDrawList& Out) const {
+void SButton::PaintButton(FDrawList& Out) const {
     const FColor C = !IsEnabled() ? FColor{0.12f, 0.12f, 0.12f, 1} : bPressed ? FColor{0.15f, 0.45f, 0.7f, 1} : IsFocused() ? FColor{0.23f, 0.35f, 0.5f, 1} : FColor{0.23f, 0.25f, 0.29f, 1};
     AddRect(Out, Geometry.Bounds, C);
 }
-FReply SButton::OnEvent(const FUIEvent& E) {
+FReply SButton::HandleButton(const FUIEvent& E) {
     if (E.Type == EEventType::PointerDown) { bPressed = true; Invalidate(); return FReply::Handled().CapturePointer().SetFocus(); }
     if (E.Type == EEventType::PointerCancel) { bPressed = false; Invalidate(); return FReply::Handled().ReleasePointer(); }
     if (E.Type == EEventType::PointerUp && bPressed) {
@@ -57,7 +57,7 @@ FReply SButton::OnEvent(const FUIEvent& E) {
 SCheckBox::SCheckBox() {
     SetOnClicked([this] { bChecked = !bChecked; Invalidate(); if (OnChanged) OnChanged(bChecked); });
 }
-void SCheckBox::OnPaint(FDrawList& Out) const {
+void SCheckBox::PaintCheckBox(FDrawList& Out) const {
     SButton::OnPaint(Out);
     if (bChecked) AddRect(Out, {Geometry.Bounds.X, Geometry.Bounds.Y, 6, Geometry.Bounds.H}, {0.2f, 0.85f, 0.5f, 1});
 }
@@ -66,12 +66,12 @@ void SSlider::SetValue(float New) {
     if (Value == New) return;
     Value = New; Invalidate(); if (OnChanged) OnChanged(Value);
 }
-void SSlider::OnPaint(FDrawList& Out) const {
+void SSlider::PaintSlider(FDrawList& Out) const {
     auto B = Geometry.Bounds;
     AddRect(Out, {B.X, B.Y + B.H * 0.45f, B.W, 4}, {0.3f, 0.32f, 0.35f, 1});
     AddRect(Out, {B.X + std::max(0.0f, B.W - 12) * Value, B.Y + 3, 12, std::max(0.0f, B.H - 6)}, {0.2f, 0.65f, 0.9f, 1});
 }
-FReply SSlider::OnEvent(const FUIEvent& E) {
+FReply SSlider::HandleSlider(const FUIEvent& E) {
     if (E.Type == EEventType::PointerDown) { bDragging = true; SetValue((E.Position.X - Geometry.Bounds.X) / std::max(1.0f, Geometry.Bounds.W)); return FReply::Handled().CapturePointer().SetFocus(); }
     if (E.Type == EEventType::PointerMove && bDragging) { SetValue((E.Position.X - Geometry.Bounds.X) / std::max(1.0f, Geometry.Bounds.W)); return FReply::Handled(); }
     if ((E.Type == EEventType::PointerUp || E.Type == EEventType::PointerCancel) && bDragging) { bDragging = false; return FReply::Handled().ReleasePointer(); }
@@ -83,12 +83,12 @@ FReply SSlider::OnEvent(const FUIEvent& E) {
     return {};
 }
 void SEditableTextBox::SetText(TAttribute<std::string> New) {
-    CheckThread(); Text = std::move(New); Current = Text.Get().substr(0, 65536);
+    CheckThread(); Text = std::move(New); const auto Value = Text.Get(); Current = Value.substr(0, Boundary(Value, 65536));
     SelectionStart = SelectionEnd = Current.size(); bComposing = false; Invalidate();
 }
-bool SEditableTextBox::PollAttributes() {
+bool SEditableTextBox::RefreshEditable() {
     if (!Text.IsBound()) return false;
-    auto New = Text.Get().substr(0, 65536);
+    auto New = Text.Get(); New.resize(Boundary(New, 65536));
     if (New == Current) return false;
     Current = std::move(New); SelectionStart = SelectionEnd = Current.size(); bComposing = false; return true;
 }
@@ -111,9 +111,18 @@ void SEditableTextBox::SetComposition(std::string New, std::size_t Start, std::s
     CompositionStart = Begin; CompositionEnd = SelectionEnd; bComposing = true;
     SetSelection(Begin + std::min(Start, New.size()), Begin + std::min(End, New.size()));
 }
-FReply SEditableTextBox::OnEvent(const FUIEvent& E) {
+FReply SEditableTextBox::HandleText(const FUIEvent& E) {
     if (E.Type == EEventType::PointerDown) { SetSelection(Current.size(), Current.size()); return FReply::Handled().SetFocus(); }
-    if (E.Type == EEventType::Text) { if (bComposing) SetSelection(CompositionStart, CompositionEnd); ReplaceSelection(E.Text); return FReply::Handled(); }
+    if (E.Type == EEventType::Text) {
+        if (E.bTextSnapshot && !Text.IsBound()) {
+            Current = E.Text.substr(0, Boundary(E.Text, 65536)); SetSelection(E.SelectionStart, E.SelectionEnd);
+            bComposing = E.CompositionStart >= 0 && E.CompositionEnd >= E.CompositionStart;
+            CompositionStart = Boundary(Current, bComposing ? static_cast<std::size_t>(E.CompositionStart) : 0);
+            CompositionEnd = Boundary(Current, bComposing ? static_cast<std::size_t>(E.CompositionEnd) : 0);
+            Invalidate(); if (OnChanged) OnChanged(Current);
+        } else { if (bComposing) SetSelection(CompositionStart, CompositionEnd); ReplaceSelection(E.Text); }
+        return FReply::Handled();
+    }
     if (E.Type != EEventType::KeyDown) return {};
     if (E.Key == EKey::Enter) { bComposing = false; if (OnCommitted) OnCommitted(Current); return FReply::Handled(); }
     if (E.Key == EKey::Backspace) { if (SelectionStart == SelectionEnd) SelectionStart = Previous(Current, SelectionStart); ReplaceSelection(""); return FReply::Handled(); }
@@ -123,7 +132,7 @@ FReply SEditableTextBox::OnEvent(const FUIEvent& E) {
     if (E.Key == EKey::Home || E.Key == EKey::End) { const auto P = E.Key == EKey::Home ? 0 : Current.size(); SetSelection(P, P); return FReply::Handled(); }
     return {};
 }
-void SEditableTextBox::OnPaint(FDrawList& Out) const {
+void SEditableTextBox::PaintEditable(FDrawList& Out) const {
     AddRect(Out, Geometry.Bounds, IsFocused() ? FColor{0.12f, 0.20f, 0.30f, 1} : FColor{0.09f, 0.10f, 0.12f, 1});
     AddText(Out, Geometry.Bounds.Inset(FMargin(6)), Current);
 }
@@ -147,12 +156,12 @@ void SSpinBox::SetValue(float New) {
     char Buffer[64]; std::snprintf(Buffer, sizeof(Buffer), "%.6g", static_cast<double>(Value));
     SetText(std::string(Buffer)); if (Old != Value && OnValueChanged) OnValueChanged(Value);
 }
-FReply SSpinBox::OnEvent(const FUIEvent& E) {
+FReply SSpinBox::HandleSpin(const FUIEvent& E) {
     if (E.Type == EEventType::Wheel) { SetValue(Value + E.WheelDelta * Step); return FReply::Handled(); }
     if (E.Type == EEventType::KeyDown && (E.Key == EKey::Up || E.Key == EKey::Down)) { SetValue(Value + (E.Key == EKey::Up ? Step : -Step)); return FReply::Handled(); }
     return SEditableTextBox::OnEvent(E);
 }
-FReply SSearchBox::OnEvent(const FUIEvent& E) {
+FReply SSearchBox::HandleSearch(const FUIEvent& E) {
     if (E.Type == EEventType::KeyDown && E.Key == EKey::Escape) { SetSelection(0, Current.size()); ReplaceSelection(""); return FReply::Handled(); }
     return SEditableTextBox::OnEvent(E);
 }
@@ -168,17 +177,28 @@ void SMenuAnchor::SetMenu(FWidget New) {
     Slots.clear(); if (Anchor) Slots.push_back(FSlot{.Widget = Anchor}); if (Menu) Slots.push_back(FSlot{.Widget = Menu}); Invalidate();
 }
 void SMenuAnchor::SetOpen(bool bValue) { CheckThread(); bOpen = bValue; if (Menu) Menu->SetVisibility(bOpen ? EVisibility::Visible : EVisibility::Collapsed); Invalidate(); }
-FVector2 SMenuAnchor::ComputeDesiredSize() {
+FVector2 SMenuAnchor::MeasureAnchor() {
     const auto A = Anchor ? Anchor->GetDesiredSize() : FVector2{};
-    const auto M = bOpen && Menu ? Menu->GetDesiredSize() : FVector2{};
-    return {std::max(A.X, M.X), A.Y + M.Y};
+    return A;
 }
-void SMenuAnchor::OnArrange() {
+void SMenuAnchor::ArrangeAnchor() {
     const float H = Anchor ? Anchor->GetDesiredSize().Y : 0;
     if (Anchor) Anchor->Arrange({{Geometry.Bounds.X, Geometry.Bounds.Y, Geometry.Bounds.W, H}, Geometry.Clip, Geometry.Scale});
-    if (Menu) Menu->Arrange({{Geometry.Bounds.X, Geometry.Bounds.Y + H, Geometry.Bounds.W, bOpen ? Menu->GetDesiredSize().Y : 0}, Geometry.Clip, Geometry.Scale});
 }
-FReply SMenuAnchor::OnEvent(const FUIEvent& E) {
+void SMenuAnchor::ArrangeMenuPopup(FRect Viewport) {
+    if (!bOpen || !Menu) return;
+    const auto D = Menu->GetDesiredSize();
+    const float W = std::min(Viewport.W, std::max(Geometry.Bounds.W, D.X));
+    const float H = std::min(Viewport.H, D.Y);
+    float Y = Geometry.Bounds.Y + Geometry.Bounds.H;
+    if (Y + H > Viewport.Y + Viewport.H) Y = std::max(Viewport.Y, Geometry.Bounds.Y - H);
+    const float X = std::clamp(Geometry.Bounds.X, Viewport.X, Viewport.X + Viewport.W - W);
+    Menu->Arrange({{X, Y, W, H}, Viewport, Geometry.Scale});
+}
+void SMenuAnchor::CloseOutside(FVector2 Position) {
+    if (bOpen && !Geometry.Bounds.Contains(Position) && (!Menu || !Menu->GetGeometry().Bounds.Contains(Position))) SetOpen(false);
+}
+FReply SMenuAnchor::HandleMenu(const FUIEvent& E) {
     if (E.Type == EEventType::KeyDown && E.Key == EKey::Escape && bOpen) { SetOpen(false); return FReply::Handled(); }
     return {};
 }
@@ -201,7 +221,7 @@ void SComboBox::SetSelectedIndex(std::size_t I) {
     CheckThread(); if (I >= Options.size()) return;
     Selected = I; if (Button) Button->SetText(Options[I]); Invalidate(); if (OnSelectionChanged) OnSelectionChanged(I);
 }
-FReply SComboBox::OnEvent(const FUIEvent& E) {
+FReply SComboBox::HandleCombo(const FUIEvent& E) {
     if (E.Type == EEventType::KeyDown && !Options.empty() && (E.Key == EKey::Down || E.Key == EKey::Up)) {
         SetSelectedIndex(E.Key == EKey::Down ? std::min(Selected + 1, Options.size() - 1) : (Selected > 0 ? Selected - 1 : 0)); return FReply::Handled();
     }
@@ -228,7 +248,7 @@ void SExpandableArea::Initialize(std::string Label, FWidget InBody) {
     AddSlot(FSlot{.Widget = Header}); if (Body) AddSlot(FSlot{.Widget = Body}); SetExpanded(bExpanded);
 }
 void SExpandableArea::SetExpanded(bool bValue) { CheckThread(); bExpanded = bValue; if (Body) Body->SetVisibility(bExpanded ? EVisibility::Visible : EVisibility::Collapsed); Invalidate(); }
-void SProgressBar::OnPaint(FDrawList& Out) const {
+void SProgressBar::PaintProgress(FDrawList& Out) const {
     AddRect(Out, Geometry.Bounds, {0.1f, 0.12f, 0.14f, 1});
     auto B = Geometry.Bounds; B.W *= Value; AddRect(Out, B, {0.15f, 0.65f, 0.4f, 1});
 }

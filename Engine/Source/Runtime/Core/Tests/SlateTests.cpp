@@ -107,6 +107,22 @@ TEST(SlateEvents, FocusTabReverseAndDisabledAncestors) {
     App.RouteEvent(Key(EKey::Tab)); EXPECT_EQ(App.GetFocus(), B); App.RouteEvent(Key(EKey::Tab, true)); EXPECT_EQ(App.GetFocus(), A);
     Root->SetEnabled(false); EXPECT_FALSE(App.RouteEvent(Pointer(EEventType::PointerDown, 5, 5))); EXPECT_FALSE(App.GetFocus());
 }
+TEST(SlateEvents, ScrollGestureCancelsPressedChildAndPopupEscapesAnchorClip) {
+    int Clicks = 0;
+    auto Scroll = std::make_shared<SScrollBox>(); auto Content = std::make_shared<SVerticalBox>();
+    auto Button = SNew(SButton).Text(std::string("BUTTON")).OnClicked([&] { ++Clicks; }).Build();
+    Content->AddSlot(FSlot{.Widget = Button}); Content->AddSlot(FSlot{.Widget = Fixed(100, 1000)}); Scroll->SetContent(Content);
+    FSlateApplication App; App.SetRoot(Scroll); FDrawList Draw; App.Frame({100, 100}, 0, Draw);
+    App.RouteEvent(Pointer(EEventType::PointerDown, 10, 20)); EXPECT_EQ(App.GetCapture(), Button);
+    App.RouteEvent(Pointer(EEventType::PointerMove, 10, 5)); EXPECT_EQ(App.GetCapture(), Scroll);
+    App.RouteEvent(Pointer(EEventType::PointerUp, 10, 5)); EXPECT_EQ(Clicks, 0); EXPECT_GT(Scroll->GetScrollOffset(), 0);
+    auto Main = std::make_shared<SVerticalBox>(); auto Combo = std::make_shared<SComboBox>(); Combo->SetOptions({"ONE", "TWO"});
+    Main->AddSlot(FSlot{.Widget = Combo}); Main->AddSlot(FSlot{.Widget = Fixed(100, 100)}); App.SetRoot(Main);
+    Combo->SetOpen(true); App.Frame({300, 300}, 0, Draw);
+    EXPECT_EQ(Combo->GetGeometry().Bounds.H, 40); EXPECT_GT(Combo->GetPopup()->GetGeometry().Bounds.H, 40);
+    EXPECT_EQ(App.HitTest({20, 100}).back()->GetTypeName(), "STextBlock");
+    App.RouteEvent(Pointer(EEventType::PointerDown, 290, 290)); EXPECT_FALSE(Combo->IsOpen());
+}
 TEST(SlateEvents, DragDropEnterOverLeaveAndPayload) {
     auto Root = std::make_shared<SHorizontalBox>(); auto A = Fixed(100, 100), B = Fixed(100, 100);
     Root->AddSlot(FSlot{.Widget = A}); Root->AddSlot(FSlot{.Widget = B}); Layout(Root, 200, 100);
@@ -133,6 +149,14 @@ TEST(SlateControls, Utf8SelectionDeletionCompositionAndCommit) {
     std::string Commit; Edit->OnCommitted = [&](const auto& V) { Commit = V; }; Edit->OnEvent(Key(EKey::Enter)); EXPECT_EQ(Commit, "BZ");
     auto Spin = std::make_shared<SSpinBox>(); Spin->SetRange(-5, 5, 0.5f); Spin->SetValue(50); EXPECT_EQ(Spin->GetValue(), 5);
     Spin->OnEvent(Key(EKey::Down)); EXPECT_EQ(Spin->GetValue(), 4.5f); Spin->SetText(std::string("nan")); Spin->OnEvent(Key(EKey::Enter)); EXPECT_EQ(Spin->GetValue(), 4.5f);
+}
+TEST(SlateControls, ImeSnapshotsReplaceRatherThanAppendAndPreserveSelection) {
+    auto Edit = std::make_shared<SEditableTextBox>(); Edit->SetText(std::string("OLD"));
+    FUIEvent E; E.Type = EEventType::Text; E.bTextSnapshot = true; E.Text = "A\xf0\x9f\x98\x80";
+    E.SelectionStart = 1; E.SelectionEnd = 5; E.CompositionStart = 1; E.CompositionEnd = 5;
+    Edit->OnEvent(E); EXPECT_EQ(Edit->GetText(), E.Text);
+    E.Text = "ABC"; E.SelectionStart = E.SelectionEnd = 3; E.CompositionStart = E.CompositionEnd = -1;
+    Edit->OnEvent(E); Edit->OnEvent(Key(EKey::Backspace)); EXPECT_EQ(Edit->GetText(), "AB");
 }
 TEST(SlateControls, ComboMenuExpandableSearchAndPicker) {
     auto Combo = std::make_shared<SComboBox>(); Combo->SetOptions({"A", "B"}); Combo->SetSelectedIndex(1); EXPECT_EQ(Combo->GetSelectedIndex(), 1);

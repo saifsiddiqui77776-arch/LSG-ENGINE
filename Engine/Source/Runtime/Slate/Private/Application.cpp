@@ -6,7 +6,8 @@ bool Hit(const FWidget& Widget, FVector2 P, std::vector<FWidget>& Path) {
     if (!Widget->IsEnabled() || Widget->GetVisibility() != EVisibility::Visible || !Widget->GetGeometry().Clip.Contains(P)) return false;
     Path.push_back(Widget);
     auto Children = Widget->GetChildren();
-    for (auto It = Children.rbegin(); It != Children.rend(); ++It) if (Hit(*It, P, Path)) return true;
+    const auto Popup = Widget->GetPopup();
+    for (auto It = Children.rbegin(); It != Children.rend(); ++It) if (*It != Popup && Hit(*It, P, Path)) return true;
     return true;
 }
 void TickTree(const FWidget& Widget, double Delta) {
@@ -18,6 +19,11 @@ void Focusables(const FWidget& Widget, std::vector<FWidget>& Out) {
     if (!Widget->IsEnabled() || Widget->GetVisibility() != EVisibility::Visible) return;
     if (Widget->IsFocusable()) Out.push_back(Widget);
     for (const auto& Child : Widget->GetChildren()) Focusables(Child, Out);
+}
+void PopupOwners(const FWidget& Widget, std::vector<FWidget>& Out) {
+    if (Widget->GetVisibility() == EVisibility::Collapsed || Widget->GetVisibility() == EVisibility::Hidden) return;
+    if (auto P = Widget->GetPopup(); P && P->GetVisibility() == EVisibility::Visible && Widget->GetGeometry().Clip.W > 0 && Widget->GetGeometry().Clip.H > 0) Out.push_back(Widget);
+    for (const auto& Child : Widget->GetChildren()) PopupOwners(Child, Out);
 }
 }
 void FSlateApplication::SetRoot(FWidget Value) {
@@ -41,7 +47,11 @@ void FSlateApplication::Frame(FVector2 Size, double Delta, FDrawList& Out) {
     TickTree(Root, std::isfinite(Delta) && Delta >= 0 ? Delta : 0);
     Root->Prepass();
     FRect Bounds{0, 0, FiniteNonnegative(Size.X), FiniteNonnegative(Size.Y)};
-    Root->Arrange({Bounds, Bounds, 1}); Root->Paint(Out);
+    Root->Arrange({Bounds, Bounds, 1});
+    std::vector<FWidget> Owners; PopupOwners(Root, Owners);
+    for (const auto& Owner : Owners) Owner->ArrangePopup(Bounds);
+    Root->Paint(Out);
+    for (const auto& Owner : Owners) Owner->GetPopup()->Paint(Out);
 }
 void FSlateApplication::SetFocus(FWidget Widget) {
     if (Widget && (!IsInteractive(Widget) || !Widget->IsFocusable())) return;
@@ -58,13 +68,23 @@ std::vector<FWidget> FSlateApplication::PathTo(FWidget Widget) const {
 }
 std::vector<FWidget> FSlateApplication::HitTest(FVector2 P) const {
     std::vector<FWidget> Path;
-    if (Root) Hit(Root, P, Path);
+    if (Root) {
+        std::vector<FWidget> Owners; PopupOwners(Root, Owners);
+        for (auto It = Owners.rbegin(); It != Owners.rend(); ++It) {
+            std::vector<FWidget> PopupPath;
+            if (Hit((*It)->GetPopup(), P, PopupPath)) return PathTo(PopupPath.back());
+        }
+        Hit(Root, P, Path);
+    }
     return Path;
 }
 void FSlateApplication::ApplyReply(const FWidget& Widget, const FReply& Reply) {
     if (Reply.bRelease) Capture.reset();
     if (!IsInteractive(Widget)) return;
-    if (Reply.bCapture) Capture = Widget;
+    if (Reply.bCapture) {
+        if (auto Previous = Capture.lock(); Previous && Previous != Widget) { FUIEvent Cancel; Cancel.Type = EEventType::PointerCancel; Previous->OnEvent(Cancel); }
+        Capture = Widget;
+    }
     if (Reply.bFocus) SetFocus(Widget);
 }
 bool FSlateApplication::Dispatch(const std::vector<FWidget>& Path, const FUIEvent& E) {
@@ -96,6 +116,10 @@ bool FSlateApplication::RouteEvent(FUIEvent E) {
     if (auto C = Capture.lock(); C && !IsInteractive(C)) CancelInput();
     if (auto F = Focus.lock(); F && !IsInteractive(F)) SetFocus({});
     if (E.Type == EEventType::PointerCancel) { CancelInput(); return true; }
+    if (E.Type == EEventType::PointerDown) {
+        std::vector<FWidget> Owners; PopupOwners(Root, Owners);
+        for (const auto& Owner : Owners) Owner->OnOutsidePointerDown(E.Position);
+    }
     if (E.Type == EEventType::KeyDown || E.Type == EEventType::KeyUp || E.Type == EEventType::Text) {
         if (E.Type == EEventType::KeyDown && E.Key == EKey::Escape && Drag) { CancelInput(); return true; }
         if (E.Type == EEventType::KeyDown && E.Key == EKey::Tab) return Navigate(E.bShift);

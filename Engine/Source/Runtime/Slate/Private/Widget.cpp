@@ -56,7 +56,8 @@ void SWidget::Paint(FDrawList& Out) {
     if (Visibility == EVisibility::Hidden || Visibility == EVisibility::Collapsed || Geometry.Clip.W <= 0 || Geometry.Clip.H <= 0) return;
     if (bPaintDirty) { CachedPaint.clear(); OnPaint(CachedPaint); bPaintDirty = false; ++PaintCount; }
     Out.insert(Out.end(), CachedPaint.begin(), CachedPaint.end());
-    for (auto& Child : GetChildren()) Child->Paint(Out);
+    const auto Popup = GetPopup();
+    for (auto& Child : GetChildren()) if (Child != Popup) Child->Paint(Out);
 }
 void SWidget::AddRect(FDrawList& Out, FRect Bounds, FColor Color) const {
     Out.push_back({EDrawType::Rect, Bounds, Geometry.Clip, Color, {}, {}});
@@ -72,7 +73,7 @@ void SCompoundWidget::SetContent(FWidget Value) {
     Content = std::move(Value);
     Invalidate();
 }
-void SCompoundWidget::OnArrange() {
+void SCompoundWidget::ArrangeContent() {
     if (Content) Content->Arrange(Geometry);
 }
 } // namespace LSG::Slate

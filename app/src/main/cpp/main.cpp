@@ -291,7 +291,7 @@ void renderFrame(Engine& e, android_app* app) {
                  0.60f + 0.20f * std::sin(t * 0.5f), 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    if (e.gallery) e.gallery->Draw(e.window, e.fps, e.overlay);
+    if (e.gallery) e.gallery->Draw(e.window, e.fps, e.overlay, app);
     else e.input.Draw(e.window, e.fps, e.overlay);
 
     if (!eglSwapBuffers(e.display, e.surface)) {

@@ -18,12 +18,12 @@ void SListView::ClampOffset() {
     Offset = std::clamp(Offset, 0.0f, std::max(0.0f, static_cast<float>(Count) * RowHeight - Geometry.Bounds.H));
 }
 void SListView::SetScrollOffset(float Value) { CheckThread(); Offset = FiniteNonnegative(Value); ClampOffset(); Invalidate(); }
-std::vector<FWidget> SListView::GetChildren() const {
+std::vector<FWidget> SListView::CollectRows() const {
     std::vector<FWidget> Result; Result.reserve(Rows.size());
     for (const auto& Row : Rows) Result.push_back(Row.Widget);
     return Result;
 }
-void SListView::OnArrange() {
+void SListView::ArrangeRows() {
     ClampOffset();
     FirstVisible = static_cast<std::size_t>(Offset / RowHeight) * ColumnCount;
     // Geometry is bounded by the application viewport; cap arithmetic before casting.
@@ -56,7 +56,7 @@ void SListView::OnArrange() {
         Row.Widget->Arrange({B, Geometry.Clip.Intersect(B), Geometry.Scale});
     }
 }
-void SListView::OnPaint(FDrawList& Out) const {
+void SListView::PaintRows(FDrawList& Out) const {
     AddRect(Out, Geometry.Bounds, {0.08f, 0.09f, 0.11f, 1});
     for (const auto& R : Rows) if (R.Index < Items.size() && Items[R.Index].Id == SelectedId)
         AddRect(Out, R.Widget->GetGeometry().Bounds, {0.15f, 0.35f, 0.55f, 1});
@@ -65,8 +65,7 @@ void SListView::Select(std::size_t I) {
     if (I >= Items.size()) return;
     SelectedId = Items[I].Id; Invalidate(); if (OnSelectionChanged) OnSelectionChanged(SelectedId);
 }
-void SListView::Activate(std::size_t I) { Select(I); }
-FReply SListView::OnEvent(const FUIEvent& E) {
+FReply SListView::HandleList(const FUIEvent& E) {
     if (E.Type == EEventType::Wheel) { SetScrollOffset(Offset - E.WheelDelta * RowHeight * 3); return FReply::Handled(); }
     if (E.Type == EEventType::PointerDown) { bDragging = true; bMoved = false; StartY = LastY = E.Position.Y; return FReply::Handled().CapturePointer().SetFocus(); }
     if (E.Type == EEventType::PointerMove && bDragging) {
@@ -133,18 +132,18 @@ void STreeView::SetExpanded(std::uint64_t Id, bool bValue) {
     CheckThread(); if (!Nodes.contains(Id) || IsExpanded(Id) == bValue) return;
     Expanded[Id] = bValue; Rebuild();
 }
-void STreeView::Activate(std::size_t I) {
+void STreeView::ActivateTree(std::size_t I) {
     if (I >= Items.size()) return;
     const auto Id = Items[I].Id; SListView::Activate(I);
     SetExpanded(Id, !IsExpanded(Id));
 }
-FReply STreeView::OnEvent(const FUIEvent& E) {
+FReply STreeView::HandleTree(const FUIEvent& E) {
     if (E.Type == EEventType::KeyDown && (E.Key == EKey::Left || E.Key == EKey::Right)) {
         SetExpanded(GetSelectedId(), E.Key == EKey::Right); return FReply::Handled();
     }
     return SListView::OnEvent(E);
 }
-void STileView::OnArrange() {
+void STileView::ArrangeTiles() {
     ColumnCount = static_cast<std::size_t>(std::clamp(std::floor(Geometry.Bounds.W / TileWidth), 1.0f, 10000.0f));
     SListView::OnArrange();
 }
