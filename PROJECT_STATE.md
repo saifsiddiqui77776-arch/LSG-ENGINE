@@ -1,13 +1,14 @@
 # LSG ENGINE — Project state
 
-**Current phase: 7 — shared shader pipeline started on `feature/phase-7-shaders`.
-The initial shader-tooling PR is in progress; CI verification is pending.**
+**Current phase: 7 — GLES RHI and shared cube integration on `feature/phase-7-shaders`.
+The initial shader pipeline passed both workflows at `60eabb7`; GLES implementation CI is pending.**
 Phase 1, 2, 3 and 4 are complete. Phase 5 hardware checks remain pending.
 The scope is in [Phase 6 plan](Docs/Phase6Plan.md); exact acceptance checks and hardware limits
 are in [Phase 6 validation](Docs/Phase6Validation.md). Build only on GitHub Actions.
 
 ## CONTINUE FROM
-- Phase 7 explicitly requested on 2026-12-11. Work starts from merged `origin/main`; see [Phase 7 plan](Docs/Phase7Plan.md). The first PR adds bounded includes/permutations, GLSL ES 3.2 output and reflection for the existing cube. GLES RHI, runtime async compile/cache/reload, global shaders and backend image comparison remain pending. Keep the PR unmerged; build only on GitHub Actions.
+- Phase 7 continuation (2026-12-11) adds `LSGRHIGLES` on a platform-owned current EGL 3.2 context, deferred graphics/transfer commands, resources, reflected shader binding names, push-constant UBO mapping, fences and a texture-backed blit/present swapchain. Android automatic fallback uses the shared cube; `lsg.renderer=gles-cube` forces it and `gles` retains input diagnostics. CI adds real RGBA/mip readback, six Vulkan/GLES image comparisons and 20 EGL surface-replacement cycles. CI and phone acceptance are pending. Runtime async compilation/cache/reload and the global shader library remain open. See [Phase 7 plan](Docs/Phase7Plan.md); PR #15 stays unmerged.
+- Initial Phase 7 shader tooling at `60eabb7` passed [Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48802416229) and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48802416258), including SPIR-V/GLSL ES/reflection/permutation validation. This is the baseline for the GLES continuation, not evidence for the new backend.
 - Phase 3 phone validation complete (2026-12-11): saved reports for artifact `af049e3` confirm 893 Core tests and 2 stress tests PASS, full Release benchmark exit 0 and combined `RESULT: PASS`. The complete 38-row benchmark table and evidence are in [phone verification](Docs/PhoneVerification.md). Memory allocation and async file read remain performance follow-ups. PR #14 is authorized to merge after Host tests and Android APK succeed for the new documentation commit. Engine/test/benchmark logic is unchanged; see [device Core tools](Docs/DeviceCore.md).
 - Phase 6 logging follow-up on `fix/phase6-logs`: cache load/none/rejection diagnostics and selected GLES message only; host log regression added. GitHub Actions verification pending; keep the PR unmerged.
 - Phone scene-switch test also fails: INPUT/CUBE taps leave a black native rendering area in inspected screenshots; investigate activity/renderer recreation before accepting Phase 6.

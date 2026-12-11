@@ -17,6 +17,8 @@
 #include "Logging.h"
 #include "NativeCrashHandler.h"
 #include "VulkanCubeRenderer.h"
+#include "GlesRHI.h"
+#include "LitCubeScene.h"
 
 extern "C" {
 #include <game-activity/native_app_glue/android_native_app_glue.c>
@@ -46,6 +48,12 @@ struct Engine {
     LString internalDataPath;
     ERenderMode renderMode = ERenderMode::None;
     bool bGlesDiagnostics = false;
+    bool bForceGlesCube = false;
+    TUniquePtr<IRHIDevice> glesDevice;
+    TUniquePtr<IRHISwapchain> glesSwapchain;
+    TUniquePtr<IRHICommandList> glesCommands;
+    TUniquePtr<IRHIFence> glesFence;
+    FLitCubeRenderer glesCube;
     EGLDisplay display = EGL_NO_DISPLAY;
     EGLSurface surface = EGL_NO_SURFACE;
     EGLContext context = EGL_NO_CONTEXT;
@@ -59,6 +67,12 @@ void termEgl(Engine& e) {
     e.input.Cancel();
     e.window.Detach();
     e.overlay.Release();
+    if (e.glesDevice) e.glesDevice->WaitIdle();
+    e.glesCube.Shutdown();
+    e.glesCommands.reset();
+    e.glesFence.reset();
+    e.glesSwapchain.reset();
+    e.glesDevice.reset();
     if (e.display != EGL_NO_DISPLAY) {
         eglMakeCurrent(e.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
         if (e.context != EGL_NO_CONTEXT) eglDestroyContext(e.display, e.context);
@@ -109,6 +123,24 @@ bool initEgl(Engine& e, ANativeWindow* window) {
     e.renderMode = ERenderMode::Gles;
     LSG_LOGI("GL renderer: %s | %s", reinterpret_cast<const char*>(glGetString(GL_RENDERER)),
              reinterpret_cast<const char*>(glGetString(GL_VERSION)));
+    if (!e.bGlesDiagnostics) {
+        e.glesDevice = CreateGlesRHIDevice();
+        if (!e.glesDevice) return false;
+        EGLint width = 0, height = 0;
+        eglQuerySurface(e.display, e.surface, EGL_WIDTH, &width);
+        eglQuerySurface(e.display, e.surface, EGL_HEIGHT, &height);
+        FRHISwapchainDesc swapDesc;
+        swapDesc.NativeWindowHandle = window;
+        swapDesc.Width = static_cast<uint32>(width);
+        swapDesc.Height = static_cast<uint32>(height);
+        e.glesSwapchain = e.glesDevice->CreateSwapchain(swapDesc);
+        e.glesCommands = e.glesDevice->CreateCommandList();
+        e.glesFence = e.glesDevice->CreateFence(true);
+        if (!e.glesSwapchain || !e.glesCommands || !e.glesFence ||
+            !e.glesCube.Initialize(*e.glesDevice, e.glesSwapchain->GetFormat(),
+                                  e.glesDevice->GetCapabilities().PreferredDepthFormat)) return false;
+        LSG_LOGI("Renderer: GLES RHI cube (same scene and shader source as Vulkan)");
+    }
     return true;
 }
 
@@ -177,8 +209,30 @@ void renderFrame(Engine& e, android_app* app) {
             LSG_LOGE("Vulkan frame failed; attempting GLES fallback");
             e.vulkan.Shutdown();
             e.renderMode = ERenderMode::None;
-            if (app->window != nullptr) initEgl(e, app->window);
+            if (app->window != nullptr && !initEgl(e, app->window)) termEgl(e);
         }
+        return;
+    }
+
+    if (e.glesDevice) {
+        uint32 image = 0;
+        auto status = e.glesSwapchain->AcquireNextImage(image);
+        if (status == ERHISwapchainStatus::OutOfDate && w > 0 && h > 0 &&
+            e.glesSwapchain->Resize(static_cast<uint32>(w), static_cast<uint32>(h)))
+            status = e.glesSwapchain->AcquireNextImage(image);
+        if (status != ERHISwapchainStatus::Ok || !e.glesFence->Wait()) {
+            LSG_LOGE("GLES cube acquire/wait failed"); termEgl(e); return;
+        }
+        e.glesFence->Reset();
+        if (!e.glesCommands->Begin() || !e.glesCube.RenderFrame(*e.glesDevice, *e.glesCommands,
+                e.glesSwapchain->GetImage(image), EResourceState::Undefined, EResourceState::Present,
+                w, h, w, h, ERHISurfaceTransform::Identity, t, 0, false) ||
+            !e.glesCommands->End() || !e.glesDevice->Submit(e.glesCommands.get(), e.glesFence.get()) ||
+            e.glesSwapchain->Present(image) != ERHISwapchainStatus::Ok) {
+            LSG_LOGE("GLES cube frame failed"); termEgl(e); return;
+        }
+        if (bLogSecond) LSG_LOGI("GLES RHI FPS: %d (%dx%d), errors=%u", e.fps, w, h,
+                               e.glesDevice->GetValidationErrorCount());
         return;
     }
 
@@ -239,13 +293,15 @@ void handleCmd(android_app* app, int32_t cmd) {
             if (app->window != nullptr) {
                 // EGL and Vulkan may not own the same native window concurrently.
                 if (e->display != EGL_NO_DISPLAY) termEgl(*e);
-                if (!e->bGlesDiagnostics && e->vulkan.OnWindowInitialized(app->window, e->internalDataPath,
+                if (!e->bGlesDiagnostics && !e->bForceGlesCube && e->vulkan.OnWindowInitialized(app->window, e->internalDataPath,
                                                   kEnableVulkanValidation)) {
                     e->renderMode = ERenderMode::Vulkan;
                     e->window.Attach(app->window);
                 } else {
                     if (e->bGlesDiagnostics) {
                         LSG_LOGI("Renderer: GLES (selected)");
+                    } else if (e->bForceGlesCube) {
+                        LSG_LOGI("Renderer: GLES cube (selected)");
                     } else {
                         LSG_LOGI("Vulkan unavailable; initializing GLES3 fallback");
                     }
@@ -315,6 +371,9 @@ extern "C" void android_main(android_app* app) {
         const jmethodID Method = Env->GetMethodID(ActivityClass, "useGlesDiagnostics", "()Z");
         if (Method != nullptr)
             engine.bGlesDiagnostics = Env->CallBooleanMethod(app->activity->javaGameActivity, Method) == JNI_TRUE;
+        const jmethodID CubeMethod = Env->GetMethodID(ActivityClass, "useGlesCube", "()Z");
+        if (CubeMethod != nullptr)
+            engine.bForceGlesCube = Env->CallBooleanMethod(app->activity->javaGameActivity, CubeMethod) == JNI_TRUE;
         if (Env->ExceptionCheck()) {
             Env->ExceptionClear();
             engine.bGlesDiagnostics = false;

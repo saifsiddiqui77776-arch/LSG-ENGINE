@@ -78,7 +78,8 @@ def run(args):
     # Push constants become a named uniform block; the future GLES RHI must bind
     # this separately from descriptor-backed UBOs. Do not silently flatten it.
     subprocess.run([args.cross, str(output), "--es", "--version", "320",
-                    "--glsl-emit-push-constant-as-ubo", "--output", str(es)], check=True)
+                    "--fixup-clipspace", "--glsl-emit-push-constant-as-ubo",
+                    "--output", str(es)], check=True)
     reflection = subprocess.check_output([args.cross, str(output), "--reflect"], text=True)
     manifest = {
         "schema": 1,

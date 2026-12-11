@@ -85,7 +85,18 @@ add_custom_command(
   VERBATIM
 )
 
-add_custom_target(LSGCompiledShaders DEPENDS "${LSG_SHADER_HEADER}")
+set(LSG_GLES_HEADER "${LSG_SHADER_HEADER_DIR}/LitCubeShadersGles.h")
+set(_EMBED_GLES_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../Source/Programs/ShaderCompiler/EmbedGles.py")
+add_custom_command(
+  OUTPUT "${LSG_GLES_HEADER}"
+  COMMAND "${Python3_EXECUTABLE}" "${_EMBED_GLES_SCRIPT}" --out "${LSG_GLES_HEADER}"
+          "kLitCubeVertGles=${_LIT_CUBE_VERT_SPV}"
+          "kLitCubeFragGles=${_LIT_CUBE_FRAG_SPV}"
+  DEPENDS "${_LIT_CUBE_VERT_SPV}.gles" "${_LIT_CUBE_VERT_SPV}.json"
+          "${_LIT_CUBE_FRAG_SPV}.gles" "${_LIT_CUBE_FRAG_SPV}.json" "${_EMBED_GLES_SCRIPT}"
+  VERBATIM
+)
+add_custom_target(LSGCompiledShaders DEPENDS "${LSG_SHADER_HEADER}" "${LSG_GLES_HEADER}")
 add_library(LSGShaders INTERFACE)
 add_dependencies(LSGShaders LSGCompiledShaders)
 target_include_directories(LSGShaders INTERFACE "${LSG_SHADER_HEADER_DIR}")

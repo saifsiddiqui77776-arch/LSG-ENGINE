@@ -37,6 +37,9 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     @androidx.annotation.Keep
     fun useGlesDiagnostics(): Boolean = intent.getStringExtra("lsg.renderer") == "gles"
 
+    @androidx.annotation.Keep
+    fun useGlesCube(): Boolean = intent.getStringExtra("lsg.renderer") == "gles-cube"
+
     private external fun nativeDeviceEvent(kind: Int, device: Int, code: Int, value: Float,
         x: Float, y: Float, text: String, start: Int, end: Int, composeStart: Int, composeEnd: Int)
     private external fun nativeStorageResult(id: Int, kind: Int, ok: Boolean, uri: String,

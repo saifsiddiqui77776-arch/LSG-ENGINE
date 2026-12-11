@@ -1,0 +1,290 @@
+#include <EGL/egl.h>
+#include <GLES3/gl32.h>
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <vector>
+
+#include "GlesRHI.h"
+#include "LitCubeScene.h"
+#include "VulkanRHI.h"
+
+namespace {
+struct FContext {
+    EGLDisplay Display = EGL_NO_DISPLAY;
+    EGLSurface Surface = EGL_NO_SURFACE;
+    EGLContext Context = EGL_NO_CONTEXT;
+    EGLConfig Config = nullptr;
+    bool Initialize() {
+        Display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+        if (Display == EGL_NO_DISPLAY || !eglInitialize(Display, nullptr, nullptr) ||
+            !eglBindAPI(EGL_OPENGL_ES_API))
+            return false;
+        const EGLint Attr[] = {EGL_RENDERABLE_TYPE,
+                               EGL_OPENGL_ES3_BIT,
+                               EGL_SURFACE_TYPE,
+                               EGL_PBUFFER_BIT,
+                               EGL_RED_SIZE,
+                               8,
+                               EGL_GREEN_SIZE,
+                               8,
+                               EGL_BLUE_SIZE,
+                               8,
+                               EGL_ALPHA_SIZE,
+                               8,
+                               EGL_NONE};
+        EGLint Count = 0;
+        if (!eglChooseConfig(Display, Attr, &Config, 1, &Count) || Count != 1) return false;
+        const EGLint Size[] = {EGL_WIDTH, 96, EGL_HEIGHT, 64, EGL_NONE};
+        Surface = eglCreatePbufferSurface(Display, Config, Size);
+        const EGLint Version[] = {EGL_CONTEXT_MAJOR_VERSION, 3, EGL_CONTEXT_MINOR_VERSION, 2,
+                                  EGL_NONE};
+        Context = eglCreateContext(Display, Config, EGL_NO_CONTEXT, Version);
+        return Surface != EGL_NO_SURFACE && Context != EGL_NO_CONTEXT &&
+               eglMakeCurrent(Display, Surface, Surface, Context);
+    }
+    ~FContext() {
+        if (Display == EGL_NO_DISPLAY) return;
+        eglMakeCurrent(Display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        if (Context != EGL_NO_CONTEXT) eglDestroyContext(Display, Context);
+        if (Surface != EGL_NO_SURFACE) eglDestroySurface(Display, Surface);
+        eglTerminate(Display);
+    }
+};
+
+bool RenderCube(IRHIDevice& Device, uint32 W, uint32 H, float Time, std::vector<uint8>& Out) {
+    FLitCubeRenderer Cube;
+    if (!Cube.Initialize(Device, EPixelFormat::R8G8B8A8_UNORM)) return false;
+    auto Target = Device.CreateTexture({W, H, 1, EPixelFormat::R8G8B8A8_UNORM,
+                                        ETextureUsage::ColorAttachment | ETextureUsage::TransferSrc,
+                                        "ParityColor"});
+    auto Readback = Device.CreateBuffer(
+        {static_cast<uint64>(W) * H * 4, EBufferUsage::TransferDst, true, "ParityReadback"});
+    auto Commands = Device.CreateCommandList();
+    auto Fence = Device.CreateFence();
+    if (!Target || !Readback || !Commands || !Fence || !Commands->Begin() ||
+        !Cube.RenderFrame(Device, *Commands, Target.get(), EResourceState::Undefined,
+                          EResourceState::TransferSrc, W, H, W, H, ERHISurfaceTransform::Identity,
+                          Time, 0, false))
+        return false;
+    Commands->CopyTextureToBuffer(Target.get(), Readback.get());
+    if (!Commands->End() || !Device.Submit(Commands.get(), Fence.get()) || !Fence->Wait())
+        return false;
+    const auto* Pixels = static_cast<const uint8*>(Readback->Map());
+    if (!Pixels) return false;
+    Out.resize(static_cast<size_t>(W) * H * 4);
+    for (uint32 Y = 0; Y < H; ++Y) {
+        // Vulkan readback starts at top-left; GL's native pack order starts at bottom-left.
+        const uint32 Row = Device.GetBackend() == ERHIBackend::GLES ? H - 1 - Y : Y;
+        std::memcpy(Out.data() + static_cast<size_t>(Y) * W * 4,
+                    Pixels + static_cast<size_t>(Row) * W * 4, W * 4);
+    }
+    Readback->Unmap();
+    Cube.Shutdown();
+    return Device.GetValidationErrorCount() == 0;
+}
+}  // namespace
+
+TEST(GlesRHITests, RequiresCurrentContextAndReportsCapabilities) {
+    EXPECT_EQ(CreateGlesRHIDevice(), nullptr);
+    FContext Context;
+    ASSERT_TRUE(Context.Initialize());
+    auto Device = CreateGlesRHIDevice();
+    ASSERT_NE(Device, nullptr);
+    EXPECT_EQ(Device->GetBackend(), ERHIBackend::GLES);
+    EXPECT_GE(Device->GetCapabilities().ApiVersion, 320u);
+    EXPECT_FALSE(Device->GetCapabilities().bSupportsTimestamps);
+    EXPECT_FALSE(Device->GetCapabilities().bSupportsComputeQueue);
+    EXPECT_EQ(Device->GetQueue(EQueueType::Compute), nullptr);
+    EXPECT_EQ(Device->GetValidationErrorCount(), 0u);
+}
+
+TEST(GlesRHITests, CommandsAreDeferredBufferCopiesRespectOffsetsAndFencesReset) {
+    FContext Context;
+    ASSERT_TRUE(Context.Initialize());
+    auto Device = CreateGlesRHIDevice();
+    ASSERT_NE(Device, nullptr);
+    auto Source = Device->CreateBuffer({32, EBufferUsage::TransferSrc, true, "Source"});
+    auto Target = Device->CreateBuffer({32, EBufferUsage::TransferDst, true, "Target"});
+    ASSERT_NE(Source, nullptr);
+    ASSERT_NE(Target, nullptr);
+    uint8 Bytes[32];
+    std::memset(Bytes, 0x5a, sizeof(Bytes));
+    ASSERT_TRUE(Source->Update(Bytes, sizeof(Bytes)));
+    std::memset(Bytes, 0, sizeof(Bytes));
+    ASSERT_TRUE(Target->Update(Bytes, sizeof(Bytes)));
+    auto Commands = Device->CreateCommandList(EQueueType::Transfer);
+    auto Fence = Device->CreateFence(true);
+    ASSERT_NE(Commands, nullptr);
+    ASSERT_NE(Fence, nullptr);
+    EXPECT_TRUE(Fence->IsSignaled());
+    Fence->Reset();
+    EXPECT_FALSE(Fence->IsSignaled());
+    ASSERT_TRUE(Commands->Begin());
+    Commands->CopyBuffer(Source.get(), Target.get(), 8, 4, 12);
+    ASSERT_TRUE(Commands->End());
+    const void* Before = Target->Map();
+    ASSERT_NE(Before, nullptr);
+    EXPECT_EQ(std::memcmp(Before, Bytes, 32), 0);
+    Target->Unmap();
+    ASSERT_TRUE(Device->GetQueue(EQueueType::Transfer)->Submit(Commands.get(), Fence.get()));
+    ASSERT_TRUE(Fence->Wait());
+    EXPECT_TRUE(Fence->IsSignaled());
+    const auto* After = static_cast<const uint8*>(Target->Map());
+    ASSERT_NE(After, nullptr);
+    for (uint32 I = 0; I < 32; ++I) EXPECT_EQ(After[I], I >= 12 && I < 20 ? 0x5a : 0);
+    Target->Unmap();
+    Fence->Reset();
+    ASSERT_TRUE(Device->Submit(Commands.get(), Fence.get()));
+    ASSERT_TRUE(Fence->Wait());
+    EXPECT_EQ(Device->GetValidationErrorCount(), 0u);
+}
+
+TEST(GlesRHITests, TextureUploadReadbackAndMipLevels) {
+    FContext Context;
+    ASSERT_TRUE(Context.Initialize());
+    auto Device = CreateGlesRHIDevice();
+    ASSERT_NE(Device, nullptr);
+    TArray<uint8> Pixels;
+    GenerateCheckerRGBA8(16, Pixels);
+    auto Source = Device->CreateBuffer({1024, EBufferUsage::TransferSrc, true, "Upload"});
+    auto Target = Device->CreateBuffer({1024, EBufferUsage::TransferDst, true, "Readback"});
+    auto Texture = Device->CreateTexture(
+        {32, 32, 2, EPixelFormat::R8G8B8A8_UNORM,
+         ETextureUsage::Sampled | ETextureUsage::TransferSrc | ETextureUsage::TransferDst,
+         "MipTexture"});
+    ASSERT_NE(Source, nullptr);
+    ASSERT_NE(Target, nullptr);
+    ASSERT_NE(Texture, nullptr);
+    ASSERT_TRUE(Source->Update(Pixels.GetData(), 1024));
+    auto Commands = Device->CreateCommandList();
+    auto Fence = Device->CreateFence();
+    ASSERT_TRUE(Commands->Begin());
+    Commands->CopyBufferToTexture(Source.get(), Texture.get(), 1);
+    Commands->CopyTextureToBuffer(Texture.get(), Target.get(), 1);
+    ASSERT_TRUE(Commands->End());
+    ASSERT_TRUE(Device->Submit(Commands.get(), Fence.get()));
+    ASSERT_TRUE(Fence->Wait());
+    const void* Data = Target->Map();
+    ASSERT_NE(Data, nullptr);
+    EXPECT_EQ(std::memcmp(Data, Pixels.GetData(), 1024), 0);
+    Target->Unmap();
+    EXPECT_EQ(Device->GetValidationErrorCount(), 0u);
+}
+
+TEST(GlesRHITests, SharedCubeMatchesVulkanAtFixedTimesAndAspectRatios) {
+    FContext Context;
+    ASSERT_TRUE(Context.Initialize());
+    auto Gles = CreateGlesRHIDevice();
+    ASSERT_NE(Gles, nullptr);
+    FVulkanRHICreateInfo Info;
+    Info.bEnableValidation = true;
+    Info.bRequireSurfaceSupport = false;
+    auto Vulkan = CreateVulkanRHIDevice(Info);
+    ASSERT_NE(Vulkan, nullptr);
+    for (const auto& Extent : {std::pair<uint32, uint32>{96, 64}, {64, 96}}) {
+        for (float Time : {0.0f, 0.75f, 2.0f}) {
+            SCOPED_TRACE(::testing::Message()
+                         << Extent.first << "x" << Extent.second << " time=" << Time);
+            std::vector<uint8> GlesImage, VulkanImage;
+            ASSERT_TRUE(RenderCube(*Gles, Extent.first, Extent.second, Time, GlesImage));
+            ASSERT_TRUE(RenderCube(*Vulkan, Extent.first, Extent.second, Time, VulkanImage));
+            ASSERT_EQ(GlesImage.size(), VulkanImage.size());
+            uint64 TotalError = 0;
+            size_t Outliers = 0, ForegroundGles = 0, ForegroundVulkan = 0;
+            for (size_t I = 0; I < GlesImage.size(); I += 4) {
+                int MaxError = 0;
+                for (size_t C = 0; C < 3; ++C) {
+                    const int Error =
+                        std::abs(static_cast<int>(GlesImage[I + C]) - VulkanImage[I + C]);
+                    TotalError += Error;
+                    MaxError = std::max(MaxError, Error);
+                }
+                Outliers += MaxError > 16;
+                ForegroundGles += std::memcmp(GlesImage.data() + I, GlesImage.data(), 3) != 0;
+                ForegroundVulkan += std::memcmp(VulkanImage.data() + I, VulkanImage.data(), 3) != 0;
+                EXPECT_EQ(GlesImage[I + 3], 255);
+                EXPECT_EQ(VulkanImage[I + 3], 255);
+            }
+            const double PixelCount = static_cast<double>(GlesImage.size() / 4);
+            // Allow subpixel edge/driver precision differences, while detecting binding, UV, depth
+            // and orientation errors.
+            EXPECT_LE(static_cast<double>(TotalError) / (PixelCount * 3), 2.0);
+            EXPECT_LE(static_cast<double>(Outliers) / PixelCount, 0.01);
+            EXPECT_GT(ForegroundGles / PixelCount, 0.05);
+            EXPECT_GT(ForegroundVulkan / PixelCount, 0.05);
+        }
+    }
+    EXPECT_EQ(Gles->GetValidationErrorCount(), 0u);
+    EXPECT_EQ(Vulkan->GetValidationErrorCount(), 0u);
+}
+
+TEST(GlesRHITests, SwapchainPresentsAndRecoversReplacementSurface) {
+    FContext Context;
+    ASSERT_TRUE(Context.Initialize());
+    auto Device = CreateGlesRHIDevice();
+    ASSERT_NE(Device, nullptr);
+    auto Swapchain = Device->CreateSwapchain({nullptr, 96, 64, false, 2});
+    ASSERT_NE(Swapchain, nullptr);
+    FLitCubeRenderer Cube;
+    ASSERT_TRUE(Cube.Initialize(*Device, Swapchain->GetFormat()));
+    auto Commands = Device->CreateCommandList();
+    for (int Cycle = 0; Cycle < 20; ++Cycle) {
+        uint32 Index = 100;
+        ASSERT_EQ(Swapchain->AcquireNextImage(Index), ERHISwapchainStatus::Ok);
+        EXPECT_EQ(Index, 0u);
+        ASSERT_TRUE(Commands->Begin());
+        ASSERT_TRUE(Cube.RenderFrame(*Device, *Commands, Swapchain->GetImage(Index),
+                                     EResourceState::Undefined, EResourceState::Present, 96, 64, 96,
+                                     64, ERHISurfaceTransform::Identity, Cycle * 0.1f, 0, false));
+        ASSERT_TRUE(Commands->End());
+        ASSERT_TRUE(Device->SubmitToSwapchain(Commands.get(), Swapchain.get(), Index));
+        ASSERT_EQ(Swapchain->Present(Index), ERHISwapchainStatus::Ok);
+        Device->WaitIdle();
+        const EGLint Size[] = {EGL_WIDTH, 96, EGL_HEIGHT, 64, EGL_NONE};
+        const EGLSurface Replacement =
+            eglCreatePbufferSurface(Context.Display, Context.Config, Size);
+        ASSERT_NE(Replacement, EGL_NO_SURFACE);
+        ASSERT_TRUE(eglMakeCurrent(Context.Display, Replacement, Replacement, Context.Context));
+        ASSERT_TRUE(eglDestroySurface(Context.Display, Context.Surface));
+        Context.Surface = Replacement;
+        EXPECT_EQ(Swapchain->AcquireNextImage(Index), ERHISwapchainStatus::SurfaceLost);
+        ASSERT_TRUE(Swapchain->RecoverSurface(nullptr, 96, 64));
+    }
+    Device->WaitIdle();
+    Cube.Shutdown();
+    EXPECT_EQ(Device->GetValidationErrorCount(), 0u);
+}
+
+TEST(GlesRHITests, RejectsBadShadersLayoutsForeignResourcesAndUnbalancedCommands) {
+    FContext Context;
+    ASSERT_TRUE(Context.Initialize());
+    auto Device = CreateGlesRHIDevice();
+    auto Other = CreateGlesRHIDevice();
+    ASSERT_NE(Device, nullptr);
+    ASSERT_NE(Other, nullptr);
+    FShaderDesc Bad;
+    Bad.GlesSource = "#version 320 es\n#error invalid shader\n";
+    EXPECT_EQ(Device->CreateShader(Bad), nullptr);
+    EXPECT_GT(Device->GetValidationErrorCount(), 0u);
+    FRHIDescriptorSetLayoutDesc Layout;
+    Layout.Bindings.Add({0, EDescriptorType::UniformBuffer, EShaderStageFlags::Vertex, 1});
+    Layout.Bindings.Add({0, EDescriptorType::UniformBuffer, EShaderStageFlags::Vertex, 1});
+    EXPECT_EQ(Device->CreateDescriptorSetLayout(Layout), nullptr);
+    auto Foreign = Other->CreateBuffer({16, EBufferUsage::TransferSrc, true, "Foreign"});
+    auto Target = Device->CreateBuffer({16, EBufferUsage::TransferDst, true, "Target"});
+    auto Commands = Device->CreateCommandList();
+    ASSERT_TRUE(Commands->Begin());
+    Commands->CopyBuffer(Foreign.get(), Target.get(), 16);
+    ASSERT_TRUE(Commands->End());
+    EXPECT_FALSE(Device->Submit(Commands.get()));
+    ASSERT_TRUE(Commands->Begin());
+    Commands->EndRenderPass();
+    EXPECT_FALSE(Commands->End());
+    EXPECT_EQ(Device->CreateTexture(
+                  {0, 16, 1, EPixelFormat::R8G8B8A8_UNORM, ETextureUsage::Sampled, "Zero"}),
+              nullptr);
+    EXPECT_EQ(Device->CreateBuffer({0, EBufferUsage::Uniform, true, "Zero"}), nullptr);
+}

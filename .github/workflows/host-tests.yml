@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install Vulkan and shader compiler build dependencies
-        run: sudo apt-get update -qq && sudo apt-get install -y libvulkan-dev glslang-tools spirv-cross libxcb1-dev
+        run: sudo apt-get update -qq && sudo apt-get install -y libvulkan-dev libegl1-mesa-dev libgles2-mesa-dev glslang-tools spirv-cross libxcb1-dev
       - name: Configure instrumented host tests
         run: cmake -S Engine -B build-asan -DCMAKE_BUILD_TYPE=Debug -DLSG_ENABLE_ASAN=ON -DLSG_BUILD_BENCHMARKS=OFF
       - name: Build instrumented host tests

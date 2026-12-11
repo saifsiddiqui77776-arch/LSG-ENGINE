@@ -36,13 +36,25 @@ struct FSamplerDesc {
     LString DebugName;
 };
 
-/** Descriptor for creating a compiled SPIR-V shader module. */
+/** Reflected resource name used to map explicit RHI slots to GLES program bindings. */
+struct FRHIShaderResourceBinding {
+    const char* Name = nullptr;
+    uint32 Set = 0;
+    uint32 Binding = 0;
+    EDescriptorType Type = EDescriptorType::UniformBuffer;
+};
+
+/** Backend shader payloads generated from the same source. Pointers need only survive creation. */
 struct FShaderDesc {
     EShaderStage Stage = EShaderStage::Vertex;
     const uint32* SpirvWords = nullptr;
     uint32 WordCount = 0;
     const char* EntryPoint = "main";
     LString DebugName;
+    const char* GlesSource = nullptr;
+    const FRHIShaderResourceBinding* ResourceBindings = nullptr;
+    uint32 ResourceBindingCount = 0;
+    const char* GlesPushConstantBlock = nullptr;
 };
 
 /** One descriptor slot inside a descriptor set layout. */

@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "LitCubeShadersSpirv.h"
+#include "LitCubeShadersGles.h"
 #include "Logging.h"
 #include "Math/MathUtils.h"
 #include "Math/Quat.h"
@@ -323,6 +324,10 @@ bool FLitCubeRenderer::Initialize(IRHIDevice& Device, EPixelFormat ColorFormat,
     VertDesc.SpirvWords = kLitCubeVertSpirv;
     VertDesc.WordCount = static_cast<uint32>(sizeof(kLitCubeVertSpirv) / sizeof(uint32));
     VertDesc.DebugName = "LitCube.vert";
+    VertDesc.GlesSource = kLitCubeVertGlesSource;
+    VertDesc.ResourceBindings = kLitCubeVertGlesBindings;
+    VertDesc.ResourceBindingCount = kLitCubeVertGlesBindingCount;
+    VertDesc.GlesPushConstantBlock = kLitCubeVertGlesPushBlock;
     VertexShader = Device.CreateShader(VertDesc);
 
     FShaderDesc FragDesc;
@@ -330,6 +335,10 @@ bool FLitCubeRenderer::Initialize(IRHIDevice& Device, EPixelFormat ColorFormat,
     FragDesc.SpirvWords = kLitCubeFragSpirv;
     FragDesc.WordCount = static_cast<uint32>(sizeof(kLitCubeFragSpirv) / sizeof(uint32));
     FragDesc.DebugName = "LitCube.frag";
+    FragDesc.GlesSource = kLitCubeFragGlesSource;
+    FragDesc.ResourceBindings = kLitCubeFragGlesBindings;
+    FragDesc.ResourceBindingCount = kLitCubeFragGlesBindingCount;
+    FragDesc.GlesPushConstantBlock = kLitCubeFragGlesPushBlock;
     FragmentShader = Device.CreateShader(FragDesc);
 
     FRHIDescriptorSetLayoutDesc LayoutDesc;
