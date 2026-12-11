@@ -92,10 +92,21 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
             Gravity.TOP))
         if (BuildConfig.DEBUG) {
             val switch = Button(this).apply {
-                text = if (useGlesDiagnostics()) "CUBE" else "INPUT"
-                contentDescription = "Switch cube and input diagnostics"
+                // The label names the screen the next tap opens:
+                // Vulkan cube -> GLES cube -> input diagnostics -> Vulkan cube.
+                text = when {
+                    useGlesCube() -> "INPUT"
+                    useGlesDiagnostics() -> "CUBE"
+                    else -> "GLES"
+                }
+                contentDescription = "Switch Vulkan cube, GLES cube and input diagnostics"
                 setOnClickListener {
-                    intent.putExtra("lsg.renderer", if (useGlesDiagnostics()) "vulkan" else "gles")
+                    val next = when {
+                        useGlesCube() -> "gles"
+                        useGlesDiagnostics() -> "vulkan"
+                        else -> "gles-cube"
+                    }
+                    intent.putExtra("lsg.renderer", next)
                     recreate()
                 }
             }
