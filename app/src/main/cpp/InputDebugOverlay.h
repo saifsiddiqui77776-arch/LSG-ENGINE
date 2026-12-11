@@ -16,6 +16,7 @@ class FInputDebugOverlay {
     FInputDebugOverlay& operator=(const FInputDebugOverlay&) = delete;
 
     bool Begin(const FPlatformWindow& Window);
+    void SetClip(int X, int Y, int Width, int Height);
     void Rect(int X, int Y, int Width, int Height, float R, float G, float B);
     void Text(const char* String, int X, int Y, int Scale);
     void End();
@@ -34,6 +35,7 @@ class FInputDebugOverlay {
     int Width = 0;
     int Height = 0;
     int RightEdge = 0;
+    float ClipLeft = 0, ClipTop = 0, ClipRight = 0, ClipBottom = 0;
     bool bFailed = false;
     std::vector<FVertex> Vertices;
 

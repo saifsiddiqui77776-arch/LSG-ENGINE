@@ -12,6 +12,8 @@ if(NOT LSG_BUILD_CORE_ONLY)
   target_sources(LSGCoreTests PRIVATE PlatformInputTests.cpp DeviceInputTests.cpp
     InputDiagnosticLayoutTests.cpp CrashReportTests.cpp RHITests.cpp VulkanRHITests.cpp)
   target_sources(LSGCoreTests PRIVATE RuntimeShaderTests.cpp)
+  target_sources(LSGCoreTests PRIVATE SlateTests.cpp)
+  target_link_libraries(LSGCoreTests PRIVATE LSGSlate)
   if(UNIX AND NOT ANDROID)
     find_library(LSG_XCB_LIBRARY xcb REQUIRED)
     target_sources(LSGCoreTests PRIVATE VulkanSwapchainTests.cpp)

@@ -22,6 +22,7 @@
 #include "LiveShaderReload.h"
 #include "Files/PlatformFile.h"
 #include "ShaderAcceptance.h"
+#include "SlateGalleryRenderer.h"
 
 extern "C" {
 #include <game-activity/native_app_glue/android_native_app_glue.c>
@@ -51,6 +52,7 @@ struct Engine {
     LString internalDataPath;
     ERenderMode renderMode = ERenderMode::None;
     bool bGlesDiagnostics = false;
+    std::unique_ptr<FSlateGalleryRenderer> gallery;
     bool bForceGlesCube = false;
     bool bShaderAcceptance = false;
     bool bFailVulkan = false;
@@ -75,6 +77,7 @@ struct Engine {
 void termEgl(Engine& e) {
     e.capturedRevision = UINT64_MAX;
     e.input.Cancel();
+    if (e.gallery) e.gallery->Cancel();
     e.window.Detach();
     e.overlay.Release();
     if (e.glesDevice) e.glesDevice->WaitIdle();
@@ -288,7 +291,8 @@ void renderFrame(Engine& e, android_app* app) {
                  0.60f + 0.20f * std::sin(t * 0.5f), 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    e.input.Draw(e.window, e.fps, e.overlay);
+    if (e.gallery) e.gallery->Draw(e.window, e.fps, e.overlay, app);
+    else e.input.Draw(e.window, e.fps, e.overlay);
 
     if (!eglSwapBuffers(e.display, e.surface)) {
         LSG_LOGE("EGL swap failed: 0x%x", eglGetError());
@@ -370,6 +374,7 @@ void handleCmd(android_app* app, int32_t cmd) {
             }
             break;
         case APP_CMD_PAUSE:
+            if (e->gallery) e->gallery->Cancel();
             e->window.bResumed = false;
             e->input.Cancel();
             LSG_LOGI("APP_CMD_PAUSE: activity=%p resumed=0 focused=%d", app->activity,
@@ -387,6 +392,7 @@ void handleCmd(android_app* app, int32_t cmd) {
                      e->window.bResumed ? 1 : 0);
             break;
         case APP_CMD_LOST_FOCUS:
+            if (e->gallery) e->gallery->Cancel();
             e->window.bFocused = false;
             e->input.Cancel();
             LSG_LOGI("APP_CMD_LOST_FOCUS: activity=%p resumed=%d focused=0", app->activity,
@@ -417,6 +423,9 @@ extern "C" void android_main(android_app* app) {
         const jmethodID Method = Env->GetMethodID(ActivityClass, "useGlesDiagnostics", "()Z");
         if (Method != nullptr)
             engine.bGlesDiagnostics = Env->CallBooleanMethod(app->activity->javaGameActivity, Method) == JNI_TRUE;
+        const auto GalleryMethod = Env->GetMethodID(ActivityClass, "useSlateGallery", "()Z");
+        if (GalleryMethod && Env->CallBooleanMethod(app->activity->javaGameActivity, GalleryMethod) == JNI_TRUE)
+            engine.gallery = std::make_unique<FSlateGalleryRenderer>();
         const jmethodID CubeMethod = Env->GetMethodID(ActivityClass, "useGlesCube", "()Z");
         if (CubeMethod != nullptr)
             engine.bForceGlesCube = Env->CallBooleanMethod(app->activity->javaGameActivity, CubeMethod) == JNI_TRUE;
@@ -464,11 +473,14 @@ extern "C" void android_main(android_app* app) {
         const bool active =
             hasActiveRenderSurface(engine) && engine.window.bResumed && engine.window.bFocused;
         auto deviceBatch = DrainAndroidDeviceEvents();
-        if (deviceBatch.bOverflow) engine.input.Cancel();
+        if (deviceBatch.bOverflow) { engine.input.Cancel(); if (engine.gallery) engine.gallery->Cancel(); }
         for (const auto& event : deviceBatch.Events) {
             if (active || event.Kind == EInputKind::Memory || event.Kind == EInputKind::Thermal ||
                 event.Kind == EInputKind::Device)
+            {
                 engine.input.ProcessDevice(event);
+                if (engine.gallery && active) engine.gallery->Device(event);
+            }
         }
         for (const auto& storage : DrainAndroidStorageEvents()) {
             LSG_LOGI("Storage id=%d kind=%d ok=%d bytes=%lld name=%s path=%s uri=%s error=%s",
@@ -481,8 +493,10 @@ extern "C" void android_main(android_app* app) {
         android_input_buffer* ib = android_app_swap_input_buffers(app);
         if (ib != nullptr) {
             if (active && !app->destroyRequested)
-                for (std::uint64_t i = 0; i < ib->motionEventsCount; ++i)
+                for (std::uint64_t i = 0; i < ib->motionEventsCount; ++i) {
                     engine.input.Process(ib->motionEvents[i], engine.window);
+                    if (engine.gallery) engine.gallery->Motion(ib->motionEvents[i], engine.window);
+                }
             android_app_clear_motion_events(ib);
             android_app_clear_key_events(ib);
         }

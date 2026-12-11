@@ -9,9 +9,6 @@ import android.hardware.input.InputManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
-import android.text.Editable
-import android.text.InputFilter
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -37,7 +34,24 @@ import java.io.File
 class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     /** Read once by the native loop; also used to keep Phase 5 device tests on their GLES overlay. */
     @androidx.annotation.Keep
-    fun useGlesDiagnostics(): Boolean = intent.getStringExtra("lsg.renderer") == "gles"
+    fun useGlesDiagnostics(): Boolean = intent.getStringExtra("lsg.renderer") == "gles" || useSlateGallery()
+
+    @androidx.annotation.Keep
+    fun useSlateGallery(): Boolean = intent.getStringExtra("lsg.renderer") == "gallery"
+
+    @androidx.annotation.Keep
+    external fun nativeGallerySnapshot(): String
+
+    /** The platform editable is an IME bridge; native widgets keep the UI state. */
+    @androidx.annotation.Keep
+    fun beginSlateTextInput(bytes: ByteArray) {
+        runOnUiThread {
+            if (!useSlateGallery() || isFinishing || isDestroyed) return@runOnUiThread
+            textEditor.setText(bytes.toString(Charsets.UTF_8))
+            textEditor.setSelection(textEditor.length())
+            service(0)
+        }
+    }
 
     @androidx.annotation.Keep
     fun useGlesCube(): Boolean = intent.getStringExtra("lsg.renderer") == "gles-cube"
@@ -139,20 +153,18 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
         JavaCrashHandler.reportPrevious(filesDir)
         storage = StorageBridge(this) { result -> deliverStorageResult(result) }
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        textEditor = InputDiagnosticEditText(this).apply {
-            onSnapshot = { publishText() }
+        textEditor = InputDiagnosticEditText(this)
+        textEditor.configureEditor(useSlateGallery(), { publishText() }, {
+            publishText()
+            emit(0, code = KeyEvent.KEYCODE_ENTER, value = 1f)
+            hideEditor()
+        })
+        textEditor.apply {
             // Android's real editable/InputConnection preserves composing spans,
             // selection, surrounding-text deletion and hardware Unicode input.
-            setSingleLine(false)
-            filters = arrayOf(InputFilter.LengthFilter(4096))
             setTextColor(android.graphics.Color.WHITE)
             setBackgroundColor(0xee242424.toInt())
             visibility = View.GONE
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                override fun afterTextChanged(s: Editable?) { publishText() }
-            })
         }
         addContentView(textEditor, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, (64 * resources.displayMetrics.density).toInt(),
@@ -199,6 +211,17 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
             addContentView(switch, FrameLayout.LayoutParams(
                 (88 * resources.displayMetrics.density).toInt(),
                 (40 * resources.displayMetrics.density).toInt(), Gravity.TOP or Gravity.END))
+            val galleryButton = Button(this).apply {
+                text = if (useSlateGallery()) "CUBE" else "GALLERY"
+                contentDescription = "Open widget gallery"
+                setOnClickListener {
+                    intent.putExtra("lsg.renderer", if (useSlateGallery()) "vulkan" else "gallery")
+                    recreate()
+                }
+            }
+            addContentView(galleryButton, FrameLayout.LayoutParams(
+                (108 * resources.displayMetrics.density).toInt(),
+                (40 * resources.displayMetrics.density).toInt(), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         }
         window.decorView.viewTreeObserver.addOnGlobalLayoutListener {
             updateEditorLayout()
@@ -353,7 +376,7 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         // Temporary native diagnostic footer, five equal cells. Respect system
         // gesture/cutout insets; no Android UI toolkit is used for engine UI.
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+        if (!useSlateGallery() && event.actionMasked == MotionEvent.ACTION_DOWN) {
             val insets = stableInsets()
                 .getInsets(WindowInsetsCompat.Type.systemBars() or
                     WindowInsetsCompat.Type.displayCutout() or
@@ -377,7 +400,8 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
-            event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
+             event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
+        if (useSlateGallery() && textEditor.hasFocus()) return textEditor.dispatchKeyEvent(event)
         emit(if (event.isFromSource(InputDevice.SOURCE_GAMEPAD)) 1 else 0, event.deviceId,
             event.keyCode, if (event.action == KeyEvent.ACTION_UP) 0f else 1f,
             event.metaState.toFloat(), event.repeatCount.toFloat())

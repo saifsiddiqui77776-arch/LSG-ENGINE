@@ -69,4 +69,32 @@ class InputDiagnosticEditTextTest {
         editor.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
         assertEquals("A", editor.text.toString())
     }
+
+    @Test fun singleLineSetupDoesNotPublishBeforeOwnerAssignment() {
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        try {
+            lateinit var editor: InputDiagnosticEditText
+            var snapshot = ""
+            editor = InputDiagnosticEditText(controller.get()).apply {
+                configureEditor(true, { snapshot = editor.text.toString() }, {})
+            }
+            assertEquals("configuration must not publish half-constructed owner", "", snapshot)
+            controller.get().setContentView(editor)
+            editor.setText("PHASE 8")
+            assertEquals("PHASE 8", snapshot)
+            val info = EditorInfo()
+            assertNotNull(editor.onCreateInputConnection(info))
+            assertEquals(EditorInfo.IME_ACTION_DONE, info.imeOptions and EditorInfo.IME_MASK_ACTION)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test fun singleLineImeActionCommitsCurrentSnapshot() = withEditor { editor ->
+        var committed = ""
+        editor.configureEditor(true, {}, { committed = editor.text.toString() })
+        editor.setText("हिन्दी😀")
+        editor.onEditorAction(EditorInfo.IME_ACTION_DONE)
+        assertEquals("हिन्दी😀", committed)
+    }
 }

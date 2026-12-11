@@ -1,6 +1,9 @@
 package com.lsg.engine
 
 import android.content.Context
+import android.text.Editable
+import android.text.InputFilter
+import android.text.TextWatcher
 import android.util.Log
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
@@ -11,6 +14,22 @@ import android.widget.EditText
 /** Keeps IME edits on Android's Unicode-aware Editable/InputConnection path. */
 class InputDiagnosticEditText(context: Context) : EditText(context) {
     var onSnapshot: () -> Unit = {}
+
+    /** Configure transformations before observing text: setSingleLine can call setText. */
+    fun configureEditor(singleLine: Boolean, snapshot: () -> Unit, committed: () -> Unit) {
+        setSingleLine(singleLine)
+        filters = arrayOf(InputFilter.LengthFilter(4096))
+        if (singleLine) {
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            setOnEditorActionListener { _, _, _ -> committed(); true }
+        }
+        onSnapshot = snapshot
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) { snapshot() }
+        })
+    }
 
     override fun onSelectionChanged(selStart: Int, selEnd: Int) {
         super.onSelectionChanged(selStart, selEnd)

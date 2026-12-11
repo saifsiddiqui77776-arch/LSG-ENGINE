@@ -6,6 +6,10 @@
 
 ## ABHI KAHAN HO
 
+- UI ki gallery aur phone ke tests jod diye hain.
+- UI ke computer wale tests pass hain.
+- Phone par gallery khulne ki galti mili, use theek kar diya hai.
+- Naye app ki phone par jaanch baaki hai.
 - Phase 7 ka cube phone par sahi chal raha hai.
 - Shader ki zaroori license soochna app mein jod di hai.
 - Phone par shader badalna aur dono tasveeron ka milaan pass hai.
@@ -28,6 +32,7 @@
 
 ## 🟡 KAAM BAAKI
 
+- Phase 8 — UI ki buniyad aur gallery ki jaanch chal rahi hai.
 - Speed — memory aur async file read dheeme hain, baad me theek karna.
 - Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
 
@@ -37,7 +42,6 @@
 
 ## ⬜ ABHI SHURU NAHI HUA
 
-- Phase 8 — UI ki buniyad
 - Phase 9 — UI ka look aur text
 - Phase 10 — Tabs aur windows
 - Phase 11 — Editor ka main frame
