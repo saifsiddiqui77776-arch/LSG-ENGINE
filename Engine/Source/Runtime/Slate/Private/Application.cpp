@@ -21,6 +21,7 @@ void TickTree(const FWidget& Widget, double Delta) {
     if (Widget->GetVisibility() == EVisibility::Collapsed) return;
     for (const auto& Child : Widget->GetChildren()) TickTree(Child, Delta);
 }
+void InvalidateTree(const FWidget& Widget) { Widget->Invalidate(); for (const auto& Child : Widget->GetChildren()) InvalidateTree(Child); }
 void Focusables(const FWidget& Widget, std::vector<FWidget>& Out) {
     if (!Widget->IsEnabled() || Widget->GetVisibility() != EVisibility::Visible) return;
     if (Widget->IsFocusable()) Out.push_back(Widget);
@@ -48,6 +49,7 @@ bool FSlateApplication::IsInteractive(const FWidget& Widget) const {
 void FSlateApplication::Frame(FVector2 Size, double Delta, FDrawList& Out) {
     Out.clear(); if (!Root) return;
     Root->CheckThread();
+    if (StyleRevision != FSlateStyleSet::Get().GetRevision()) { InvalidateTree(Root); StyleRevision = FSlateStyleSet::Get().GetRevision(); }
     if (auto C = Capture.lock(); C && !IsInteractive(C)) CancelInput();
     if (auto F = Focus.lock(); F && !IsInteractive(F)) SetFocus({});
     TickTree(Root, std::isfinite(Delta) && Delta >= 0 ? Delta : 0);

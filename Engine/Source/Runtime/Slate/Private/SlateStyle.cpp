@@ -23,7 +23,7 @@ bool FSlateStyleSet::LoadJson(const std::string& Text) {
     for (const auto* Name : {"fontSize", "radius", "separator"}) if (!Json.contains(Name) || !Json[Name].is_number()) return false;
     const float Font = Json["fontSize"].get<float>(), R = Json["radius"].get<float>(), S = Json["separator"].get<float>();
     if (!std::isfinite(Font) || Font < 8 || Font > 32 || !std::isfinite(R) || R < 0 || R > 16 || !std::isfinite(S) || S < 0 || S > 4) return false;
-    Colors = std::move(New); FontSize = Font; Radius = R; Separator = S; return true;
+    Colors = std::move(New); FontSize = Font; Radius = R; Separator = S; ++Revision; return true;
 }
 FColor FSlateStyleSet::Color(const std::string& Name) const { const auto It = Colors.find(Name); return It == Colors.end() ? FColor{} : It->second; }
 FColor FSlateStyleSet::Button(ESlateState State) const {

@@ -17,8 +17,9 @@ TEST(SlateText, LatinKerningAndLigaturesUseShapedMetrics) {
     FSlateText Text; Fonts(Text);
     const float Separate = Text.Shape("A").Size.X + Text.Shape("V").Size.X;
     EXPECT_LT(Text.Shape("AV").Size.X, Separate);
-    const auto Ligature = Text.Shape("office");
-    EXPECT_LT(Ligature.Glyphs.size(), 6u); EXPECT_FALSE(Ligature.bMissingGlyphs);
+    // Inter intentionally has no fi/ffi ligatures; Noto Arabic has required lam-alef.
+    const auto Ligature = Text.Shape("لا");
+    EXPECT_LT(Ligature.Glyphs.size(), 2u); EXPECT_FALSE(Ligature.bMissingGlyphs);
     EXPECT_GT(Ligature.Size.X, 10);
 }
 TEST(SlateText, ChineseArabicAndIndicFallbackHaveNoMissingGlyphs) {

@@ -20,6 +20,7 @@ void FSlateBatcher::Quad(const FDrawElement& E, FRect B, FRect UV, int Texture, 
 }
 FSlateBatchData FSlateBatcher::Build(const FDrawList& Draw, FSlateText& Text, float Scale, FVector2 Offset) {
     Data = {};
+    if (Text.IsAtlasFull()) Text.ResetAtlas();
     if (!std::isfinite(Scale) || Scale <= 0) return {};
     for (const auto& E : Draw) {
         if (!std::isfinite(E.Bounds.X) || !std::isfinite(E.Bounds.Y) || !std::isfinite(E.Bounds.W) || !std::isfinite(E.Bounds.H) || !std::isfinite(E.Rotation)) continue;

@@ -3,6 +3,7 @@
 #include "Assert.h"
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include FT_MODULE_H
 #include <hb-ft.h>
 #include <SheenBidi/SheenBidi.h>
 
@@ -49,14 +50,19 @@ struct FSlateText::FImpl {
     std::unordered_map<std::uint64_t, FAtlasGlyph> Glyphs;
     std::vector<FAtlasPage> Pages;
     unsigned X = 1, Y = 1, RowHeight = 0;
+    std::uint64_t AtlasRevision = 0;
+    bool bAtlasFull = false;
     void Check() const { check(Thread == std::this_thread::get_id()); }
     ~FImpl() { Fonts.clear(); if (Library) FT_Done_FreeType(Library); }
 };
-FSlateText::FSlateText() : Impl(std::make_unique<FImpl>()) { FT_Init_FreeType(&Impl->Library); }
+FSlateText::FSlateText() : Impl(std::make_unique<FImpl>()) {
+    if (!FT_Init_FreeType(&Impl->Library)) { unsigned Value = Spread; FT_Property_Set(Impl->Library, "sdf", "spread", &Value); }
+}
 FSlateText::~FSlateText() { Impl->Check(); if (ActiveText == this) ActiveText = nullptr; }
 FSlateText* FSlateText::Get() { return ActiveText; }
 void FSlateText::Set(FSlateText* Text) { if (Text) Text->Impl->Check(); ActiveText = Text; }
 std::size_t FSlateText::GetFontCount() const { Impl->Check(); return Impl->Fonts.size(); }
+bool FSlateText::IsAtlasFull() const { Impl->Check(); return Impl->bAtlasFull; }
 bool FSlateText::LoadFont(const std::string& Path) {
     std::ifstream Stream(Path, std::ios::binary | std::ios::ate);
     if (!Stream || Stream.tellg() <= 0 || Stream.tellg() > 32 * 1024 * 1024) return false;
@@ -159,7 +165,7 @@ FAtlasGlyph FSlateText::GetGlyph(std::uint32_t Face, std::uint32_t Glyph) {
     if (!W || !H || W + 2 >= AtlasSize || H + 2 >= AtlasSize) return Result;
     if (Impl->X + W + 1 >= AtlasSize) { Impl->X = 1; Impl->Y += Impl->RowHeight + 1; Impl->RowHeight = 0; }
     if (Impl->Pages.empty() || Impl->Y + H + 1 >= AtlasSize) {
-        if (Impl->Pages.size() == MaxPages) return Result;
+        if (Impl->Pages.size() == MaxPages) { Impl->bAtlasFull = true; return Result; }
         Impl->Pages.push_back({std::vector<std::uint8_t>(AtlasSize * AtlasSize * 4, 0), 0});
         Impl->X = Impl->Y = 1; Impl->RowHeight = 0;
     }
@@ -170,9 +176,9 @@ FAtlasGlyph FSlateText::GetGlyph(std::uint32_t Face, std::uint32_t Glyph) {
         Page.Pixels[Index] = Page.Pixels[Index + 1] = Page.Pixels[Index + 2] = Row[X]; Page.Pixels[Index + 3] = 255;
     }
     Result = {{static_cast<float>(Impl->X) / AtlasSize, static_cast<float>(Impl->Y) / AtlasSize, static_cast<float>(W) / AtlasSize, static_cast<float>(H) / AtlasSize}, static_cast<float>(W), static_cast<float>(H), static_cast<float>(Font->glyph->bitmap_left), static_cast<float>(Font->glyph->bitmap_top), static_cast<std::uint32_t>(Impl->Pages.size() - 1)};
-    Impl->X += W + 1; Impl->RowHeight = std::max(Impl->RowHeight, H); ++Page.Revision;
+    Impl->X += W + 1; Impl->RowHeight = std::max(Impl->RowHeight, H); Page.Revision = ++Impl->AtlasRevision;
     Impl->Glyphs.emplace(Key, Result); return Result;
 }
 const std::vector<FAtlasPage>& FSlateText::GetPages() const { Impl->Check(); return Impl->Pages; }
-void FSlateText::ResetAtlas() { Impl->Check(); Impl->Pages.clear(); Impl->Glyphs.clear(); Impl->X = Impl->Y = 1; Impl->RowHeight = 0; }
+void FSlateText::ResetAtlas() { Impl->Check(); Impl->Pages.clear(); Impl->Glyphs.clear(); Impl->X = Impl->Y = 1; Impl->RowHeight = 0; Impl->bAtlasFull = false; }
 } // namespace LSG::Slate

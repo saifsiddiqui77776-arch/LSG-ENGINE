@@ -45,6 +45,14 @@ FWidgetGallery::FWidgetGallery() {
     Application.SetCommands(Commands);
     FToolBarBuilder Toolbar(Commands); Toolbar.AddToolBarButton("Reset"); Toolbar.AddToolBarButton("End");
     Main->AddSlot(FSlot{.Widget = Toolbar.Build()});
+    auto Settings = std::make_shared<SHorizontalBox>();
+    Settings->AddSlot(FSlot{.Widget = SNew(SButton).Text(std::string("Compact / Touch")).OnClicked([] {
+        auto& Style = FSlateStyleSet::Get(); Style.SetDensity(Style.GetDensity() == ESlateDensity::Touch ? ESlateDensity::Compact : ESlateDensity::Touch);
+    }).Build(), .Padding = FMargin(2)});
+    Settings->AddSlot(FSlot{.Widget = SNew(SButton).Text(std::string("Scale 100 / 150 / 200%")).OnClicked([] {
+        auto& Style = FSlateStyleSet::Get(); Style.SetScale(Style.GetScale() >= 2 ? 1 : Style.GetScale() + .5f);
+    }).Build(), .Padding = FMargin(2)});
+    Main->AddSlot(FSlot{.Widget = Settings});
     auto Icons = std::make_shared<SHorizontalBox>();
     for (const auto& Name : FSlateIcons::Names()) { auto Icon = std::make_shared<SImage>(); Icon->SetImage(Name, {20, 20}); Icons->AddSlot(FSlot{.Widget = Icon, .Padding = FMargin(4)}); }
     Main->AddSlot(FSlot{.Widget = Icons});

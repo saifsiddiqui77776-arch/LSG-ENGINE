@@ -40,6 +40,7 @@ public:
     FAtlasGlyph GetGlyph(std::uint32_t Face, std::uint32_t Glyph);
     const std::vector<FAtlasPage>& GetPages() const;
     std::size_t GetFontCount() const;
+    bool IsAtlasFull() const;
     /** Only call after retiring all draw lists that refer to the previous atlas. */
     void ResetAtlas();
     static FSlateText* Get();

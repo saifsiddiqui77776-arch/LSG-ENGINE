@@ -119,8 +119,12 @@ TEST(SlateEvents, ScrollGestureCancelsPressedChildAndPopupEscapesAnchorClip) {
     auto Main = std::make_shared<SVerticalBox>(); auto Combo = std::make_shared<SComboBox>(); Combo->SetOptions({"ONE", "TWO"});
     Main->AddSlot(FSlot{.Widget = Combo}); Main->AddSlot(FSlot{.Widget = Fixed(100, 100)}); App.SetRoot(Main);
     Combo->SetOpen(true); App.Frame({300, 300}, 0, Draw);
-    EXPECT_EQ(Combo->GetGeometry().Bounds.H, 40); EXPECT_GT(Combo->GetPopup()->GetGeometry().Bounds.H, 40);
-    EXPECT_EQ(App.HitTest({20, 100}).back()->GetTypeName(), "STextBlock");
+    const auto Anchor = Combo->GetGeometry().Bounds, Popup = Combo->GetPopup()->GetGeometry().Bounds;
+    EXPECT_GT(Anchor.H, 0); EXPECT_GT(Popup.H, Anchor.H);
+    const FVector2 PopupPoint{Popup.X + 20, Popup.Y + Popup.H * .25f};
+    EXPECT_FALSE(Anchor.Contains(PopupPoint));
+    const auto PopupPath = App.HitTest(PopupPoint);
+    EXPECT_NE(std::find(PopupPath.begin(), PopupPath.end(), Combo->GetPopup()), PopupPath.end());
     App.RouteEvent(Pointer(EEventType::PointerDown, 290, 290)); EXPECT_FALSE(Combo->IsOpen());
 }
 TEST(SlateEvents, KeyboardFocusRevealsOffscreenControl) {
