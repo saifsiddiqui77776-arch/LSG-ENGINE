@@ -12,6 +12,9 @@ public:
     FSlateApplication& GetApplication() { return Application; }
     std::shared_ptr<STreeView> GetTree() const { return Tree; }
     std::size_t GetClickCount() const { return ClickCount; }
+    FRect GetLanguageBounds() const {
+        return (Languages->GetVisibility() == EVisibility::Collapsed ? SmallLanguages : Languages)->GetGeometry().Bounds;
+    }
 private:
     FSlateApplication Application;
     std::shared_ptr<STreeView> Tree;

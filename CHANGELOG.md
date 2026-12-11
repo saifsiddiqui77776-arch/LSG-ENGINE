@@ -1,4 +1,5 @@
 # Changelog
+- Phase 9 visual review: enable intersecting-outline SDF handling to remove artifacts in Inter letters and set variable font weight to normal 400 (Noto Sans SC defaults to 100). Fresh images and phone retest pending.
 - Phase 9 GPU regression: qualify the Slate float-color type at the Core/RHI test boundary; rebuild verification pending.
 - Phase 9 phone fix: Mali-G57 exposes zero vertex-stage storage blocks. Move shared instancing to 64-quad uniform chunks and cover multi-chunk offsets, ordering and stencil replay with actual Vulkan/GLES pixels. Rebuild and phone retest pending.
 - Phase 9 icon review: separate 16/20/40 px atlas bands and assert every cell is disjoint and inside the atlas. Final CI and physical-phone evidence remain pending.

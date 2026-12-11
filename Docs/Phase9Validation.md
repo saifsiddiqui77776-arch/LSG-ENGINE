@@ -27,6 +27,11 @@ logs identify Mali-G57's zero vertex-stage shader-storage-block limit. The share
 renderer now uses 64-quad/10 KiB uniform blocks, splitting draws and replaying masks
 at chunk boundaries. A 130-marker masked GPU batch checks offsets/indices across
 multiple chunks. New matching CI and phone evidence are required before acceptance.
+An intermediate UBO Android smoke run presents the gallery; visual review also
+identified intersecting-outline SDF artifacts and Noto Sans SC's default weight
+100. Enable SDF overlap handling and normal weight 400 before final validation.
+Phone language pixel bands use the visible language widget's actual geometry,
+including the collapsed-header layout, instead of fixed header offsets.
 
 Intermediate implementation `98e00c2`: Android APK workflow `48878640999`
 succeeded. The regular Host GPU test passed with mean Vulkan/GLES channel error

@@ -72,6 +72,8 @@ rasterization uses a fixed 48 px em and six-pixel distance spread; pages are
 1024-square RGBA8 with padding, at most eight pages (32 MiB CPU texels).
 Reset the atlas only after retiring its previous GPU frame. Full atlases retire
 on the next batch build; revisions remain monotonic across retirement.
+Variable fonts use normal weight 400, clamped to their supported range; other
+axes keep their font defaults. SDF overlap handling supports intersecting outlines.
 
 `FSlateBatcher::Build` converts draw elements to a bounded std140 instance array,
 preserving painter order and batching adjacent compatible textures/scissors/masks.

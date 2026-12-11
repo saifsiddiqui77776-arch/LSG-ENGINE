@@ -115,6 +115,7 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
     if (!Commands->End() || !Device->Submit(Commands.get(), Fence.get()) || Swapchain->Present(Image) != ERHISwapchainStatus::Ok) { Release(); return; }
     const auto Tree = Gallery.GetTree();
     const auto B = Tree->GetGeometry().Bounds;
+    const auto Language = Gallery.GetLanguageBounds();
     const double CpuMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - Start).count();
     char Buffer[768];
     std::snprintf(Buffer, sizeof(Buffer), "{\"fps\":%d,\"rows\":%zu,\"live\":%zu,\"created\":%zu,\"first\":%zu,\"offset\":%.2f,\"cpuMs\":%.3f,\"treeX\":%.1f,\"treeY\":%.1f,\"treeW\":%.1f,\"treeH\":%.1f,\"clicks\":%zu,\"frame\":%llu,\"fonts\":%zu,\"pages\":%zu,\"quads\":%zu,\"batches\":%zu,\"errors\":%u,\"scale\":%.2f,\"touch\":%d,\"languageX\":%.1f,\"languageY\":%.1f,\"languageLine\":%.1f}",
@@ -122,7 +123,7 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
                   static_cast<double>(Tree->GetScrollOffset()), CpuMs, static_cast<double>(Left + B.X * Scale),
                   static_cast<double>(Top + B.Y * Scale), static_cast<double>(B.W * Scale), static_cast<double>(B.H * Scale), Gallery.GetClickCount(), static_cast<unsigned long long>(++FrameNumber),
                   Text.GetFontCount(), Text.GetPages().size(), Batches.Instances.size(), Batches.Batches.size(), Device->GetValidationErrorCount(), static_cast<double>(Scale),
-                  FSlateStyleSet::Get().GetDensity() == ESlateDensity::Touch ? 1 : 0, static_cast<double>(Left + 8 * Scale), static_cast<double>(Top + 26 * Scale), static_cast<double>(18 * Scale));
+                  FSlateStyleSet::Get().GetDensity() == ESlateDensity::Touch ? 1 : 0, static_cast<double>(Left + Language.X * Scale), static_cast<double>(Top + Language.Y * Scale), static_cast<double>(Language.H * Scale / 4));
     std::lock_guard Lock(SnapshotMutex); Snapshot = Buffer;
 }
 void FSlateGalleryRenderer::Motion(const GameActivityMotionEvent& E, const FPlatformWindow&) {

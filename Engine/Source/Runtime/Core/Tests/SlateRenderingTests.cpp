@@ -52,6 +52,26 @@ TEST(SlateText, AtlasCachesSdfGlyphsAndResetRetiresPages) {
     for (std::size_t I = 0; I < Text.GetPages()[0].Pixels.size(); I += 4) { const auto V = Text.GetPages()[0].Pixels[I]; Low += V > 0 && V < 128; High += V > 128; }
     EXPECT_GT(Low, 0u); EXPECT_GT(High, 0u); Text.ResetAtlas(); EXPECT_TRUE(Text.GetPages().empty());
 }
+TEST(SlateText, InterCrossbarIntersectionAndNormalWeightChineseHaveSolidCoverage) {
+    FSlateText Text; Fonts(Text);
+    const auto Latin = Text.Shape("t", 48).Glyphs.front();
+    const auto T = Text.GetGlyph(Latin.Face, Latin.Glyph);
+    const auto Sample = [&](const FAtlasGlyph& G, unsigned X, unsigned Y) {
+        const auto Size = Text.GetAtlasSize();
+        const auto Left = static_cast<unsigned>(G.UV.X * Size), Top = static_cast<unsigned>(G.UV.Y * Size);
+        return Text.GetPages()[G.Page].Pixels[((Top + Y) * Size + Left + X) * 4];
+    };
+    // Pinned Inter at 48 px: stem/crossbar intersection is (7, -25) from baseline.
+    const int X = 7 - static_cast<int>(T.Left), Y = static_cast<int>(T.Top) - 25;
+    ASSERT_GE(X, 0); ASSERT_GE(Y, 0); ASSERT_LT(X, T.Width); ASSERT_LT(Y, T.Height);
+    EXPECT_GT(Sample(T, X, Y), 128); // Overlapping contours must not cut a hole.
+    const auto Chinese = Text.Shape("中", 48).Glyphs.front();
+    const auto C = Text.GetGlyph(Chinese.Face, Chinese.Glyph);
+    unsigned Solid = 0;
+    for (unsigned Row = 0; Row < C.Height; ++Row) for (unsigned Col = 0; Col < C.Width; ++Col)
+        Solid += Sample(C, Col, Row) > 128;
+    EXPECT_GT(Solid, 350u); // Normal 400 has ~570 pixels; the font's default 100 has ~176.
+}
 TEST(SlateText, InvalidFontsMalformedUtf8AndInputBoundsAreHandled) {
     FSlateText Text; EXPECT_FALSE(Text.AddFont({1, 2, 3})); Fonts(Text);
     EXPECT_FALSE(Text.Shape(std::string("a\xffz", 3)).Glyphs.empty());

@@ -4,6 +4,7 @@
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include FT_MODULE_H
+#include FT_MULTIPLE_MASTERS_H
 #include <hb-ft.h>
 #include <SheenBidi/SheenBidi.h>
 
@@ -23,6 +24,10 @@ struct FFont {
     ~FFont() { if (Font) hb_font_destroy(Font); if (Face) FT_Done_Face(Face); }
 };
 struct FBufferDeleter { void operator()(hb_buffer_t* B) const { hb_buffer_destroy(B); } };
+struct FVariationDeleter {
+    FT_Library Library;
+    void operator()(FT_MM_Var* V) const { FT_Done_MM_Var(Library, V); }
+};
 struct FAlgorithmDeleter { void operator()(const _SBAlgorithm* A) const { SBAlgorithmRelease(A); } };
 struct FParagraphDeleter { void operator()(const _SBParagraph* P) const { SBParagraphRelease(P); } };
 struct FLineDeleter { void operator()(const _SBLine* L) const { SBLineRelease(L); } };
@@ -59,7 +64,11 @@ struct FSlateText::FImpl {
 };
 FSlateText::FSlateText(unsigned InAtlasSize, unsigned InMaxPages) : Impl(std::make_unique<FImpl>()) {
     Impl->PageSize = std::clamp(InAtlasSize, 64u, AtlasSize); Impl->PageLimit = std::clamp(InMaxPages, 1u, MaxPages);
-    if (!FT_Init_FreeType(&Impl->Library)) { unsigned Value = Spread; FT_Property_Set(Impl->Library, "sdf", "spread", &Value); }
+    if (!FT_Init_FreeType(&Impl->Library)) {
+        unsigned Value = Spread; FT_Property_Set(Impl->Library, "sdf", "spread", &Value);
+        // Variable-font outlines can contain intersecting contours (e.g. Inter t/A).
+        FT_Bool bOverlaps = 1; FT_Property_Set(Impl->Library, "sdf", "overlaps", &bOverlaps);
+    }
 }
 FSlateText::~FSlateText() { Impl->Check(); if (ActiveText == this) ActiveText = nullptr; }
 FSlateText* FSlateText::Get() { return ActiveText; }
@@ -78,8 +87,20 @@ bool FSlateText::AddFont(std::vector<std::uint8_t> Bytes) {
     Impl->Check();
     if (!Impl->Library || Bytes.empty() || Bytes.size() > 32 * 1024 * 1024 || Impl->Fonts.size() >= 16) return false;
     auto Font = std::make_unique<FFont>(); Font->Bytes = std::move(Bytes);
-    if (FT_New_Memory_Face(Impl->Library, Font->Bytes.data(), static_cast<FT_Long>(Font->Bytes.size()), 0, &Font->Face) ||
-        FT_Set_Pixel_Sizes(Font->Face, 0, RasterSize)) return false;
+    if (FT_New_Memory_Face(Impl->Library, Font->Bytes.data(), static_cast<FT_Long>(Font->Bytes.size()), 0, &Font->Face)) return false;
+    if (FT_HAS_MULTIPLE_MASTERS(Font->Face)) {
+        FT_MM_Var* Raw = nullptr;
+        if (FT_Get_MM_Var(Font->Face, &Raw)) return false;
+        std::unique_ptr<FT_MM_Var, FVariationDeleter> Axes(Raw, FVariationDeleter{Impl->Library});
+        std::vector<FT_Fixed> Coordinates;
+        for (FT_UInt I = 0; I < Axes->num_axis; ++I) {
+            const auto& Axis = Axes->axis[I];
+            Coordinates.push_back(Axis.tag == FT_MAKE_TAG('w', 'g', 'h', 't')
+                ? std::clamp<FT_Fixed>(400L * 65536, Axis.minimum, Axis.maximum) : Axis.def);
+        }
+        if (FT_Set_Var_Design_Coordinates(Font->Face, Axes->num_axis, Coordinates.data())) return false;
+    }
+    if (FT_Set_Pixel_Sizes(Font->Face, 0, RasterSize)) return false;
     Font->Font = hb_ft_font_create_referenced(Font->Face);
     hb_ft_font_set_load_flags(Font->Font, FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP);
     Impl->Fonts.push_back(std::move(Font)); Impl->Shapes.clear(); Impl->ShapeBytes = 0; return true;

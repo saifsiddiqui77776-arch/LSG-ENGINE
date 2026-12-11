@@ -8,6 +8,7 @@ The current scope is in [Phase 8 plan](Docs/Phase8Plan.md); acceptance evidence 
 in [Phase 8 validation](Docs/Phase8Validation.md). Build only on GitHub Actions.
 
 ## CONTINUE FROM
+- Phase 9 phone smoke with the UBO renderer now presents the gallery. Visual review exposed overlapping-contour SDF artifacts and Noto Sans SC's default weight 100; enable SDF overlap handling and choose normal weight 400 before shaping. Revalidate final CI/images/phone after this change.
 - Phase 9 `19d51c6` Host build exposed an ambiguous `FColor` name in the new GPU test (Core byte color versus Slate float color). Qualify the Slate type; renderer code compiled. New exact-head verification is pending.
 - Phase 9 phone blocker on `864d04e`: both workflows pass, but the exact CI APK cannot present the gallery on Mali-G57 because its vertex-stage SSBO limit is zero. Replace shared instance storage with 64-quad/10 KiB UBO chunks; add cross-chunk GPU pixel checks. Original phone failure is preserved at `/sdcard/Download/lsg-phase9-864d04e/Phase9RenderingDeviceTest.txt`. Rebuild and phone acceptance remain pending.
 - Phase 9 completion continuation: reviewed the pending icon-atlas band fix and disjoint-cell regression. Host tests for `5064d96` succeeded; the final implementation will be pushed and both workflows checked before matching APK installation and user-authorized Shizuku phone acceptance. Reference screenshots are available locally in `Docs/UI reference image/` for visual comparison only.

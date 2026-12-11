@@ -7,7 +7,7 @@
 ## ABHI KAHAN HO
 
 - Phase 9 ka look aur text ban raha hai.
-- Phone wali dikkat ka sudhaar ban gaya, jaanch baaki hai.
+- Gallery phone par dikh rahi hai, text ki safai chal rahi hai.
 - Phase 8 ko main mein jodna baaki hai.
 
 ## ✅ HO GAYA
