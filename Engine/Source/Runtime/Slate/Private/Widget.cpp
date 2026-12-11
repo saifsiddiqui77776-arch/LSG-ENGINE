@@ -67,6 +67,7 @@ void SWidget::AddText(FDrawList& Out, FRect Bounds, const std::string& Text, FCo
     (void)Color;
     Color = FSlateStyleSet::Get().Color(IsEnabled() ? "text" : "dimText");
     Out.push_back({EDrawType::Text, Bounds, Geometry.Clip, Color, Text, {}});
+    Out.back().FontSize = FSlateStyleSet::Get().GetFontSize();
 }
 void SCompoundWidget::SetContent(FWidget Value) {
     CheckThread();

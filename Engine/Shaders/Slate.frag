@@ -34,6 +34,9 @@ void main() {
         float width=max(fwidth(sdf),0.015);
         coverage*=smoothstep(0.5-width,0.5+width,sdf);
     } else if(mode<2.5) color*=texture(atlas,texCoord);
-    else coverage*=exp(-max(d+q.params.y,0.0)*max(d+q.params.y,0.0)/max(1.0,q.params.y*q.params.y));
+    else {
+        float shadowDistance=max(rounded(local,q.extra.yz*0.5,q.params.x),0.0);
+        coverage*=exp(-shadowDistance*shadowDistance/max(1.0,2.0*q.extra.x*q.extra.x));
+    }
     outColor=vec4(color.rgb,color.a*coverage);
 }

@@ -17,6 +17,7 @@ private:
     std::shared_ptr<STreeView> Tree;
     std::shared_ptr<SProgressBar> Progress;
     std::shared_ptr<STextBlock> Status;
+    FWidget Languages, SmallLanguages, IconRow, CommandBar;
     std::size_t ClickCount = 0;
     FCurveSequence Animation;
     FCurveHandle Curve;

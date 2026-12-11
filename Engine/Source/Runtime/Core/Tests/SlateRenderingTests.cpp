@@ -85,6 +85,16 @@ TEST(SlateBatcher, NineSliceSplineRotationAndRoundedMaskHaveExplicitGeometry) {
     Nine.Type = EDrawType::Rect; Nine.Rotation = .5f; Nine.RoundedClip = {0, 0, 50, 50}; Nine.ClipRadius = 8;
     Data = Batcher.Build({Nine}, Text); EXPECT_FLOAT_EQ(Data.Instances[0].Transform[1], std::sin(.5f)); EXPECT_EQ(Data.Instances[0].Params[3], 8);
 }
+TEST(SlateBatcher, ShadowsExtendBeyondShapeAndRotatedTextUsesElementPivot) {
+    FSlateText Text; Fonts(Text); FSlateBatcher Batcher;
+    FDrawElement Shadow; Shadow.Type = EDrawType::Shadow; Shadow.Bounds = {20, 20, 50, 40}; Shadow.Clip = {0, 0, 300, 300}; Shadow.BorderWidth = 4;
+    auto Data = Batcher.Build({Shadow}, Text); ASSERT_EQ(Data.Instances.size(), 1u);
+    EXPECT_LT(Data.Instances[0].Bounds[0], 20); EXPECT_GT(Data.Instances[0].Bounds[2], 50);
+    EXPECT_EQ(Data.Instances[0].Extra[1], 50);
+    FDrawElement Label = Shadow; Label.Type = EDrawType::Text; Label.Text = "AV"; Label.FontSize = 20; Label.Rotation = 1;
+    Data = Batcher.Build({Label}, Text); ASSERT_EQ(Data.Instances.size(), 2u);
+    EXPECT_NE(Data.Instances[0].Bounds[1], Data.Instances[1].Bounds[1]);
+}
 TEST(SlateIcons, OriginalVectorsRasterizeEveryRequestedSizeWithoutOverlap) {
     const auto Pixels = FSlateIcons::Rasterize(); ASSERT_EQ(Pixels.size(), FSlateIcons::AtlasSize * FSlateIcons::AtlasSize * 4);
     for (const unsigned Size : {16, 20, 40}) for (const auto& Name : FSlateIcons::Names()) {

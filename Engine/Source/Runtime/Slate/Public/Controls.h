@@ -2,6 +2,7 @@
 
 #include "Panels.h"
 #include "SlateText.h"
+#include "SlateStyle.h"
 
 namespace LSG::Slate {
 class STextBlock : public SWidget {
@@ -14,7 +15,7 @@ protected:
     std::string Current;
     bool PollAttributes() override { return RefreshText(); }
     bool RefreshText();
-    FVector2 ComputeDesiredSize() override { if (auto* Service = FSlateText::Get()) { const auto S = Service->Shape(Current).Size; return {S.X + 4, std::max(18.0f, S.Y)}; } return {static_cast<float>(Current.size()) * 8 + 8, 28}; }
+    FVector2 ComputeDesiredSize() override { if (auto* Service = FSlateText::Get()) { const auto S = Service->Shape(Current, FSlateStyleSet::Get().GetFontSize()).Size; return {S.X + 4, std::max(18.0f, S.Y)}; } return {static_cast<float>(Current.size()) * 8 + 8, 28}; }
     void OnPaint(FDrawList& Out) const override { AddText(Out, Geometry.Bounds, Current); }
 };
 class SImage : public SWidget {

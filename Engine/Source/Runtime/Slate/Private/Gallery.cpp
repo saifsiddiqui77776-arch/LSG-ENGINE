@@ -34,17 +34,19 @@ FWidgetGallery::FWidgetGallery() {
     auto Root = std::make_shared<SBorder>(); Root->SetPadding(FMargin(8)); Root->SetColor(FSlateStyleSet::Get().Color("window"));
     auto Main = std::make_shared<SVerticalBox>(); Root->SetContent(Main);
     Main->AddSlot(FSlot{.Widget = Label("LSlate · Rendering, theme & text")});
-    Main->AddSlot(FSlot{.Widget = Label("English: The quick brown fox · AV fi")});
-    Main->AddSlot(FSlot{.Widget = Label("中文：场景编辑器 · 欢迎使用")});
-    Main->AddSlot(FSlot{.Widget = Label("العربية: مرحباً بالعالم · LSG 123")});
-    Main->AddSlot(FSlot{.Widget = Label("हिन्दी: नमस्ते दुनिया")});
+    const auto LanguageSamples = [] {
+        auto Box = std::make_shared<SVerticalBox>();
+        for (const auto* Sample : {"English: The quick brown fox · AV fi", "中文：场景编辑器 · 欢迎使用", "العربية: مرحباً بالعالم · LSG 123", "हिन्दी: नमस्ते दुनिया"}) Box->AddSlot(FSlot{.Widget = Label(Sample)});
+        return Box;
+    };
+    Languages = LanguageSamples(); Main->AddSlot(FSlot{.Widget = Languages});
     Status = Label("Drag the tree · 5,000 rows"); Main->AddSlot(FSlot{.Widget = Status});
     auto Commands = std::make_shared<FUICommandList>();
     Commands->Register({"Reset", "RESET TREE", {EKey::Home, false, true, false}, [this] { Tree->SetScrollOffset(0); }, {}, {}});
     Commands->Register({"End", "LAST ROW", {EKey::End, false, true, false}, [this] { Tree->SetScrollOffset(1.0e9f); }, {}, {}});
     Application.SetCommands(Commands);
     FToolBarBuilder Toolbar(Commands); Toolbar.AddToolBarButton("Reset"); Toolbar.AddToolBarButton("End");
-    Main->AddSlot(FSlot{.Widget = Toolbar.Build()});
+    CommandBar = Toolbar.Build(); Main->AddSlot(FSlot{.Widget = CommandBar});
     auto Settings = std::make_shared<SHorizontalBox>();
     Settings->AddSlot(FSlot{.Widget = SNew(SButton).Text(std::string("Compact / Touch")).OnClicked([] {
         auto& Style = FSlateStyleSet::Get(); Style.SetDensity(Style.GetDensity() == ESlateDensity::Touch ? ESlateDensity::Compact : ESlateDensity::Touch);
@@ -56,9 +58,11 @@ FWidgetGallery::FWidgetGallery() {
     auto Icons = std::make_shared<SHorizontalBox>();
     for (const auto& Name : FSlateIcons::Names()) { auto Icon = std::make_shared<SImage>(); Icon->SetImage(Name, {20, 20}); Icons->AddSlot(FSlot{.Widget = Icon, .Padding = FMargin(4)}); }
     Main->AddSlot(FSlot{.Widget = Icons});
+    IconRow = Icons;
     auto Splitter = std::make_shared<SSplitter>(); Splitter->SetRatio(0.52f); Main->AddSlot(FSlot{.Widget = Splitter, .Fill = 1});
     auto Samples = std::make_shared<SVerticalBox>();
     auto Scroll = std::make_shared<SScrollBox>(); Scroll->SetContent(Samples); Splitter->AddSlot(FSlot{.Widget = Scroll});
+    SmallLanguages = LanguageSamples(); Samples->AddSlot(FSlot{.Widget = SmallLanguages});
     Example(Samples, "Brushes · rounded borders · gradient · shadow · rotation · spline", std::make_shared<SRenderingSamples>());
     Tree = std::make_shared<STreeView>(); Tree->SetRowHeight(32); Splitter->AddSlot(FSlot{.Widget = Tree});
     std::vector<FTreeItem> Nodes; std::vector<std::uint64_t> Roots;
@@ -125,6 +129,9 @@ FWidgetGallery::FWidgetGallery() {
     Application.SetRoot(Root);
 }
 void FWidgetGallery::Frame(FVector2 Size, double Delta, FDrawList& Out) {
+    const bool bSmall = Size.Y < 260;
+    for (const auto& W : {Languages, IconRow, CommandBar, FWidget(Status)}) W->SetVisibility(bSmall ? EVisibility::Collapsed : EVisibility::Visible);
+    SmallLanguages->SetVisibility(bSmall ? EVisibility::Visible : EVisibility::Collapsed);
     Animation.Tick(Delta); Progress->SetValue(Curve.Evaluate(Animation.GetTime())); Application.Frame(Size, Delta, Out);
 }
 } // namespace LSG::Slate

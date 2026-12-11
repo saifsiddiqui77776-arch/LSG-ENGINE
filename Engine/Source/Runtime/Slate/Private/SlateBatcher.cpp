@@ -6,6 +6,11 @@ void FSlateBatcher::Quad(const FDrawElement& E, FRect B, FRect UV, int Texture, 
     if (Data.Instances.size() >= MaxInstances || B.W <= 0 || B.H <= 0 || E.Clip.W <= 0 || E.Clip.H <= 0) return;
     const auto Rect = [Scale, Offset](FRect R) { return std::array<float, 4>{R.X * Scale + Offset.X, R.Y * Scale + Offset.Y, R.W * Scale, R.H * Scale}; };
     FSlateInstance I;
+    if (Mode == 3) {
+        const float Padding = std::max(1.0f, E.BorderWidth) * 3;
+        I.Extra = {std::max(1.0f, E.BorderWidth) * Scale, B.W * Scale, B.H * Scale, 0};
+        B = {B.X - Padding, B.Y - Padding, B.W + 2 * Padding, B.H + 2 * Padding};
+    }
     I.Bounds = Rect(B); I.UV = {UV.X, UV.Y, UV.W, UV.H};
     I.Color = {E.Color.R, E.Color.G, E.Color.B, E.Color.A};
     const auto C = E.EndColor.A > 0 ? E.EndColor : E.Color;
@@ -31,7 +36,13 @@ FSlateBatchData FSlateBatcher::Build(const FDrawList& Draw, FSlateText& Text, fl
             for (const auto& G : Shaped.Glyphs) {
                 const auto Atlas = Text.GetGlyph(G.Face, G.Glyph);
                 auto Glyph = E; Glyph.Radius = Glyph.BorderWidth = 0;
-                const FRect B{E.Bounds.X + G.X + Atlas.Left * Factor, E.Bounds.Y + E.FontSize + G.Y - Atlas.Top * Factor, Atlas.Width * Factor, Atlas.Height * Factor};
+                FRect B{E.Bounds.X + G.X + Atlas.Left * Factor, E.Bounds.Y + E.FontSize + G.Y - Atlas.Top * Factor, Atlas.Width * Factor, Atlas.Height * Factor};
+                if (E.Rotation != 0) {
+                    const float CX = E.Bounds.X + E.Bounds.W / 2, CY = E.Bounds.Y + E.Bounds.H / 2;
+                    const float X = B.X + B.W / 2 - CX, Y = B.Y + B.H / 2 - CY;
+                    B.X = CX + X * std::cos(E.Rotation) - Y * std::sin(E.Rotation) - B.W / 2;
+                    B.Y = CY + X * std::sin(E.Rotation) + Y * std::cos(E.Rotation) - B.H / 2;
+                }
                 Quad(Glyph, B, Atlas.UV, static_cast<int>(Atlas.Page), 1, Scale, Offset);
             }
         } else if (E.Type == EDrawType::Spline) {

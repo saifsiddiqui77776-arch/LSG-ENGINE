@@ -137,7 +137,10 @@ FReply SEditableTextBox::HandleText(const FUIEvent& E) {
     return {};
 }
 void SEditableTextBox::PaintEditable(FDrawList& Out) const {
-    AddRect(Out, Geometry.Bounds, IsFocused() ? FColor{0.12f, 0.20f, 0.30f, 1} : FColor{0.09f, 0.10f, 0.12f, 1});
+    AddRect(Out, Geometry.Bounds, FSlateStyleSet::Get().Color("window"));
+    Out.back().Radius = FSlateStyleSet::Get().GetRadius();
+    AddRect(Out, Geometry.Bounds, FSlateStyleSet::Get().Color(IsFocused() ? "accent" : "border"));
+    Out.back().Radius = FSlateStyleSet::Get().GetRadius(); Out.back().BorderWidth = FSlateStyleSet::Get().GetSeparator();
     AddText(Out, Geometry.Bounds.Inset(FMargin(6)), Current);
 }
 SSpinBox::SSpinBox() {

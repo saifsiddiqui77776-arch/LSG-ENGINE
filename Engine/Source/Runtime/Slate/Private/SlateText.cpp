@@ -47,6 +47,7 @@ struct FSlateText::FImpl {
     std::thread::id Thread = std::this_thread::get_id();
     std::vector<std::unique_ptr<FFont>> Fonts;
     std::map<std::pair<std::string, unsigned>, FShapedText> Shapes;
+    std::size_t ShapeBytes = 0;
     std::unordered_map<std::uint64_t, FAtlasGlyph> Glyphs;
     std::vector<FAtlasPage> Pages;
     unsigned X = 1, Y = 1, RowHeight = 0;
@@ -78,7 +79,7 @@ bool FSlateText::AddFont(std::vector<std::uint8_t> Bytes) {
         FT_Set_Pixel_Sizes(Font->Face, 0, RasterSize)) return false;
     Font->Font = hb_ft_font_create_referenced(Font->Face);
     hb_ft_font_set_load_flags(Font->Font, FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP);
-    Impl->Fonts.push_back(std::move(Font)); Impl->Shapes.clear(); return true;
+    Impl->Fonts.push_back(std::move(Font)); Impl->Shapes.clear(); Impl->ShapeBytes = 0; return true;
 }
 const FShapedText& FSlateText::Shape(const std::string& Text, float Size) {
     Impl->Check();
@@ -86,7 +87,7 @@ const FShapedText& FSlateText::Shape(const std::string& Text, float Size) {
     const auto Key = std::make_pair(Text.substr(0, 65536), Quantized);
     if (auto It = Impl->Shapes.find(Key); It != Impl->Shapes.end()) return It->second;
     // Bounded cache; references are valid until the next Shape/AddFont call.
-    if (Impl->Shapes.size() >= 2048) Impl->Shapes.clear();
+    if (Impl->Shapes.size() >= 2048 || Impl->ShapeBytes >= 8 * 1024 * 1024) { Impl->Shapes.clear(); Impl->ShapeBytes = 0; }
     auto& Out = Impl->Shapes[Key];
     const auto& Input = Key.first;
     if (Input.empty() || Impl->Fonts.empty()) return Out;
@@ -150,6 +151,7 @@ const FShapedText& FSlateText::Shape(const std::string& Text, float Size) {
         ParagraphStart += Length;
     }
     Out.Size.Y = Baseline;
+    Impl->ShapeBytes += Input.size() + Out.Glyphs.size() * sizeof(FShapedGlyph);
     return Out;
 }
 FAtlasGlyph FSlateText::GetGlyph(std::uint32_t Face, std::uint32_t Glyph) {

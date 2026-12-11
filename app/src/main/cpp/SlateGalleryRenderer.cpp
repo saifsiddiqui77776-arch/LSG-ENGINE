@@ -99,14 +99,14 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
         Renderer = std::make_unique<FSlateRenderer>();
         if (!Swapchain || !Commands || !Fence || !Renderer->Initialize(*Device, Swapchain->GetFormat())) { Release(); return; }
     }
-    if (!Fence->Wait()) return;
+    if (!Fence->Wait()) { Release(); return; }
     if (Swapchain->GetWidth() != static_cast<unsigned>(W.Width) || Swapchain->GetHeight() != static_cast<unsigned>(W.Height)) {
-        if (!Swapchain->Resize(W.Width, W.Height)) return;
+        if (!Swapchain->Resize(W.Width, W.Height)) { Release(); return; }
     }
     unsigned Image = 0;
-    if (Swapchain->AcquireNextImage(Image) != ERHISwapchainStatus::Ok || !Commands->Begin()) return;
+    if (Swapchain->AcquireNextImage(Image) != ERHISwapchainStatus::Ok || !Commands->Begin()) { Release(); return; }
     FSlateBatcher Batcher; const auto Batches = Batcher.Build(DrawList, Text, Scale, {Left, Top});
-    if (!Renderer->Prepare(*Device, *Commands, Batches, Text)) return;
+    if (!Renderer->Prepare(*Device, *Commands, Batches, Text)) { Release(); return; }
     auto* ImageTarget = Swapchain->GetImage(Image);
     FRHIBarrier Barrier{ImageTarget, nullptr, EResourceState::Undefined, EResourceState::ColorAttachment}; Commands->ResourceBarrier(&Barrier, 1);
     Renderer->Draw(*Commands, ImageTarget, Batches);
@@ -116,11 +116,13 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
     const auto Tree = Gallery.GetTree();
     const auto B = Tree->GetGeometry().Bounds;
     const double CpuMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - Start).count();
-    char Buffer[512];
-    std::snprintf(Buffer, sizeof(Buffer), "{\"fps\":%d,\"rows\":%zu,\"live\":%zu,\"created\":%zu,\"first\":%zu,\"offset\":%.2f,\"cpuMs\":%.3f,\"treeX\":%.1f,\"treeY\":%.1f,\"treeW\":%.1f,\"treeH\":%.1f,\"clicks\":%zu,\"frame\":%llu}",
+    char Buffer[768];
+    std::snprintf(Buffer, sizeof(Buffer), "{\"fps\":%d,\"rows\":%zu,\"live\":%zu,\"created\":%zu,\"first\":%zu,\"offset\":%.2f,\"cpuMs\":%.3f,\"treeX\":%.1f,\"treeY\":%.1f,\"treeW\":%.1f,\"treeH\":%.1f,\"clicks\":%zu,\"frame\":%llu,\"fonts\":%zu,\"pages\":%zu,\"quads\":%zu,\"batches\":%zu,\"errors\":%u,\"scale\":%.2f,\"touch\":%d,\"languageX\":%.1f,\"languageY\":%.1f,\"languageLine\":%.1f}",
                   Fps, Tree->GetItemCount(), Tree->GetLiveRowCount(), Tree->GetCreatedRowCount(), Tree->GetFirstVisibleIndex(),
                   static_cast<double>(Tree->GetScrollOffset()), CpuMs, static_cast<double>(Left + B.X * Scale),
-                  static_cast<double>(Top + B.Y * Scale), static_cast<double>(B.W * Scale), static_cast<double>(B.H * Scale), Gallery.GetClickCount(), static_cast<unsigned long long>(++FrameNumber));
+                  static_cast<double>(Top + B.Y * Scale), static_cast<double>(B.W * Scale), static_cast<double>(B.H * Scale), Gallery.GetClickCount(), static_cast<unsigned long long>(++FrameNumber),
+                  Text.GetFontCount(), Text.GetPages().size(), Batches.Instances.size(), Batches.Batches.size(), Device->GetValidationErrorCount(), static_cast<double>(Scale),
+                  FSlateStyleSet::Get().GetDensity() == ESlateDensity::Touch ? 1 : 0, static_cast<double>(Left + 8 * Scale), static_cast<double>(Top + 26 * Scale), static_cast<double>(18 * Scale));
     std::lock_guard Lock(SnapshotMutex); Snapshot = Buffer;
 }
 void FSlateGalleryRenderer::Motion(const GameActivityMotionEvent& E, const FPlatformWindow&) {
