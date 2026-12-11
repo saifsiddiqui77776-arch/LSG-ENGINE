@@ -14,6 +14,8 @@
 - Phone par shader aur dono tasveeron ko jaanchne ka test likh diya hai.
 - Shader ki pehli jaanch mein mili galtiyan theek ki ja rahi hain.
 - Shader ki zaroori license soochna app mein jod di hai.
+- Phone par shader badalna aur dono tasveeron ka milaan pass hai.
+- Laal galti ki tasveer aur dono graphics ki rotation ki aakhri jaanch baaki hai.
 - App se bahar jaakar lautna aur graphics badalna pass hai.
 - Phone par graphics ka kaam ho gaya hai.
 - Phone par touch aur text tests pass hain.

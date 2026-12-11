@@ -62,7 +62,22 @@ class Phase7ShaderDeviceTest {
     }
 
     private fun screenshot(name: String) {
+        instrumentation.waitForIdleSync()
+        // View visibility publishes before SurfaceFlinger presents its next buffer.
+        SystemClock.sleep(250)
         val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+        if (name.endsWith("error-banner")) {
+            var red = 0
+            for (y in 0 until minOf(bitmap.height, 600) step 2)
+                for (x in 0 until bitmap.width step 2) {
+                    val pixel = bitmap.getPixel(x, y)
+                    val r = (pixel shr 16) and 255
+                    val g = (pixel shr 8) and 255
+                    val b = pixel and 255
+                    if (r > 90 && r > g * 2 && r > b * 2) red++
+                }
+            assertTrue("red error banner is present in compositor screenshot ($red red samples)", red > 1000)
+        }
         File(images, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
     }
@@ -139,8 +154,10 @@ class Phase7ShaderDeviceTest {
 
     @Test fun realOrientationAndAutomaticFallback() {
         images.mkdirs()
-        launch("vulkan", fallback = true).use { scenario ->
-            assertEquals("automatic fallback after injected Vulkan init failure", "GLES", activity?.lastShaderBackend)
+        val report = StringBuilder()
+        for (fallback in listOf(false, true)) launch("vulkan", fallback = fallback).use { scenario ->
+            val backend = if (fallback) "GLES" else "Vulkan"
+            assertEquals("selected backend after initialization", backend, activity?.lastShaderBackend)
             var initial = -1
             scenario.onActivity {
                 it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -165,11 +182,12 @@ class Phase7ShaderDeviceTest {
                 }
                 rotated != initial
             }
-            screenshot("GLES-fallback-rotated")
-            assertEquals("fallback remains active after rotation", "GLES", activity?.lastShaderBackend)
+            screenshot("$backend-rotated")
+            assertEquals("backend remains active after rotation", backend, activity?.lastShaderBackend)
             assertEquals("no shader errors after rotation", "", activity?.lastShaderError)
-            File(images, "Orientation.txt").writeText("fallback=GLES initialRotation=$initial rotatedRotation=$rotated\n")
+            report.append("backend=$backend fallback=$fallback initialRotation=$initial rotatedRotation=$rotated\n")
             scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE }
         }
+        File(images, "Orientation.txt").writeText(report.toString())
     }
 }
