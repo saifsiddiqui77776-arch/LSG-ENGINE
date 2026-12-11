@@ -2,16 +2,17 @@
 
 **Current phase: 6 — implementation and automated validation complete on `feature/phase-6-rhi`;
 phone acceptance remains pending. Code `afa9d82` passed Host tests and Android APK on 2026-12-10.**
-Phase 1, 2 and 4 are complete. Phase 3 phone tests and Phase 5 hardware checks remain pending.
+Phase 1, 2, 3 and 4 are complete. Phase 5 hardware checks remain pending.
 The scope is in [Phase 6 plan](Docs/Phase6Plan.md); exact acceptance checks and hardware limits
 are in [Phase 6 validation](Docs/Phase6Validation.md). Build only on GitHub Actions.
 
 ## CONTINUE FROM
+- Phase 3 phone validation complete (2026-12-11): saved reports for artifact `af049e3` confirm 893 Core tests and 2 stress tests PASS, full Release benchmark exit 0 and combined `RESULT: PASS`. The complete 38-row benchmark table and evidence are in [phone verification](Docs/PhoneVerification.md). Memory allocation and async file read remain performance follow-ups. PR #14 is authorized to merge after Host tests and Android APK succeed for the new documentation commit. Engine/test/benchmark logic is unchanged; see [device Core tools](Docs/DeviceCore.md).
 - Phase 6 logging follow-up on `fix/phase6-logs`: cache load/none/rejection diagnostics and selected GLES message only; host log regression added. GitHub Actions verification pending; keep the PR unmerged.
 - Phone scene-switch test also fails: INPUT/CUBE taps leave a black native rendering area in inspected screenshots; investigate activity/renderer recreation before accepting Phase 6.
 - Latest testing: see `Docs/TestingReport2026-12-11.md`. Fresh Host tests and Android APK passed for `17dbb9ca`. Phone Vulkan/ASTC cube and zero-error samples are observed. Full input retest: two passed, three failed (tap, Unicode snapshot, mouse scroll), one OEM gesture skip; isolated Unicode passed. Strict FPS and complete Vulkan lifecycle/pre-rotation acceptance remain open.
 - Continue with the phone acceptance matrix in `Docs/Phase6Validation.md`, using the debug and device-test APKs from the same green commit. Vulkan cube, sustained 60 FPS, device validation errors, ASTC sampling, pre-rotation, warm cache restart and Android surface/lifecycle checks are pending.
-- Retest the preserved Phase 5 GLES diagnostics via the debug INPUT/CUBE switch or `lsg.renderer=gles`; its six device cases have not been rerun for Phase 6. Phase 3 arm64 tests/benchmarks and Phase 5 tablet/stylus/physical peripherals remain pending.
+- Retest the preserved Phase 5 GLES diagnostics via the debug INPUT/CUBE switch or `lsg.renderer=gles`; its six device cases have not been rerun for Phase 6. Phase 5 tablet/stylus/physical peripherals remain pending.
 - Keep the follow-up PR for `feature/phase-6-rhi` open and unmerged. PR #7 was merged externally during this session; its main history is integrated, and the remaining fixes belong to the follow-up PR. Do not start Phase 7 automatically.
 - Confirm Host tests and Android APK for the current pushed HEAD with `gh run list --limit 3 --json status,conclusion,name`; the code verification record below identifies the tested implementation.
 
@@ -125,6 +126,7 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 - `LSGCoreTests`: host unit tests. Register sources by hand in `Engine/Source/Runtime/Core/Tests/CMakeLists.txt`.
 - `LSGObjectModelStress`: separate CTest invocation of the stress/integration suite from `LSGCoreTests`.
 - `LSGCoreBench`: Release benchmark executable; [benchmark log](Docs/BenchmarkLog.md).
+- Android Core tools: [build, artifact and one-command device runner](Docs/DeviceCore.md); `LSG_BUILD_CORE_ONLY=ON` omits non-Core modules while retaining the existing Core/object test sources and CTest filters.
 
 ## Build and verification
 Build only on GitHub Actions. Pushes to any branch trigger both workflows;
@@ -157,7 +159,7 @@ Commands below describe the runners; do not run them on the phone.
 - SAF triggers are debug-shell shortcuts; the editor does not call the bridge yet. Imports copy into app-private storage instead of exposing provider descriptors. Tree grants are persisted but no engine asset path uses them yet.
 - Release builds are signed but not minified; packaging, AAB and R8 keep rules remain Phase 36. `profile` is not built in CI.
 - Native crash frames are raw program counters (no symbols in the APK). Java crash reporting is not opt-in yet; the Phase 36 crash reporter will add consent.
-- Phase 3 device validation is partly open: the restored Core startup log is observed, but arm64 device tests and benchmarks still need a run and benchmark-log update.
+- Phase 3 device validation is complete: 893 Core tests plus 2 stress tests passed on arm64; full Release benchmark results are recorded in `Docs/PhoneVerification.md`. Memory allocation and async file read need later profiling/optimization.
 - Registry-owned object pointers expire on destruction; lifetime and path reads assume the game thread.
 - Native pointer properties resolve classes lazily. Call the generated module registration function to retain static archive registrations.
 - Weak references track lifetime on the game thread; soft references resolve a stored path in a supplied registry without loading assets or following renames.
