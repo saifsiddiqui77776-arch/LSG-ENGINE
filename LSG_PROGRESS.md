@@ -13,6 +13,7 @@
 - Naye shader aur save ki hui graphics ki jaanch abhi baaki hai.
 - Phone par shader aur dono tasveeron ko jaanchne ka test likh diya hai.
 - Shader ki pehli jaanch mein mili galtiyan theek ki ja rahi hain.
+- Shader ki zaroori license soochna app mein jod di hai.
 - App se bahar jaakar lautna aur graphics badalna pass hai.
 - Phone par graphics ka kaam ho gaya hai.
 - Phone par touch aur text tests pass hain.

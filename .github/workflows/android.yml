@@ -118,6 +118,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p app/src/main/assets/licenses
+          cp Docs/Licenses/GlslangCInterface.txt app/src/main/assets/licenses/GlslangCInterface.txt
           curl -fsSL "https://raw.githubusercontent.com/KhronosGroup/glslang/14.3.0/LICENSE.txt" -o app/src/main/assets/licenses/glslang.txt
           curl -fsSL "https://raw.githubusercontent.com/KhronosGroup/SPIRV-Cross/vulkan-sdk-1.4.304.1/LICENSE" -o app/src/main/assets/licenses/SPIRV-Cross.txt
           cp Docs/Licenses/VMA.txt app/src/main/assets/licenses/VMA.txt
@@ -133,6 +134,7 @@ jobs:
           unzip -l app/build/outputs/apk/release/*.apk | grep -q "assets/licenses/VMA.txt"
           for variant in debug release; do
             unzip -l app/build/outputs/apk/$variant/*.apk | grep -q "assets/licenses/glslang.txt"
+            unzip -l app/build/outputs/apk/$variant/*.apk | grep -q "assets/licenses/GlslangCInterface.txt"
             unzip -l app/build/outputs/apk/$variant/*.apk | grep -q "assets/licenses/SPIRV-Cross.txt"
           done
       - uses: actions/upload-artifact@v4
