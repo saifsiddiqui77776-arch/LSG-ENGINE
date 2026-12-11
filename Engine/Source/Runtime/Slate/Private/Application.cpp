@@ -1,13 +1,19 @@
 #include "Application.h"
+#include "SlateStyle.h"
 
 namespace LSG::Slate {
 namespace {
-bool Hit(const FWidget& Widget, FVector2 P, std::vector<FWidget>& Path) {
-    if (!Widget->IsEnabled() || Widget->GetVisibility() != EVisibility::Visible || !Widget->GetGeometry().Clip.Contains(P)) return false;
+bool Hit(const FWidget& Widget, FVector2 P, std::vector<FWidget>& Path, bool bSlop = false) {
+    auto Bounds = Widget->GetGeometry().Clip;
+    if (bSlop && Widget->IsFocusable()) {
+        Bounds = FSlateStyleSet::Get().HitBounds(Widget->GetGeometry().Bounds);
+        if (auto Parent = Widget->GetParent()) Bounds = Bounds.Intersect(Parent->GetGeometry().Clip);
+    }
+    if (!Widget->IsEnabled() || Widget->GetVisibility() != EVisibility::Visible || !Bounds.Contains(P)) return false;
     Path.push_back(Widget);
     auto Children = Widget->GetChildren();
     const auto Popup = Widget->GetPopup();
-    for (auto It = Children.rbegin(); It != Children.rend(); ++It) if (*It != Popup && Hit(*It, P, Path)) return true;
+    for (auto It = Children.rbegin(); It != Children.rend(); ++It) if (*It != Popup && Hit(*It, P, Path, bSlop)) return true;
     return true;
 }
 void TickTree(const FWidget& Widget, double Delta) {
@@ -80,6 +86,11 @@ std::vector<FWidget> FSlateApplication::HitTest(FVector2 P) const {
             if (Hit((*It)->GetPopup(), P, PopupPath)) return PathTo(PopupPath.back());
         }
         Hit(Root, P, Path);
+        if (Path.empty() || !Path.back()->IsFocusable()) {
+            std::vector<FWidget> Expanded;
+            Hit(Root, P, Expanded, true);
+            if (!Expanded.empty() && Expanded.back()->IsFocusable()) Path = std::move(Expanded);
+        }
     }
     return Path;
 }
@@ -121,6 +132,12 @@ bool FSlateApplication::RouteEvent(FUIEvent E) {
     if (auto C = Capture.lock(); C && !IsInteractive(C)) CancelInput();
     if (auto F = Focus.lock(); F && !IsInteractive(F)) SetFocus({});
     if (E.Type == EEventType::PointerCancel) { CancelInput(); return true; }
+    if (E.Type == EEventType::PointerMove) {
+        const auto New = HitTest(E.Position);
+        for (const auto& Weak : HoverPath) if (auto Old = Weak.lock(); Old && std::find(New.begin(), New.end(), Old) == New.end()) Old->OnHoverChanged(false);
+        HoverPath.clear();
+        for (const auto& W : New) { if (!W->IsHovered()) W->OnHoverChanged(true); HoverPath.push_back(W); }
+    }
     if (E.Type == EEventType::PointerDown) {
         std::vector<FWidget> Owners; PopupOwners(Root, Owners);
         for (const auto& Owner : Owners) Owner->OnOutsidePointerDown(E.Position);
@@ -147,6 +164,8 @@ bool FSlateApplication::RouteEvent(FUIEvent E) {
     return Dispatch(Captured ? PathTo(Captured) : HitTest(E.Position), E);
 }
 void FSlateApplication::CancelInput() {
+    for (const auto& Weak : HoverPath) if (auto W = Weak.lock()) W->OnHoverChanged(false);
+    HoverPath.clear();
     if (auto C = Capture.lock()) { FUIEvent E; E.Type = EEventType::PointerCancel; C->OnEvent(E); }
     Capture.reset();
     if (auto Target = DragTarget.lock()) { FUIEvent E; E.Type = EEventType::DragLeave; E.Drag = Drag; Target->OnEvent(E); }

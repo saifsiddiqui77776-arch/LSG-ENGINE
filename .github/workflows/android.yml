@@ -71,6 +71,8 @@ jobs:
       LSG_KEY_PASSWORD: ${{ secrets.LSG_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch pinned OFL gallery fonts
+        run: python3 Scripts/FetchSlateFonts.py
       - name: Install shared shader cross compiler
         run: sudo apt-get update -qq && sudo apt-get install -y spirv-cross
       - name: Validate signing secrets and decode keystore
@@ -119,6 +121,12 @@ jobs:
         run: |
           mkdir -p app/src/main/assets/licenses
           cp Docs/Licenses/GlslangCInterface.txt app/src/main/assets/licenses/GlslangCInterface.txt
+          curl -fsSL "https://raw.githubusercontent.com/freetype/freetype/534ad3456055ee1f65ecde3bcf22a656a31514d1/docs/FTL.TXT" -o app/src/main/assets/licenses/FreeType-FTL.txt
+          curl -fsSL "https://raw.githubusercontent.com/freetype/freetype/534ad3456055ee1f65ecde3bcf22a656a31514d1/docs/LICENSE.TXT" -o app/src/main/assets/licenses/FreeType.txt
+          curl -fsSL "https://raw.githubusercontent.com/harfbuzz/harfbuzz/818890f8f6c364ed111689a40ad510c415e559a1/COPYING" -o app/src/main/assets/licenses/HarfBuzz.txt
+          curl -fsSL "https://raw.githubusercontent.com/Tehreer/SheenBidi/ad1e91b4fc0f70480bd817931c05699837b1b7fb/LICENSE" -o app/src/main/assets/licenses/SheenBidi.txt
+          curl -fsSL "https://raw.githubusercontent.com/Tehreer/SheenBidi/ad1e91b4fc0f70480bd817931c05699837b1b7fb/NOTICE" -o app/src/main/assets/licenses/SheenBidi-NOTICE.txt
+          curl -fsSL "https://raw.githubusercontent.com/nlohmann/json/v3.11.3/LICENSE.MIT" -o app/src/main/assets/licenses/nlohmann-json.txt
           curl -fsSL "https://raw.githubusercontent.com/KhronosGroup/glslang/14.3.0/LICENSE.txt" -o app/src/main/assets/licenses/glslang.txt
           curl -fsSL "https://raw.githubusercontent.com/KhronosGroup/SPIRV-Cross/vulkan-sdk-1.4.304.1/LICENSE" -o app/src/main/assets/licenses/SPIRV-Cross.txt
           cp Docs/Licenses/VMA.txt app/src/main/assets/licenses/VMA.txt

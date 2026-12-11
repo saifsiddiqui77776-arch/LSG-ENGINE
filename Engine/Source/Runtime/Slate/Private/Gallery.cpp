@@ -1,4 +1,6 @@
 #include "Gallery.h"
+#include "SlateStyle.h"
+#include "SlateIcons.h"
 
 namespace LSG::Slate {
 namespace {
@@ -14,16 +16,23 @@ void Example(const std::shared_ptr<SVerticalBox>& Box, const std::string& Name, 
 }
 }
 FWidgetGallery::FWidgetGallery() {
-    auto Root = std::make_shared<SBorder>(); Root->SetPadding(FMargin(8)); Root->SetColor({0.045f, 0.055f, 0.07f, 1});
+    auto Root = std::make_shared<SBorder>(); Root->SetPadding(FMargin(8)); Root->SetColor(FSlateStyleSet::Get().Color("window"));
     auto Main = std::make_shared<SVerticalBox>(); Root->SetContent(Main);
-    Main->AddSlot(FSlot{.Widget = Label("LSLATE WIDGET GALLERY - PHASE 8")});
-    Status = Label("TOUCH CONTROLS - DRAG TREE TO SCROLL"); Main->AddSlot(FSlot{.Widget = Status});
+    Main->AddSlot(FSlot{.Widget = Label("LSlate · Rendering, theme & text")});
+    Main->AddSlot(FSlot{.Widget = Label("English: The quick brown fox · AV fi")});
+    Main->AddSlot(FSlot{.Widget = Label("中文：场景编辑器 · 欢迎使用")});
+    Main->AddSlot(FSlot{.Widget = Label("العربية: مرحباً بالعالم · LSG 123")});
+    Main->AddSlot(FSlot{.Widget = Label("हिन्दी: नमस्ते दुनिया")});
+    Status = Label("Drag the tree · 5,000 rows"); Main->AddSlot(FSlot{.Widget = Status});
     auto Commands = std::make_shared<FUICommandList>();
     Commands->Register({"Reset", "RESET TREE", {EKey::Home, false, true, false}, [this] { Tree->SetScrollOffset(0); }, {}, {}});
     Commands->Register({"End", "LAST ROW", {EKey::End, false, true, false}, [this] { Tree->SetScrollOffset(1.0e9f); }, {}, {}});
     Application.SetCommands(Commands);
     FToolBarBuilder Toolbar(Commands); Toolbar.AddToolBarButton("Reset"); Toolbar.AddToolBarButton("End");
     Main->AddSlot(FSlot{.Widget = Toolbar.Build()});
+    auto Icons = std::make_shared<SHorizontalBox>();
+    for (const auto& Name : FSlateIcons::Names()) { auto Icon = std::make_shared<SImage>(); Icon->SetImage(Name, {20, 20}); Icons->AddSlot(FSlot{.Widget = Icon, .Padding = FMargin(4)}); }
+    Main->AddSlot(FSlot{.Widget = Icons});
     auto Splitter = std::make_shared<SSplitter>(); Splitter->SetRatio(0.52f); Main->AddSlot(FSlot{.Widget = Splitter, .Fill = 1});
     auto Samples = std::make_shared<SVerticalBox>();
     auto Scroll = std::make_shared<SScrollBox>(); Scroll->SetContent(Samples); Splitter->AddSlot(FSlot{.Widget = Scroll});

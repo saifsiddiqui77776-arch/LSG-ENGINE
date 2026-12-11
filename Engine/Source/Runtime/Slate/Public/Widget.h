@@ -41,13 +41,20 @@ struct FReply {
     FReply& ReleasePointer() { bRelease = true; return *this; }
     FReply& SetFocus() { bFocus = true; return *this; }
 };
-enum class EDrawType { Rect, Text, Image };
+enum class EDrawType { Rect, Text, Image, Spline, NineSlice, Shadow };
 struct FDrawElement {
     EDrawType Type = EDrawType::Rect;
     FRect Bounds, Clip;
     FColor Color;
     std::string Text;
     std::string Resource;
+    FColor EndColor{0, 0, 0, 0};
+    float Radius = 0, BorderWidth = 0, Rotation = 0, FontSize = 12;
+    FVector2 Control1{}, Control2{}, End{};
+    FMargin Slice{};
+    FRect UV{0, 0, 1, 1};
+    FRect RoundedClip{};
+    float ClipRadius = 0;
 };
 using FDrawList = std::vector<FDrawElement>;
 
@@ -67,6 +74,7 @@ public:
     virtual FReply OnPreviewEvent(const FUIEvent&) { return {}; }
     virtual FReply OnEvent(const FUIEvent&) { return {}; }
     virtual void OnFocusChanged(bool bInFocused) { bFocused = bInFocused; Invalidate(); }
+    virtual void OnHoverChanged(bool bInHovered) { bHovered = bInHovered; Invalidate(); }
     virtual bool IsFocusable() const { return false; }
     virtual std::vector<FWidget> GetChildren() const { return {}; }
     virtual FWidget GetPopup() const { return {}; }
@@ -81,6 +89,7 @@ public:
     std::shared_ptr<SWidget> GetParent() const { return Parent.lock(); }
     bool IsEnabled() const;
     bool IsFocused() const { return bFocused; }
+    bool IsHovered() const { return bHovered; }
     EVisibility GetVisibility() const { return Visibility; }
     void SetVisibility(EVisibility InVisibility);
     void SetEnabled(bool bValue) { CheckThread(); bEnabled = bValue; Invalidate(); }
@@ -102,7 +111,7 @@ private:
     std::weak_ptr<SWidget> Parent;
     EVisibility Visibility = EVisibility::Visible;
     FVector2 DesiredSize;
-    bool bEnabled = true, bFocused = false, bLayoutDirty = true, bPaintDirty = true;
+    bool bEnabled = true, bFocused = false, bHovered = false, bLayoutDirty = true, bPaintDirty = true;
     std::size_t MeasureCount = 0, PaintCount = 0;
     FDrawList CachedPaint;
 };

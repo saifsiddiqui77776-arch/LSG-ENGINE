@@ -1,20 +1,16 @@
 # LSG ENGINE — Project state
 
-**Current phase: 8 — LSlate core implementation and validation in progress on
-`feature/phase-8-lslate`. Phase 7 PR #15 merged into main on 2026-12-11.
-Phase 8 CI and phone acceptance are pending.**
+**Current phase: 9 — LSlate rendering/theme/text implementation in progress on
+`feature/phase-9-slate-rendering`, based on the accepted Phase 8 branch.
+Phase 8 PR #16 remains unmerged. Phase 9 CI and device acceptance are pending.**
 Phase 1, 2, 3 and 4 are complete. Phase 5 hardware checks remain pending.
-The scope is in [Phase 6 plan](Docs/Phase6Plan.md); exact acceptance checks and hardware limits
-are in [Phase 6 validation](Docs/Phase6Validation.md). Build only on GitHub Actions.
+The current scope is in [Phase 8 plan](Docs/Phase8Plan.md); acceptance evidence is
+in [Phase 8 validation](Docs/Phase8Validation.md). Build only on GitHub Actions.
 
 ## CONTINUE FROM
-- Phase 8 phone run for `0680bdf`: verified ZIP/install hashes, then startup crashes because `setSingleLine(true)` invokes the watcher before `lateinit textEditor` is assigned. Fix editor assignment/observer order and add API 28/35 regressions. Fresh CI and the same phone acceptance test must pass before closure. Original failure is retained in `/sdcard/Download/lsg-phase8-0680bdf-20261212-021305`.
-- Phase 8 implementation `0680bdf764761b39c34ee1de4c6378b60ae7d470`: exact-commit Host run `48870689038` and Android run `48870688844` succeed. Logs: 991 host tests pass with one ASTC capability skip, two stress/three overlay, 123 ASan/LSan (including 23 Slate), and 33 Android unit cases pass. Host 5,000-row CPU p95 is 0.08568 ms. User authorized Shizuku installation/testing in this session; phone acceptance is underway with verified artifact ZIPs. See `Docs/Phase8Validation.md`.
-- Phase 8 review `506364a`: Host run `48869452332` passes (989 tests, one ASTC capability skip, two stress/two overlay cases, 100 sanitizer cases). Gallery host CPU p95 is 0.147736 ms across 600 frames. Final follow-up adds focus reveal, clip pixels, mutable-command safety and Slate ASan/LSan coverage; verify its pushed HEAD and phone acceptance before closing the phase.
-- Phase 8 PR #16 is open as a draft. Add keyboard focus reveal, clipped-glyph GPU regression and fresh-frame phone resume assertions; final CI and device evidence remain pending. API usage and limits are in `Engine/Source/Runtime/Slate/README.md`.
-- First Phase 8 commit `fe38bee`: Android APK run `48868398484` succeeds; Host run `48868398419` fails test-subclass typeinfo linkage. Public widget virtuals are now inline wrappers, keeping `-fno-rtti` in the runtime; push the review follow-up and verify both workflows before claiming a pass.
-- Phase 8 review adds actual popup layering/hit testing, scroll gesture takeover, UTF-8-safe editable bounds, Android IME snapshots and phone acceptance instrumentation. First implementation workflows are running; review follow-ups need a fresh pushed-commit verification. No device result yet.
-- Phase 8: implement `LSGSlate`, all specified panels/controls, declarative attributes/slots, cached two-pass layout, routed input/focus/capture, virtual views, commands/menus/toolbars, drag/drop and animation. Android gallery contains every required widget and an expanded 5,000-row tree. New host regressions and phone acceptance evidence are pending; see `Docs/Phase8Plan.md` and `Docs/Phase8Validation.md`. Historical Phase 7 stop/unmerged instructions below are superseded by the user's Phase 8 request and PR #15's confirmed merge.
+- Phase 9: implement shared instanced RHI rendering, SDF glyph pages, FreeType/HarfBuzz/SheenBidi shaping and fallback, theme tokens, original vector icons and Compact/Touch density. Fonts are fetched at a pinned Google Fonts revision by CI. New tests are registered manually. See `Docs/Phase9Validation.md`; do not claim completion before matching Host/Android CI and physical-device visual acceptance.
+- Progress summary cleanup: `LSG_PROGRESS.md` now leads with Phase 8 complete and verified, pending integration into main and Phase 9 unstarted; older completed-phase details remain in their completed milestones and validation records.
+- Phase 8 accepted for `2b987431ee8a7ef538a249904ab8a43195de576d`: Host run `48872223761` and Android run `48872223570` succeed. Logs confirm 991 host passes with one ASTC capability skip, two stress/three overlay, 123 ASan/LSan (23 Slate), and 37 Android unit cases. All required widgets are in the gallery. Phone acceptance passes in 34.448 s: 5,000 expanded rows, 12 actual swipes at 60–61 FPS (mean 60.6667), seven reused row widgets, fresh-frame pause/resume with retained scroll and actual compositor text. ZIP/install/export hashes match. Evidence: `Docs/Phase8Validation.md`, `Docs/Evidence/Phase8-2b98743.txt`. Keep PR #16 unmerged and Phase 9 unstarted. Prior Phase 7 stop/unmerged notes below are historical; PR #15 merged before Phase 8.
 - Phase 7 closure (`81fdc7ff31122591277ee4c923b6c1c2b906569a`): both exact-commit workflows pass; artifact ZIP digests and installed app/test APK hashes match CI. Host: 968 pass, one ASTC capability skip, two stress/two overlay and 100 sanitizer passes; Android unit: 33 pass. Phone: two strengthened cases pass in 17.548 s, actual red pixels, exact repair, Vulkan/GLES rotation 1→3 and automatic fallback. Three-pass 512x384 parity mean RGB is 0.000011867947048611111/255 with zero bad pixels; phone Post pixels match the CPU reference with zero maximum channel error. Full evidence and hashes: `Docs/Phase7Validation.md`, `Docs/Evidence/Phase7-81fdc7f.txt`. MeshBase is LitCube; UI is compile/reflection tested. Keep PR #15 unmerged and Phase 8 unstarted. Older pending Phase 7 notes below are historical and superseded.
 - Current phone validation (`915aaa1`, 2026-12-11): matching green CI APKs installed with verified hashes; 967 host tests pass with one ASTC capability skip, two stress/two overlay cases pass, 33 Android unit cases pass. Phone suite passes two cases in 18.245 s: both backends' live edits/error banners/exact repair, 512x384 parity (mean RGB 0.0000152587890625/255, zero bad pixels), injected automatic fallback and actual Vulkan/GLES rotation 1→3. All 16 evidence files were recovered after the script's zero-byte export and source/export hashes verified; original report retained. Evidence: `/sdcard/Download/lsg-phase7-915aaa1/`; see `Docs/Phase7Validation.md`. Stop here before user-defined Step 5 (scene texture, real Fullscreen/Post passes and Vulkan/GLES image test); do not merge PR #15 or start Phase 8. Older pending runtime/device notes below are historical and superseded by this checkpoint.
 - Runtime phone checkpoint (`fe68f26`, 2026-12-11): both workflows succeeded; installed APK hashes match downloaded artifacts. Phone instrumentation passed two cases in 12.302 s, including live source edits on both backends, compile failure/recovery, fixed-time 512x384 parity (mean RGB 0.000015258789/255, zero pixels above 16/255), fallback and GLES actual rotation 1→3. Screenshot capture raced compositor presentation; strengthen screenshot red-pixel assertion and add Vulkan rotation before closing acceptance. Evidence: `/sdcard/Download/lsg-phase7-runtime-fe68f26/`. PR #15 remains unmerged.
@@ -137,6 +133,7 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 - 4.9: 1M-object incremental GC stress and cross-API integration tests, separate stress CTest process, host log artifact and instrumented object-model CI job. Host CTest, 100 ASan/LSan tests, Release benchmarks and Android APK passed for `339dad6`; [validation scope and timings](Docs/ObjectModelValidation.md).
 
 ## Modules
+- `LSGSlate`: retained game-thread widgets, attributes/builders/slots, cached two-pass layout, routed input/focus/capture, popup/drag/drop, virtual views, commands and animation. `FWidgetGallery` is presented by Android's original bitmap debug adapter; theme/production text/rendering remain Phase 9. API: `Engine/Source/Runtime/Slate/README.md`.
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point. Storage, crash and splash details are in [Android shell](Docs/AndroidShell.md).
 - `LSGCore`: core runtime, jobs, I/O, config and console; `Objects` and `Reflection` implement Phase 4.
 - `LSGPlatform`: platform-independent surface metrics and touch gestures; Android adapter/debug drawing in `app/src/main/cpp/AndroidInput.*`.
@@ -149,7 +146,7 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 
 ## Build and verification
 Build only on GitHub Actions. Pushes to any branch trigger both workflows;
-Phase 8 work stays on `feature/phase-8-lslate`; finish with a PR and verify both workflows.
+Phase 9 work stays on `feature/phase-9-slate-rendering`; finish with a PR and verify both workflows.
 Commands below describe the runners; do not run them on the phone.
 
 - [Android APK](.github/workflows/android.yml): `gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease` → `lsg-debug-apk`, `lsg-release-apk`, `lsg-input-device-tests-apk` and unit-test XML.

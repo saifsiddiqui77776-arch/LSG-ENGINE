@@ -78,6 +78,7 @@ void termEgl(Engine& e) {
     e.capturedRevision = UINT64_MAX;
     e.input.Cancel();
     if (e.gallery) e.gallery->Cancel();
+    if (e.gallery) e.gallery->Release();
     e.window.Detach();
     e.overlay.Release();
     if (e.glesDevice) e.glesDevice->WaitIdle();

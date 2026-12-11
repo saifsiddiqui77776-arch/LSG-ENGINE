@@ -1,0 +1,75 @@
+#include "SlateRenderer.h"
+#include "SlateShaderData.h"
+#include "SlateIcons.h"
+
+namespace LSG::Slate {
+namespace {
+TUniquePtr<IRHIShader> Stage(IRHIDevice& D, const FShaderStageReflection& S, EShaderStage Kind) {
+    std::vector<FRHIShaderResourceBinding> Bindings;
+    for (const auto& B : S.Bindings) Bindings.push_back({B.Name.c_str(), B.Set, B.Binding, static_cast<EDescriptorType>(B.Kind)});
+    FShaderDesc Desc; Desc.Stage = Kind; Desc.SpirvWords = S.Spirv.data(); Desc.WordCount = static_cast<uint32>(S.Spirv.size());
+    Desc.GlesSource = S.Gles.c_str(); Desc.ResourceBindings = Bindings.data(); Desc.ResourceBindingCount = static_cast<uint32>(Bindings.size());
+    Desc.GlesPushConstantBlock = S.PushBlock.c_str(); Desc.DebugName = "SlateShader"; return D.CreateShader(Desc);
+}
+}
+FShaderCompileResult FSlateRenderer::CompileShaders() { return CompileRuntimeShader(kSlateVertex, kSlateFragment); }
+bool FSlateRenderer::Initialize(IRHIDevice& D, EPixelFormat Format) {
+    if (Pipeline) return false;
+    auto Shader = CompileShaders();
+    if (!Shader.IsValid()) { LOG(LogRHI, Error, "Slate shader: %s", Shader.Error.c_str()); return false; }
+    bGles = D.GetBackend() == ERHIBackend::GLES;
+    Vertex = Stage(D, Shader.Vertex, EShaderStage::Vertex); Fragment = Stage(D, Shader.Fragment, EShaderStage::Fragment);
+    FRHIDescriptorSetLayoutDesc Sets; Sets.Bindings.Add({0, EDescriptorType::StorageBuffer, EShaderStageFlags::AllGraphics, 1}); Sets.Bindings.Add({1, EDescriptorType::CombinedImageSampler, EShaderStageFlags::Fragment, 1});
+    SetLayout = D.CreateDescriptorSetLayout(Sets);
+    if (!Vertex || !Fragment || !SetLayout) return false;
+    FRHIPipelineLayoutDesc L; L.SetLayouts.Add(SetLayout.get()); L.PushConstants.Add({EShaderStageFlags::Vertex, 0, 32}); Layout = D.CreatePipelineLayout(L);
+    FSamplerDesc S; S.AddressU = S.AddressV = EAddressMode::ClampToEdge; Sampler = D.CreateSampler(S);
+    if (!Layout || !Sampler) return false;
+    FPipelineDesc P; P.VertexShader = Vertex.get(); P.FragmentShader = Fragment.get(); P.Layout = Layout.get(); P.ColorFormats.Add(Format);
+    P.CullMode = ECullMode::None; P.bDepthTest = P.bDepthWrite = false; P.BlendMode = EBlendMode::AlphaBlend; P.DebugName = "SlateInstancedQuads";
+    Pipeline = D.CreateGraphicsPipeline(P); return Pipeline != nullptr;
+}
+bool FSlateRenderer::Prepare(IRHIDevice& D, IRHICommandList& Commands, const FSlateBatchData& Data, const FSlateText& Text) {
+    if (!Pipeline || Data.Instances.size() > FSlateBatcher::MaxInstances) return false;
+    Instances = D.CreateBuffer({std::max<std::uint64_t>(sizeof(FSlateInstance), Data.Instances.size() * sizeof(FSlateInstance)), EBufferUsage::Storage, true, "SlateInstances"});
+    if (!Instances || (!Data.Instances.empty() && !Instances->Update(Data.Instances.data(), Data.Instances.size() * sizeof(FSlateInstance)))) return false;
+    const auto Upload = [&](FPage& Page, const std::vector<std::uint8_t>& Pixels, unsigned Size, std::uint64_t Revision) {
+        const bool bNew = !Page.Texture;
+        if (bNew) Page.Texture = D.CreateTexture({Size, Size, 1, EPixelFormat::R8G8B8A8_UNORM, ETextureUsage::Sampled | ETextureUsage::TransferDst, "SlateAtlas"});
+        if (!Page.Texture) return false;
+        if (bNew || Revision != Page.Revision) {
+            Page.Upload = D.CreateBuffer({Pixels.size(), EBufferUsage::TransferSrc, true, "SlateAtlasUpload"});
+            if (!Page.Upload || !Page.Upload->Update(Pixels.data(), Pixels.size())) return false;
+            FRHIBarrier B{Page.Texture.get(), nullptr, bNew ? EResourceState::Undefined : EResourceState::ShaderRead, EResourceState::TransferDst}; Commands.ResourceBarrier(&B, 1);
+            Commands.CopyBufferToTexture(Page.Upload.get(), Page.Texture.get()); B.Before = EResourceState::TransferDst; B.After = EResourceState::ShaderRead; Commands.ResourceBarrier(&B, 1); Page.Revision = Revision;
+        }
+        Page.Set = D.CreateDescriptorSet(SetLayout.get()); if (!Page.Set) return false;
+        FRHIDescriptorWrite W[2]; W[0].Binding = 0; W[0].Type = EDescriptorType::StorageBuffer; W[0].Buffer = Instances.get(); W[0].BufferRange = Instances->GetSize();
+        W[1].Binding = 1; W[1].Type = EDescriptorType::CombinedImageSampler; W[1].Texture = Page.Texture.get(); W[1].Sampler = Sampler.get(); D.UpdateDescriptorSet(Page.Set.get(), W, 2); return true;
+    };
+    static const auto BrushPixels = FSlateIcons::Rasterize();
+    if (!Upload(Brush, BrushPixels, FSlateIcons::AtlasSize, 1)) return false;
+    const auto& Atlas = Text.GetPages();
+    if (Pages.size() != Atlas.size()) Pages.resize(Atlas.size());
+    for (std::size_t I = 0; I < Atlas.size(); ++I) if (!Upload(Pages[I], Atlas[I].Pixels, FSlateText::AtlasSize, Atlas[I].Revision)) return false;
+    return D.GetValidationErrorCount() == 0;
+}
+void FSlateRenderer::Draw(IRHICommandList& C, IRHITexture* Target, const FSlateBatchData& Data, bool bClear) {
+    if (!Pipeline || !Target || !Instances) return;
+    FRHIRenderPassDesc Pass; Pass.Width = Target->GetWidth(); Pass.Height = Target->GetHeight(); Pass.DebugName = "LSlate";
+    FRHIColorAttachment Color; Color.Texture = Target; Color.LoadOp = bClear ? ELoadOp::Clear : ELoadOp::Load; Color.ClearColor = FLinearColor(26.0f / 255, 26.0f / 255, 26.0f / 255, 1); Pass.ColorAttachments.Add(Color);
+    C.BeginRenderPass(Pass); C.SetViewport(0, 0, static_cast<float>(Pass.Width), static_cast<float>(Pass.Height)); C.SetPipeline(Pipeline.get());
+    struct FPush { float Viewport[4]; std::uint32_t Draw[4]; } Push{{static_cast<float>(Pass.Width), static_cast<float>(Pass.Height), bGles ? -1.0f : 1.0f, 0}, {0, 0, 0, 0}};
+    for (const auto& Batch : Data.Batches) {
+        if (Batch.Texture >= static_cast<int>(Pages.size())) continue;
+        auto& Page = Batch.Texture < 0 ? Brush : Pages[static_cast<std::size_t>(Batch.Texture)];
+        const int X = std::max(0, static_cast<int>(std::floor(Batch.Scissor.X))), Y = std::max(0, static_cast<int>(std::floor(Batch.Scissor.Y)));
+        const int Right = std::min(static_cast<int>(Pass.Width), static_cast<int>(std::ceil(Batch.Scissor.X + Batch.Scissor.W)));
+        const int Bottom = std::min(static_cast<int>(Pass.Height), static_cast<int>(std::ceil(Batch.Scissor.Y + Batch.Scissor.H)));
+        if (Right <= X || Bottom <= Y) continue;
+        C.SetScissor(X, Y, Right - X, Bottom - Y); C.BindDescriptorSet(Layout.get(), 0, Page.Set.get());
+        Push.Draw[0] = Batch.First; C.SetPushConstants(Layout.get(), EShaderStageFlags::Vertex, 0, sizeof(Push), &Push); C.Draw(6, Batch.Count);
+    }
+    C.EndRenderPass();
+}
+} // namespace LSG::Slate

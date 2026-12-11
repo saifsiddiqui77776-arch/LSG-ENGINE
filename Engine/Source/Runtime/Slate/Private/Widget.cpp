@@ -1,4 +1,5 @@
 #include "Widget.h"
+#include "SlateStyle.h"
 
 namespace LSG::Slate {
 void SWidget::Invalidate() {
@@ -63,6 +64,8 @@ void SWidget::AddRect(FDrawList& Out, FRect Bounds, FColor Color) const {
     Out.push_back({EDrawType::Rect, Bounds, Geometry.Clip, Color, {}, {}});
 }
 void SWidget::AddText(FDrawList& Out, FRect Bounds, const std::string& Text, FColor Color) const {
+    (void)Color;
+    Color = FSlateStyleSet::Get().Color(IsEnabled() ? "text" : "dimText");
     Out.push_back({EDrawType::Text, Bounds, Geometry.Clip, Color, Text, {}});
 }
 void SCompoundWidget::SetContent(FWidget Value) {

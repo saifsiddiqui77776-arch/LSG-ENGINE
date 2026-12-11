@@ -2,6 +2,7 @@
 
 #include "Gallery.h"
 #include "AndroidInput.h"
+#include "SlateRenderer.h"
 
 #include <chrono>
 
@@ -13,9 +14,18 @@ public:
     void Motion(const GameActivityMotionEvent& Event, const FPlatformWindow& Window);
     void Device(const FDeviceEvent& Event);
     void Cancel() { Gallery.GetApplication().CancelInput(); }
+    void Release();
 private:
+    LSG::Slate::FSlateText Text;
     LSG::Slate::FWidgetGallery Gallery;
     LSG::Slate::FDrawList DrawList;
+    TUniquePtr<IRHIDevice> Device;
+    TUniquePtr<IRHITexture> Target;
+    TUniquePtr<IRHISwapchain> Swapchain;
+    TUniquePtr<IRHICommandList> Commands;
+    TUniquePtr<IRHIFence> Fence;
+    std::unique_ptr<LSG::Slate::FSlateRenderer> Renderer;
+    bool bFontsLoaded = false;
     std::chrono::steady_clock::time_point LastFrame = std::chrono::steady_clock::now();
     float Scale = 1, Left = 0, Top = 0;
     int ActivePointer = -1;

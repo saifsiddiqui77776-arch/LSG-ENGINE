@@ -28,3 +28,11 @@ and [header licenses](https://github.com/KhronosGroup/Vulkan-Headers/tree/vulkan
 The debug APK includes these notices under `assets/licenses/`; the release APK
 includes VMA and the header licenses. The procedural cube, checkerboard and bitmap
 diagnostic glyphs are original engine content, generated without external assets.
+# Phase 9 text and style dependencies
+
+- FreeType 2.13.3 (`534ad3456055ee1f65ecde3bcf22a656a31514d1`): FreeType License (FTL), selected instead of its alternative GPL license. Statically linked; upstream FTL.TXT and copyright notices bundled in APK assets.
+- HarfBuzz 10.2.0 (`818890f8f6c364ed111689a40ad510c415e559a1`): MIT-style license, statically linked; upstream COPYING bundled.
+- SheenBidi 3.1.0 (`ad1e91b4fc0f70480bd817931c05699837b1b7fb`): Apache-2.0, statically linked; upstream LICENSE and NOTICE bundled.
+- nlohmann/json 3.11.3: MIT, header-only theme parser; upstream LICENSE.MIT bundled.
+- Inter, Noto Sans SC, Noto Sans Arabic and Noto Sans Devanagari: SIL Open Font License 1.1. Unmodified font binaries and each upstream OFL notice are fetched from Google Fonts revision `97b86ff6f36da243cc5de16185f9e82eebec2970`. CI bundles notices and records SHA-256 in `Fonts/Manifest.json`.
+- Slate icon vectors are original LSG work; no third-party editor icon assets are used.

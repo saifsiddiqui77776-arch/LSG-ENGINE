@@ -2,6 +2,9 @@
 
 #include <android/input.h>
 #include <jni.h>
+#include <android/asset_manager.h>
+#include "GlesRHI.h"
+#include "SlateStyle.h"
 
 #include <cctype>
 #include <cstdio>
@@ -45,10 +48,30 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_lsg_engine_MainActivity_nativeGall
 FSlateGalleryRenderer::FSlateGalleryRenderer() {
     std::lock_guard Lock(SnapshotMutex); Snapshot = "{}";
 }
+void FSlateGalleryRenderer::Release() {
+    if (Device) Device->WaitIdle();
+    Renderer.reset(); Commands.reset(); Fence.reset(); Target.reset(); Swapchain.reset(); Device.reset();
+}
 void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugOverlay& Overlay, android_app* App) {
+    (void)Overlay;
+    if (!bFontsLoaded) {
+        for (const auto* Name : {"Inter", "NotoSansSC", "NotoSansArabic", "NotoSansDevanagari"}) {
+            const auto Path = std::string("Fonts/") + Name + ".ttf";
+            auto* Asset = AAssetManager_open(App->activity->assetManager, Path.c_str(), AASSET_MODE_BUFFER);
+            if (!Asset) continue;
+            const auto Length = AAsset_getLength64(Asset);
+            if (Length > 0 && Length <= 32 * 1024 * 1024) {
+                std::vector<std::uint8_t> Bytes(static_cast<std::size_t>(Length));
+                if (AAsset_read(Asset, Bytes.data(), Bytes.size()) == Length) Text.AddFont(std::move(Bytes));
+            }
+            AAsset_close(Asset);
+        }
+        bFontsLoaded = true;
+    }
+    FSlateText::Set(&Text);
     const auto Start = std::chrono::steady_clock::now();
     const double Delta = std::chrono::duration<double>(Start - LastFrame).count(); LastFrame = Start;
-    Scale = std::max(1.0f, W.Density); Left = static_cast<float>(W.SafeArea.Left); Top = static_cast<float>(W.SafeArea.Top) + 44 * Scale;
+    Scale = std::max(1.0f, W.Density) * FSlateStyleSet::Get().GetScale(); Left = static_cast<float>(W.SafeArea.Left); Top = static_cast<float>(W.SafeArea.Top) + 44 * Scale;
     Gallery.Frame({std::max(0.0f, (static_cast<float>(W.Width - W.SafeArea.Right) - Left) / Scale),
                    std::max(0.0f, (static_cast<float>(W.Height - W.SafeArea.Bottom) - Top) / Scale)}, Delta, DrawList);
     const auto Focus = Gallery.GetApplication().GetFocus();
@@ -68,24 +91,28 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
         EditingWidget = Focus;
     }
     bRequestText = false;
-    if (!Overlay.Begin(W)) return;
-    for (const auto& E : DrawList) {
-        Overlay.SetClip(static_cast<int>(Left + E.Clip.X * Scale), static_cast<int>(Top + E.Clip.Y * Scale),
-                        static_cast<int>(E.Clip.W * Scale), static_cast<int>(E.Clip.H * Scale));
-        const int X = static_cast<int>(Left + E.Bounds.X * Scale), Y = static_cast<int>(Top + E.Bounds.Y * Scale);
-        const int Width = static_cast<int>(E.Bounds.W * Scale), Height = static_cast<int>(E.Bounds.H * Scale);
-        if (E.Type == EDrawType::Text) {
-            std::string Text = E.Text; for (auto& C : Text) C = static_cast<char>(std::toupper(static_cast<unsigned char>(C)));
-            Overlay.Text(Text.c_str(), X + 2, Y + 4, std::max(1, static_cast<int>(Scale)));
-        } else if (E.Type == EDrawType::Image) {
-            // Original built-in checker image, presented by the Phase 8 debug adapter.
-            for (int R = 0; R < 4; ++R) for (int C = 0; C < 4; ++C) {
-                const float V = (R + C) % 2 ? 0.8f : 0.2f;
-                Overlay.Rect(X + C * Width / 4, Y + R * Height / 4, Width / 4, Height / 4, V, V * 0.8f, 0.6f);
-            }
-        } else Overlay.Rect(X, Y, Width, Height, E.Color.R, E.Color.G, E.Color.B);
+    if (!Device) {
+        Device = CreateGlesRHIDevice();
+        if (!Device) return;
+        FRHISwapchainDesc Desc; Desc.Width = W.Width; Desc.Height = W.Height;
+        Swapchain = Device->CreateSwapchain(Desc); Commands = Device->CreateCommandList(); Fence = Device->CreateFence(true);
+        Renderer = std::make_unique<FSlateRenderer>();
+        if (!Swapchain || !Commands || !Fence || !Renderer->Initialize(*Device, Swapchain->GetFormat())) { Release(); return; }
     }
-    Overlay.End();
+    if (!Fence->Wait()) return;
+    if (Swapchain->GetWidth() != static_cast<unsigned>(W.Width) || Swapchain->GetHeight() != static_cast<unsigned>(W.Height)) {
+        if (!Swapchain->Resize(W.Width, W.Height)) return;
+    }
+    unsigned Image = 0;
+    if (Swapchain->AcquireNextImage(Image) != ERHISwapchainStatus::Ok || !Commands->Begin()) return;
+    FSlateBatcher Batcher; const auto Batches = Batcher.Build(DrawList, Text, Scale, {Left, Top});
+    if (!Renderer->Prepare(*Device, *Commands, Batches, Text)) return;
+    auto* ImageTarget = Swapchain->GetImage(Image);
+    FRHIBarrier Barrier{ImageTarget, nullptr, EResourceState::Undefined, EResourceState::ColorAttachment}; Commands->ResourceBarrier(&Barrier, 1);
+    Renderer->Draw(*Commands, ImageTarget, Batches);
+    Barrier.Before = EResourceState::ColorAttachment; Barrier.After = EResourceState::Present; Commands->ResourceBarrier(&Barrier, 1);
+    Fence->Reset();
+    if (!Commands->End() || !Device->Submit(Commands.get(), Fence.get()) || Swapchain->Present(Image) != ERHISwapchainStatus::Ok) { Release(); return; }
     const auto Tree = Gallery.GetTree();
     const auto B = Tree->GetGeometry().Bounds;
     const double CpuMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - Start).count();

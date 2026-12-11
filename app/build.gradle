@@ -34,6 +34,7 @@ android {
         }
     }
     buildFeatures { prefab true; buildConfig true }
+    sourceSets { main { assets.srcDir '../Engine/Content/Slate' } }
     testOptions { unitTests.includeAndroidResources = true }
     signingConfigs {
         fixed {

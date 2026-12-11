@@ -1,4 +1,5 @@
 #include "Controls.h"
+#include "SlateStyle.h"
 
 #include <charconv>
 #include <cstdio>
@@ -33,14 +34,17 @@ void SButton::SetText(TAttribute<std::string> Value) {
 }
 FVector2 SButton::MeasureButton() {
     const auto D = SCompoundWidget::ComputeDesiredSize();
-    return {std::max(88.0f, D.X + 20), std::max(40.0f, D.Y + 8)};
+    return {std::max(64.0f, D.X + 16), std::max(24.0f, D.Y + 6)};
 }
 void SButton::ArrangeButton() {
     if (Content) { auto B = Geometry.Bounds.Inset(FMargin(10, 4, 10, 4)); Content->Arrange({B, Geometry.Clip, Geometry.Scale}); }
 }
 void SButton::PaintButton(FDrawList& Out) const {
-    const FColor C = !IsEnabled() ? FColor{0.12f, 0.12f, 0.12f, 1} : bPressed ? FColor{0.15f, 0.45f, 0.7f, 1} : IsFocused() ? FColor{0.23f, 0.35f, 0.5f, 1} : FColor{0.23f, 0.25f, 0.29f, 1};
+    const auto& Style = FSlateStyleSet::Get();
+    const FColor C = Style.Button(!IsEnabled() ? ESlateState::Disabled : bPressed ? ESlateState::Pressed : IsHovered() ? ESlateState::Hovered : ESlateState::Normal);
     AddRect(Out, Geometry.Bounds, C);
+    Out.back().Radius = Style.GetRadius();
+    if (IsFocused()) { AddRect(Out, Geometry.Bounds, Style.Color("accent")); Out.back().Radius = Style.GetRadius(); Out.back().BorderWidth = 1; }
 }
 FReply SButton::HandleButton(const FUIEvent& E) {
     if (E.Type == EEventType::PointerDown) { bPressed = true; Invalidate(); return FReply::Handled().CapturePointer().SetFocus(); }
@@ -48,7 +52,7 @@ FReply SButton::HandleButton(const FUIEvent& E) {
     if (E.Type == EEventType::PointerUp && bPressed) {
         bPressed = false; Invalidate();
         auto Callback = Clicked;
-        if (Geometry.Clip.Contains(E.Position) && Callback) Callback();
+        if (FSlateStyleSet::Get().HitBounds(Geometry.Bounds).Contains(E.Position) && Callback) Callback();
         return FReply::Handled().ReleasePointer();
     }
     if (E.Type == EEventType::KeyDown && (E.Key == EKey::Enter || E.Key == EKey::Space)) { auto Callback = Clicked; if (Callback) Callback(); return FReply::Handled(); }

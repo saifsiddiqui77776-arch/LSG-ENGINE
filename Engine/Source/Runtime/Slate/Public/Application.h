@@ -19,6 +19,7 @@ public:
 private:
     FWidget Root;
     std::weak_ptr<SWidget> Focus, Capture, DragTarget;
+    std::vector<std::weak_ptr<SWidget>> HoverPath;
     std::shared_ptr<FDragDropOperation> Drag;
     std::shared_ptr<FUICommandList> Commands;
     bool IsAttached(const FWidget& Widget) const;

@@ -1,0 +1,3 @@
+#pragma once
+inline constexpr const char* kSlateVertex = R"LSGSHADER(@LSG_SLATE_VERTEX@)LSGSHADER";
+inline constexpr const char* kSlateFragment = R"LSGSHADER(@LSG_SLATE_FRAGMENT@)LSGSHADER";

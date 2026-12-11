@@ -1,0 +1,101 @@
+#include <gtest/gtest.h>
+#include "SlateRenderer.h"
+#include "SlateStyle.h"
+#include "SlateIcons.h"
+#include "Gallery.h"
+#include <fstream>
+#include <set>
+
+using namespace LSG::Slate;
+namespace {
+void Fonts(FSlateText& Text) {
+    for (const auto* Name : {"Inter", "NotoSansSC", "NotoSansArabic", "NotoSansDevanagari"})
+        ASSERT_TRUE(Text.LoadFont(std::string(LSG_SLATE_CONTENT) + "/Fonts/" + Name + ".ttf")) << Name;
+}
+}
+TEST(SlateText, LatinKerningAndLigaturesUseShapedMetrics) {
+    FSlateText Text; Fonts(Text);
+    const float Separate = Text.Shape("A").Size.X + Text.Shape("V").Size.X;
+    EXPECT_LT(Text.Shape("AV").Size.X, Separate);
+    const auto Ligature = Text.Shape("office");
+    EXPECT_LT(Ligature.Glyphs.size(), 6u); EXPECT_FALSE(Ligature.bMissingGlyphs);
+    EXPECT_GT(Ligature.Size.X, 10);
+}
+TEST(SlateText, ChineseArabicAndIndicFallbackHaveNoMissingGlyphs) {
+    FSlateText Text; Fonts(Text);
+    for (const auto& Sample : {std::string("中文场景编辑器"), std::string("مرحباً بالعالم"), std::string("हिन्दी नमस्ते दुनिया")}) {
+        const auto Shape = Text.Shape(Sample);
+        ASSERT_FALSE(Shape.Glyphs.empty()); EXPECT_FALSE(Shape.bMissingGlyphs) << Sample;
+        EXPECT_GT(Shape.Size.X, 0);
+        for (const auto& G : Shape.Glyphs) { EXPECT_NE(G.Glyph, 0u); EXPECT_GT(G.Face, 0u); }
+    }
+}
+TEST(SlateText, UnicodeBidiKeepsLatinDigitsAndReversesArabicClusters) {
+    FSlateText Text; Fonts(Text);
+    const auto Pure = Text.Shape("مرحبا");
+    ASSERT_GT(Pure.Glyphs.size(), 2u); EXPECT_GT(Pure.Glyphs.front().Cluster, Pure.Glyphs.back().Cluster);
+    const std::string Input = "LSG مرحبا 123";
+    const auto Mixed = Text.Shape(Input); EXPECT_FALSE(Mixed.bMissingGlyphs);
+    std::vector<unsigned> Digits;
+    for (const auto& G : Mixed.Glyphs) if (G.Cluster >= Input.find("123")) Digits.push_back(G.Cluster);
+    ASSERT_EQ(Digits.size(), 3u); EXPECT_LT(Digits[0], Digits[1]); EXPECT_LT(Digits[1], Digits[2]);
+}
+TEST(SlateText, AtlasCachesSdfGlyphsAndResetRetiresPages) {
+    FSlateText Text; Fonts(Text);
+    const auto Shape = Text.Shape("A"); ASSERT_EQ(Shape.Glyphs.size(), 1u);
+    const auto G = Shape.Glyphs[0]; const auto A = Text.GetGlyph(G.Face, G.Glyph);
+    ASSERT_GT(A.Width, 0); ASSERT_EQ(Text.GetPages().size(), 1u);
+    const auto Revision = Text.GetPages()[0].Revision;
+    EXPECT_EQ(A.UV, Text.GetGlyph(G.Face, G.Glyph).UV); EXPECT_EQ(Revision, Text.GetPages()[0].Revision);
+    unsigned Low = 0, High = 0;
+    for (std::size_t I = 0; I < Text.GetPages()[0].Pixels.size(); I += 4) { const auto V = Text.GetPages()[0].Pixels[I]; Low += V > 0 && V < 128; High += V > 128; }
+    EXPECT_GT(Low, 0u); EXPECT_GT(High, 0u); Text.ResetAtlas(); EXPECT_TRUE(Text.GetPages().empty());
+}
+TEST(SlateText, InvalidFontsMalformedUtf8AndInputBoundsAreHandled) {
+    FSlateText Text; EXPECT_FALSE(Text.AddFont({1, 2, 3})); Fonts(Text);
+    EXPECT_FALSE(Text.Shape(std::string("a\xffz", 3)).Glyphs.empty());
+    EXPECT_LE(Text.Shape(std::string(70000, 'a')).Glyphs.size(), 65536u);
+    EXPECT_GT(Text.Shape("a", -100).Size.X, 0);
+}
+TEST(SlateStyle, ThemeColorsScaleAndTransactionalValidation) {
+    FSlateStyleSet Style;
+    EXPECT_FLOAT_EQ(Style.Color("window").R, 26.0f / 255);
+    EXPECT_FLOAT_EQ(Style.Color("accent").B, 224.0f / 255);
+    EXPECT_FALSE(Style.LoadJson("{}")); EXPECT_FLOAT_EQ(Style.Color("panel").R, 36.0f / 255);
+    Style.SetScale(9); EXPECT_EQ(Style.GetScale(), 2); Style.SetScale(0); EXPECT_EQ(Style.GetScale(), 1);
+    Style.SetDensity(ESlateDensity::Touch); EXPECT_EQ(Style.HitBounds({10, 10, 20, 20}), (FRect{0, 0, 40, 40}));
+    Style.SetDensity(ESlateDensity::Compact); EXPECT_EQ(Style.HitBounds({10, 10, 20, 20}), (FRect{10, 10, 20, 20}));
+}
+TEST(SlateBatcher, PreservesPainterOrderAndMergesAdjacentCompatibleInstances) {
+    FSlateText Text; FSlateBatcher Batcher;
+    FDrawElement A; A.Bounds = {1, 2, 10, 20}; A.Clip = {0, 0, 100, 100};
+    auto Image = A; Image.Type = EDrawType::Image; Image.Resource = "Save";
+    const auto Data = Batcher.Build({A, A, Image, A}, Text, 2, {5, 7});
+    ASSERT_EQ(Data.Instances.size(), 4u); ASSERT_EQ(Data.Batches.size(), 3u);
+    EXPECT_EQ(Data.Batches[0].Count, 2u); EXPECT_EQ(Data.Batches[1].First, 2u);
+    EXPECT_EQ(Data.Instances[0].Bounds, (std::array<float, 4>{7, 11, 20, 40}));
+}
+TEST(SlateBatcher, NineSliceSplineRotationAndRoundedMaskHaveExplicitGeometry) {
+    FSlateText Text; FSlateBatcher Batcher;
+    FDrawElement Nine; Nine.Type = EDrawType::NineSlice; Nine.Bounds = {0, 0, 120, 60}; Nine.Clip = {0, 0, 200, 200}; Nine.Slice = FMargin(8);
+    auto Data = Batcher.Build({Nine}, Text); ASSERT_EQ(Data.Instances.size(), 9u); EXPECT_EQ(Data.Instances[0].Bounds[2], 8);
+    FDrawElement Wire = Nine; Wire.Type = EDrawType::Spline; Wire.Control1 = {80, 0}; Wire.Control2 = {20, 100}; Wire.End = {100, 100}; Wire.BorderWidth = 2;
+    Data = Batcher.Build({Wire}, Text); EXPECT_EQ(Data.Instances.size(), 64u);
+    Nine.Type = EDrawType::Rect; Nine.Rotation = .5f; Nine.RoundedClip = {0, 0, 50, 50}; Nine.ClipRadius = 8;
+    Data = Batcher.Build({Nine}, Text); EXPECT_FLOAT_EQ(Data.Instances[0].Transform[1], std::sin(.5f)); EXPECT_EQ(Data.Instances[0].Params[3], 8);
+}
+TEST(SlateIcons, OriginalVectorsRasterizeEveryRequestedSizeWithoutOverlap) {
+    const auto Pixels = FSlateIcons::Rasterize(); ASSERT_EQ(Pixels.size(), FSlateIcons::AtlasSize * FSlateIcons::AtlasSize * 4);
+    for (const unsigned Size : {16, 20, 40}) for (const auto& Name : FSlateIcons::Names()) {
+        const auto UV = FSlateIcons::UV(Name, Size); unsigned Covered = 0;
+        for (unsigned Y = 0; Y < Size; ++Y) for (unsigned X = 0; X < Size; ++X) {
+            const unsigned I = ((static_cast<unsigned>(UV.Y * FSlateIcons::AtlasSize) + Y) * FSlateIcons::AtlasSize + static_cast<unsigned>(UV.X * FSlateIcons::AtlasSize) + X) * 4;
+            ASSERT_LT(I + 3, Pixels.size()); Covered += Pixels[I + 3] > 0;
+        }
+        EXPECT_GT(Covered, 0u) << Name;
+    }
+}
+TEST(SlateRendering, SharedShaderCompilesAndReflectsStorageAtlasAndPushAbi) {
+    const auto Shader = FSlateRenderer::CompileShaders(); ASSERT_TRUE(Shader.IsValid()) << Shader.Error;
+    EXPECT_EQ(Shader.Vertex.PushSize, 32u); EXPECT_EQ(Shader.Vertex.Bindings.size(), 1u); EXPECT_EQ(Shader.Fragment.Bindings.size(), 2u);
+}

@@ -6,6 +6,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch pinned OFL gallery fonts
+        run: python3 Scripts/FetchSlateFonts.py
       - name: HeaderTool scanner tests
         run: python3 Engine/Source/Programs/HeaderTool/HeaderToolTests.py
       - name: Shader preprocessor tests
@@ -50,6 +52,8 @@ jobs:
       LSAN_OPTIONS: exitcode=23
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch pinned OFL gallery fonts
+        run: python3 Scripts/FetchSlateFonts.py
       - name: Install Vulkan and shader compiler build dependencies
         run: sudo apt-get update -qq && sudo apt-get install -y libvulkan-dev libegl1-mesa-dev libgles2-mesa-dev glslang-tools spirv-cross libxcb1-dev
       - name: Configure instrumented host tests
