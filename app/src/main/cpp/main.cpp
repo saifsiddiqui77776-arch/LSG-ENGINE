@@ -200,6 +200,38 @@ void renderFrame(Engine& e, android_app* app) {
     }
 }
 
+void syncWindowFocus(Engine& e, android_app* app, const char* reason) {
+    // A recreated activity can already own focus before native startup observes
+    // GAINED_FOCUS. Query this activity instead of assuming that resume means focus.
+    if (app->activity == nullptr || app->activity->vm == nullptr) return;
+    JNIEnv* env = nullptr;
+    if (app->activity->vm->AttachCurrentThread(&env, nullptr) != JNI_OK) {
+        LSG_LOGE("Focus sync (%s): failed to attach native thread", reason);
+        return;
+    }
+    const jclass activityClass = env->GetObjectClass(app->activity->javaGameActivity);
+    const jmethodID method = activityClass != nullptr
+                                ? env->GetMethodID(activityClass, "hasWindowFocus", "()Z")
+                                : nullptr;
+    bool bFocused = false;
+    if (method != nullptr) {
+        bFocused = env->CallBooleanMethod(app->activity->javaGameActivity, method) == JNI_TRUE;
+    }
+    if (env->ExceptionCheck() || method == nullptr) {
+        env->ExceptionClear();
+        LSG_LOGE("Focus sync (%s): hasWindowFocus query failed", reason);
+    } else {
+        const bool bWasFocused = e.window.bFocused;
+        e.window.bFocused = bFocused;
+        if (!bFocused) e.input.Cancel();
+        LSG_LOGI("Focus sync (%s): activity=%p focused=%d->%d resumed=%d", reason,
+                 app->activity, bWasFocused ? 1 : 0, bFocused ? 1 : 0,
+                 e.window.bResumed ? 1 : 0);
+    }
+    if (activityClass != nullptr) env->DeleteLocalRef(activityClass);
+    app->activity->vm->DetachCurrentThread();
+}
+
 void handleCmd(android_app* app, int32_t cmd) {
     auto* e = static_cast<Engine*>(app->userData);
     switch (cmd) {
@@ -220,6 +252,7 @@ void handleCmd(android_app* app, int32_t cmd) {
                     }
                 }
             }
+            syncWindowFocus(*e, app, "INIT_WINDOW");
             break;
         case APP_CMD_TERM_WINDOW:
             if (e->renderMode == ERenderMode::Vulkan) {
@@ -233,16 +266,25 @@ void handleCmd(android_app* app, int32_t cmd) {
         case APP_CMD_PAUSE:
             e->window.bResumed = false;
             e->input.Cancel();
+            LSG_LOGI("APP_CMD_PAUSE: activity=%p resumed=0 focused=%d", app->activity,
+                     e->window.bFocused ? 1 : 0);
             break;
         case APP_CMD_RESUME:
             e->window.bResumed = true;
+            LSG_LOGI("APP_CMD_RESUME: activity=%p resumed=1 focused=%d", app->activity,
+                     e->window.bFocused ? 1 : 0);
+            syncWindowFocus(*e, app, "RESUME");
             break;
         case APP_CMD_GAINED_FOCUS:
             e->window.bFocused = true;
+            LSG_LOGI("APP_CMD_GAINED_FOCUS: activity=%p resumed=%d focused=1", app->activity,
+                     e->window.bResumed ? 1 : 0);
             break;
         case APP_CMD_LOST_FOCUS:
             e->window.bFocused = false;
             e->input.Cancel();
+            LSG_LOGI("APP_CMD_LOST_FOCUS: activity=%p resumed=%d focused=0", app->activity,
+                     e->window.bResumed ? 1 : 0);
             break;
         default:
             break;
