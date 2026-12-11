@@ -89,7 +89,6 @@ const FShapedText& FSlateText::Shape(const std::string& Text, float Size) {
         if (P.Value < 32) continue;
         bool bFound = false;
         for (unsigned F = 0; F < Impl->Fonts.size(); ++F) if (FT_Get_Char_Index(Impl->Fonts[F]->Face, P.Value)) { P.Face = F; bFound = true; break; }
-        Out.bMissingGlyphs |= !bFound && !hb_unicode_general_category(hb_unicode_funcs_get_default(), P.Value);
         if (!bFound && P.Value != 0x200c && P.Value != 0x200d && !(P.Value >= 0x202a && P.Value <= 0x2069)) Out.bMissingGlyphs = true;
     }
     SBCodepointSequence Seq{SBStringEncodingUTF8, Input.data(), Input.size()};
@@ -115,7 +114,7 @@ const FShapedText& FSlateText::Shape(const std::string& Text, float Size) {
                 if (P.Start < Run.offset || P.Start >= Run.offset + Run.length || P.Value == '\r' || P.Value == '\n') continue;
                 const bool bWeak = WeakScript(P.Script);
                 if (!bWeak) Script = P.Script;
-                if ((P.Script == HB_SCRIPT_INHERITED || P.Value == 0x200d || P.Value == 0x200c) && !Segments.empty()) P.Face = LastFace;
+                if ((P.Script == HB_SCRIPT_INHERITED || P.Value == 0x200d || P.Value == 0x200c || P.Value == ' ') && !Segments.empty()) P.Face = LastFace;
                 if (Segments.empty() || Segments.back().Face != P.Face || Segments.back().Script != Script)
                     Segments.push_back({P.Start, P.End, P.Face, Script});
                 else Segments.back().End = P.End;

@@ -34,6 +34,11 @@ jobs:
         with:
           name: host-test-log
           path: build/Testing/Temporary/LastTest.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: slate-render-images
+          path: build/Source/Runtime/Core/Tests/Slate*.ppm
       - name: Build benchmarks (Release)
         run: |
           cmake -S Engine -B build-rel -DCMAKE_BUILD_TYPE=Release -DLSG_BUILD_TESTS=OFF

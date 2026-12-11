@@ -121,9 +121,9 @@ jobs:
         run: |
           mkdir -p app/src/main/assets/licenses
           cp Docs/Licenses/GlslangCInterface.txt app/src/main/assets/licenses/GlslangCInterface.txt
-          curl -fsSL "https://raw.githubusercontent.com/freetype/freetype/534ad3456055ee1f65ecde3bcf22a656a31514d1/docs/FTL.TXT" -o app/src/main/assets/licenses/FreeType-FTL.txt
-          curl -fsSL "https://raw.githubusercontent.com/freetype/freetype/534ad3456055ee1f65ecde3bcf22a656a31514d1/docs/LICENSE.TXT" -o app/src/main/assets/licenses/FreeType.txt
-          curl -fsSL "https://raw.githubusercontent.com/harfbuzz/harfbuzz/818890f8f6c364ed111689a40ad510c415e559a1/COPYING" -o app/src/main/assets/licenses/HarfBuzz.txt
+          curl -fsSL "https://raw.githubusercontent.com/freetype/freetype/42608f77f20749dd6ddc9e0536788eaad70ea4b5/docs/FTL.TXT" -o app/src/main/assets/licenses/FreeType-FTL.txt
+          curl -fsSL "https://raw.githubusercontent.com/freetype/freetype/42608f77f20749dd6ddc9e0536788eaad70ea4b5/LICENSE.TXT" -o app/src/main/assets/licenses/FreeType.txt
+          curl -fsSL "https://raw.githubusercontent.com/harfbuzz/harfbuzz/7b27c8edd46c674e01dd226fa9e1aa7549f5c436/COPYING" -o app/src/main/assets/licenses/HarfBuzz.txt
           curl -fsSL "https://raw.githubusercontent.com/Tehreer/SheenBidi/ad1e91b4fc0f70480bd817931c05699837b1b7fb/LICENSE" -o app/src/main/assets/licenses/SheenBidi.txt
           curl -fsSL "https://raw.githubusercontent.com/Tehreer/SheenBidi/ad1e91b4fc0f70480bd817931c05699837b1b7fb/NOTICE" -o app/src/main/assets/licenses/SheenBidi-NOTICE.txt
           curl -fsSL "https://raw.githubusercontent.com/nlohmann/json/v3.11.3/LICENSE.MIT" -o app/src/main/assets/licenses/nlohmann-json.txt

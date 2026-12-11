@@ -13,6 +13,9 @@
 #include "VulkanRHI.h"
 #include "GlobalShaders.h"
 #include "Files/PlatformFile.h"
+#include "SlateRenderer.h"
+#include "SlateStyle.h"
+#include <fstream>
 
 namespace {
 struct FContext {
@@ -96,6 +99,61 @@ bool RenderCube(IRHIDevice& Device, uint32 W, uint32 H, float Time, std::vector<
     return Device.GetValidationErrorCount() == 0;
 }
 }  // namespace
+
+TEST(SlateGpu, VulkanAndGlesMatchMultilingualTextRoundedClipsAndPainterOrder) {
+    using namespace LSG::Slate;
+    FSlateText Text;
+    for (const auto* Name : {"Inter", "NotoSansSC", "NotoSansArabic", "NotoSansDevanagari"})
+        ASSERT_TRUE(Text.LoadFont(std::string(LSG_SLATE_CONTENT) + "/Fonts/" + Name + ".ttf"));
+    FDrawList Draw;
+    const FRect Clip{0, 0, 512, 256};
+    FDrawElement Panel; Panel.Bounds = {8, 8, 496, 240}; Panel.Clip = Clip; Panel.Color = {.14f, .14f, .14f, 1}; Panel.Radius = 8; Draw.push_back(Panel);
+    FDrawElement Rounded = Panel; Rounded.Bounds = {330, 20, 80, 60}; Rounded.Color = {1, 0, 0, 1}; Rounded.Radius = 16; Draw.push_back(Rounded);
+    Rounded.Bounds = {370, 40, 90, 50}; Rounded.Color = {0, .5f, 1, .5f}; Rounded.Rotation = .3f; Draw.push_back(Rounded);
+    FDrawElement Mask = Panel; Mask.Bounds = {340, 110, 100, 80}; Mask.Color = {0, 1, 0, 1}; Mask.RoundedClip = {360, 120, 60, 60}; Mask.ClipRadius = 20; Draw.push_back(Mask);
+    for (unsigned I = 0; I < 4; ++I) {
+        const char* Samples[] = {"English: AV office", "中文：场景编辑器", "العربية: مرحباً LSG 123", "हिन्दी: नमस्ते दुनिया"};
+        FDrawElement E; E.Type = EDrawType::Text; E.Text = Samples[I]; E.Bounds = {20, 24.0f + I * 38, 300, 35}; E.Clip = Clip; E.FontSize = 20; E.Color = {.88f, .88f, .88f, 1}; Draw.push_back(E);
+    }
+    FSlateBatcher Batcher; const auto Data = Batcher.Build(Draw, Text);
+    ASSERT_FALSE(Data.Instances.empty());
+    auto Render = [&](IRHIDevice& Device, std::vector<uint8>& Pixels) {
+        FSlateRenderer Renderer;
+        if (!Renderer.Initialize(Device, EPixelFormat::R8G8B8A8_UNORM)) return false;
+        auto Target = Device.CreateTexture({512, 256, 1, EPixelFormat::R8G8B8A8_UNORM, ETextureUsage::ColorAttachment | ETextureUsage::TransferSrc, "SlateGolden"});
+        auto Readback = Device.CreateBuffer({512 * 256 * 4, EBufferUsage::TransferDst, true, "SlateGoldenReadback"});
+        auto Commands = Device.CreateCommandList(); auto Fence = Device.CreateFence();
+        if (!Target || !Readback || !Commands || !Fence || !Commands->Begin() || !Renderer.Prepare(Device, *Commands, Data, Text)) return false;
+        FRHIBarrier Barrier{Target.get(), nullptr, EResourceState::Undefined, EResourceState::ColorAttachment}; Commands->ResourceBarrier(&Barrier, 1);
+        Renderer.Draw(*Commands, Target.get(), Data); Barrier.Before = EResourceState::ColorAttachment; Barrier.After = EResourceState::TransferSrc; Commands->ResourceBarrier(&Barrier, 1);
+        Commands->CopyTextureToBuffer(Target.get(), Readback.get());
+        if (!Commands->End() || !Device.Submit(Commands.get(), Fence.get()) || !Fence->Wait()) return false;
+        auto* Bytes = static_cast<const uint8*>(Readback->Map()); if (!Bytes) return false;
+        Pixels.resize(512 * 256 * 4);
+        for (unsigned Y = 0; Y < 256; ++Y) std::memcpy(Pixels.data() + Y * 512 * 4, Bytes + (Device.GetBackend() == ERHIBackend::GLES ? 255 - Y : Y) * 512 * 4, 512 * 4);
+        Readback->Unmap(); return Device.GetValidationErrorCount() == 0;
+    };
+    FVulkanRHICreateInfo Info; Info.bEnableValidation = true; Info.bRequireSurfaceSupport = false;
+    auto Vulkan = CreateVulkanRHIDevice(Info); ASSERT_NE(Vulkan, nullptr);
+    std::vector<uint8> Vk, Gl; ASSERT_TRUE(Render(*Vulkan, Vk)); Vulkan.reset();
+    FContext Context; ASSERT_TRUE(Context.Initialize()); auto Gles = CreateGlesRHIDevice(); ASSERT_NE(Gles, nullptr); ASSERT_TRUE(Render(*Gles, Gl));
+    unsigned Bad = 0; double Error = 0;
+    for (std::size_t I = 0; I < Vk.size(); ++I) { const auto D = std::abs(static_cast<int>(Vk[I]) - Gl[I]); Error += D; Bad += D > 16; }
+    std::cout << "Slate backend parity: mean=" << Error / Vk.size() << " bad=" << Bad << '\n';
+    EXPECT_LT(Error / Vk.size(), 1.0); EXPECT_LT(Bad, Vk.size() / 100);
+    auto Pixel = [&](unsigned X, unsigned Y, unsigned C) { return Vk[(Y * 512 + X) * 4 + C]; };
+    EXPECT_GT(Pixel(350, 40, 0), 240); EXPECT_LT(Pixel(331, 21, 0), 80);
+    EXPECT_GT(Pixel(390, 150, 1), 240); EXPECT_LT(Pixel(345, 115, 1), 80);
+    for (unsigned Line = 0; Line < 4; ++Line) {
+        unsigned Bright = 0;
+        for (unsigned Y = 20 + Line * 38; Y < 58 + Line * 38; ++Y) for (unsigned X = 20; X < 300; ++X) Bright += Pixel(X, Y, 0) > 150;
+        EXPECT_GT(Bright, 100u) << "language " << Line;
+    }
+    for (const auto& Pair : {std::make_pair("SlateVulkan.ppm", &Vk), std::make_pair("SlateGles.ppm", &Gl)}) {
+        std::ofstream Image(Pair.first, std::ios::binary); Image << "P6\n512 256\n255\n";
+        for (std::size_t I = 0; I < Pair.second->size(); I += 4) Image.write(reinterpret_cast<const char*>(Pair.second->data() + I), 3);
+    }
+}
 
 TEST(GlesRHITests, RuntimeReloadAndPersistentProgramBinaryPreservePixels) {
     FContext Context;
