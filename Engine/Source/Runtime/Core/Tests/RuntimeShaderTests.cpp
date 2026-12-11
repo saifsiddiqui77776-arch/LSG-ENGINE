@@ -75,6 +75,7 @@ TEST(RuntimeShaderTests, EveryGlobalProgramBuildsReflectedLayouts) {
             EXPECT_EQ(Program.DescriptorLayout.Bindings[0].Stages, EShaderStageFlags::AllGraphics);
             ASSERT_EQ(Program.PushConstants.Num(), 1);
             EXPECT_EQ(Program.PushConstants[0].Size, 16u);
+            EXPECT_EQ(Program.Compiled.Vertex.PushBlock, "FDrawPushConstants");
         }
     }
 }

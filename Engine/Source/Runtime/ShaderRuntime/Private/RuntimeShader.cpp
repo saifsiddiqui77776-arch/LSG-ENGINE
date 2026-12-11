@@ -75,7 +75,7 @@ bool Reflect(FShaderStageReflection& Out, std::string& Error) {
                         spvc_compiler_get_type_handle(Compiler, R.base_type_id), &Size))) return false;
                 if (Count != 1 || Size > 128 || Size == 0) { Error = "Unsupported push-constant range"; return false; }
                 Out.PushSize = static_cast<uint32_t>(Size);
-                Out.PushBlock = R.name;
+                Out.PushBlock = spvc_compiler_get_name(Compiler, R.base_type_id);
                 Out.PushAbi = TypeAbi(Compiler, R.base_type_id);
                 continue;
             }
@@ -140,10 +140,11 @@ FShaderCompileResult CompileRuntimeShader(const std::string& Vertex, const std::
     const std::lock_guard Lock(CompilerMutex);
     static FProcess Process;
     if (!Process.bValid) { Out.Error = "glslang initialization failed"; return Out; }
-    const std::unique_ptr<glslang_program_t, decltype(&glslang_program_delete)> Program(glslang_program_create(), glslang_program_delete);
-    if (!Program) { Out.Error = "Cannot allocate compiler program"; return Out; }
     using FShaderPtr = std::unique_ptr<glslang_shader_t, decltype(&glslang_shader_delete)>;
     std::vector<FShaderPtr> Shaders;
+    // glslang programs borrow their stage shaders; destroy the program first.
+    const std::unique_ptr<glslang_program_t, decltype(&glslang_program_delete)> Program(glslang_program_create(), glslang_program_delete);
+    if (!Program) { Out.Error = "Cannot allocate compiler program"; return Out; }
     constexpr int Messages = GLSLANG_MSG_SPV_RULES_BIT | GLSLANG_MSG_VULKAN_RULES_BIT;
     for (unsigned I = 0; I < 2; ++I) {
         glslang_input_t Input{};

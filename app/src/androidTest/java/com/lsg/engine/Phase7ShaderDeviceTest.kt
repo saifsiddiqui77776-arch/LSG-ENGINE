@@ -147,6 +147,14 @@ class Phase7ShaderDeviceTest {
                 @Suppress("DEPRECATION")
                 initial = it.windowManager.defaultDisplay.rotation
             }
+            await("landscape transform settles") {
+                var current = initial
+                scenario.onActivity {
+                    @Suppress("DEPRECATION")
+                    current = it.windowManager.defaultDisplay.rotation
+                }
+                if (current == 1 || current == 3) { initial = current; true } else false
+            }
             // Force the opposite landscape transform and verify the display actually changes.
             scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE }
             var rotated = initial
@@ -161,6 +169,7 @@ class Phase7ShaderDeviceTest {
             assertEquals("fallback remains active after rotation", "GLES", activity?.lastShaderBackend)
             assertEquals("no shader errors after rotation", "", activity?.lastShaderError)
             File(images, "Orientation.txt").writeText("fallback=GLES initialRotation=$initial rotatedRotation=$rotated\n")
+            scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE }
         }
     }
 }
