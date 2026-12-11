@@ -273,6 +273,10 @@ class Phase5DeviceTest {
             val edit = editor()
             edit.setText("A")
             edit.setSelection(1)
+        }
+        SystemClock.sleep(500)
+        main {
+            val edit = editor()
             val connection = checkNotNull(edit.onCreateInputConnection(EditorInfo()))
             connection.setComposingText("हिन्दी", 1)
             assertEquals(1, BaseInputConnection.getComposingSpanStart(edit.text))
