@@ -44,24 +44,27 @@ set(LSG_SHADER_HEADER_DIR "${CMAKE_CURRENT_BINARY_DIR}/Generated")
 set(LSG_SHADER_HEADER "${LSG_SHADER_HEADER_DIR}/LitCubeShadersSpirv.h")
 file(MAKE_DIRECTORY "${LSG_SHADER_SPV_DIR}" "${LSG_SHADER_HEADER_DIR}")
 
+find_program(LSG_SPIRV_CROSS NAMES spirv-cross REQUIRED)
+set(LSG_SHADER_COMPILER "${LSG_GLSLANG}")
+if(LSG_GLSLC)
+  set(LSG_SHADER_COMPILER "${LSG_GLSLC}")
+endif()
+set(LSG_SHADER_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../Source/Programs/ShaderCompiler/CompileShader.py")
+# Include edits and newly added include files must invalidate generated shaders.
+file(GLOB_RECURSE LSG_SHADER_INCLUDES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.glsl")
+
 function(lsg_compile_shader SOURCE_FILE STAGE OUT_SPV)
-  if(LSG_GLSLC)
-    add_custom_command(
-      OUTPUT "${OUT_SPV}"
-      COMMAND "${LSG_GLSLC}" --target-env=vulkan1.1 "-fshader-stage=${STAGE}" "${SOURCE_FILE}" -o "${OUT_SPV}"
-      DEPENDS "${SOURCE_FILE}"
-      COMMENT "Compiling shader ${STAGE} -> SPIR-V (${OUT_SPV})"
-      VERBATIM
-    )
-  else()
-    add_custom_command(
-      OUTPUT "${OUT_SPV}"
-      COMMAND "${LSG_GLSLANG}" -V --target-env vulkan1.1 -S "${STAGE}" "${SOURCE_FILE}" -o "${OUT_SPV}"
-      DEPENDS "${SOURCE_FILE}"
-      COMMENT "Compiling shader ${STAGE} -> SPIR-V (${OUT_SPV})"
-      VERBATIM
-    )
-  endif()
+  add_custom_command(
+    OUTPUT "${OUT_SPV}" "${OUT_SPV}.gles" "${OUT_SPV}.json"
+    BYPRODUCTS "${OUT_SPV}.glsl"
+    COMMAND "${Python3_EXECUTABLE}" "${LSG_SHADER_SCRIPT}"
+            --source "${SOURCE_FILE}" --root "${CMAKE_CURRENT_SOURCE_DIR}"
+            --stage "${STAGE}" --compiler "${LSG_SHADER_COMPILER}"
+            --cross "${LSG_SPIRV_CROSS}" --out "${OUT_SPV}" ${ARGN}
+    DEPENDS "${SOURCE_FILE}" "${LSG_SHADER_SCRIPT}" ${LSG_SHADER_INCLUDES}
+    COMMENT "Compiling ${STAGE} -> SPIR-V, GLSL ES 3.2 and reflection"
+    VERBATIM
+  )
 endfunction()
 
 set(_LIT_CUBE_VERT_SPV "${LSG_SHADER_SPV_DIR}/LitCube.vert.spv")
@@ -82,7 +85,43 @@ add_custom_command(
   VERBATIM
 )
 
-add_custom_target(LSGCompiledShaders DEPENDS "${LSG_SHADER_HEADER}")
+set(LSG_GLES_HEADER "${LSG_SHADER_HEADER_DIR}/LitCubeShadersGles.h")
+set(_EMBED_GLES_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../Source/Programs/ShaderCompiler/EmbedGles.py")
+add_custom_command(
+  OUTPUT "${LSG_GLES_HEADER}"
+  COMMAND "${Python3_EXECUTABLE}" "${_EMBED_GLES_SCRIPT}" --out "${LSG_GLES_HEADER}"
+          "kLitCubeVertGles=${_LIT_CUBE_VERT_SPV}"
+          "kLitCubeFragGles=${_LIT_CUBE_FRAG_SPV}"
+  DEPENDS "${_LIT_CUBE_VERT_SPV}.gles" "${_LIT_CUBE_VERT_SPV}.json"
+          "${_LIT_CUBE_FRAG_SPV}.gles" "${_LIT_CUBE_FRAG_SPV}.json" "${_EMBED_GLES_SCRIPT}"
+  VERBATIM
+)
+set(LSG_SOURCE_HEADER "${LSG_SHADER_HEADER_DIR}/LitCubeShaderSources.h")
+set(_EMBED_SOURCE_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../Source/Programs/ShaderCompiler/EmbedSource.py")
+add_custom_command(OUTPUT "${LSG_SOURCE_HEADER}"
+  COMMAND "${Python3_EXECUTABLE}" "${_EMBED_SOURCE_SCRIPT}" "${LSG_SOURCE_HEADER}"
+          "kLitCubeVertexSource=${_LIT_CUBE_VERT_SPV}.glsl"
+          "kLitCubeFragmentSource=${_LIT_CUBE_FRAG_SPV}.glsl"
+  DEPENDS "${_LIT_CUBE_VERT_SPV}" "${_LIT_CUBE_FRAG_SPV}" "${_EMBED_SOURCE_SCRIPT}"
+  VERBATIM)
+set(_GLOBAL_SOURCE_ARGS "")
+set(_GLOBAL_SPV "")
+foreach(_SPEC "Fullscreen.vert|vert|kFullscreenVertexSource" "Fullscreen.frag|frag|kFullscreenFragmentSource"
+              "UI.vert|vert|kUIVertexSource" "UI.frag|frag|kUIFragmentSource" "Post.frag|frag|kPostFragmentSource")
+  string(REPLACE "|" ";" _PARTS "${_SPEC}")
+  list(GET _PARTS 0 _FILE)
+  list(GET _PARTS 1 _STAGE)
+  list(GET _PARTS 2 _NAME)
+  set(_SPV "${LSG_SHADER_SPV_DIR}/${_FILE}.spv")
+  lsg_compile_shader("${CMAKE_CURRENT_SOURCE_DIR}/${_FILE}" "${_STAGE}" "${_SPV}")
+  list(APPEND _GLOBAL_SPV "${_SPV}")
+  list(APPEND _GLOBAL_SOURCE_ARGS "${_NAME}=${_SPV}.glsl")
+endforeach()
+set(LSG_GLOBAL_HEADER "${LSG_SHADER_HEADER_DIR}/GlobalShaderSources.h")
+add_custom_command(OUTPUT "${LSG_GLOBAL_HEADER}"
+  COMMAND "${Python3_EXECUTABLE}" "${_EMBED_SOURCE_SCRIPT}" "${LSG_GLOBAL_HEADER}" ${_GLOBAL_SOURCE_ARGS}
+  DEPENDS ${_GLOBAL_SPV} "${_EMBED_SOURCE_SCRIPT}" VERBATIM)
+add_custom_target(LSGCompiledShaders DEPENDS "${LSG_SHADER_HEADER}" "${LSG_GLES_HEADER}" "${LSG_SOURCE_HEADER}" "${LSG_GLOBAL_HEADER}")
 add_library(LSGShaders INTERFACE)
 add_dependencies(LSGShaders LSGCompiledShaders)
 target_include_directories(LSGShaders INTERFACE "${LSG_SHADER_HEADER_DIR}")

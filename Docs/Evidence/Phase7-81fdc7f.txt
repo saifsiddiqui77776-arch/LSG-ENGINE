@@ -1,0 +1,72 @@
+Phase 7 acceptance evidence
+Implementation: 81fdc7ff31122591277ee4c923b6c1c2b906569a
+Branch: feature/phase-7-shaders
+Device: RMX3785, Android 15, real Vulkan and Mali GLES drivers
+PR #15: keep open and unmerged; Phase 8 unstarted
+
+Host tests: https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48839779041
+Android APK: https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48839779055
+Both completed successfully for this exact implementation, confirmed by gh run list.
+Host: 969 selected, 968 passed, 1 Vulkan ASTC capability skip
+Stress: 2 passed; input overlay: 2 passed; ASan/LSan: 100 passed
+Android unit XML: 33 passed, 0 failures/errors/skips
+No local Gradle, NDK or CMake build ran.
+
+Artifact ZIP SHA-256 verified against GitHub's published digest before extracting:
+lsg-debug-apk (artifact 16554190786):
+21e51690704ec6c45d99e51f0b8ab2c25c2089fb1055c8b34df30ab51f5b1978
+lsg-input-device-tests-apk (artifact 16552708437):
+f8b3b16ea91d9b73a6f13516b3517c85d1bfe92c7c88f5b44235710905a2cdd8
+Extracted and installed app APK SHA-256:
+3ccc6789d01f9d1c0851187ffede590e708bfba23f1c158dbfd98bfb6181cef9
+Extracted and installed device-test APK SHA-256:
+d7e13444777b27a1c504865c184903bf1ff1c96890840ccb50a2e1f062eeb9ee
+Installed package APK bytes were hashed again with Android shell access.
+
+Phone command:
+am instrument -w -e class com.lsg.engine.Phase7ShaderDeviceTest com.lsg.engine.test/androidx.test.runner.AndroidJUnitRunner
+Output:
+com.lsg.engine.Phase7ShaderDeviceTest:..
+Time: 17.548
+OK (2 tests)
+
+Live edit changes pixels, invalid compile retains revision, visible red banner,
+and repair restores baseline RGBA byte-for-byte on both backends: PASS.
+Independent PNG decode uses the unchanged test rule: every second pixel, first
+600 rows, R>90, R>2G and R>2B. Required red samples >1000.
+Vulkan red samples: 126500; GLES red samples: 126508; screenshots: 2400x1080.
+Fixed-time image: 512x384 RGBA, time 0.5 seconds, canonical top-left rows.
+meanRGB=0.000011867947048611111/255
+badPixelFraction=0.0
+Thresholds: mean <=2/255, fraction <=0.01 for pixels with any channel error >16.
+backend=Vulkan fallback=false initialRotation=1 rotatedRotation=3
+backend=GLES fallback=true initialRotation=1 rotatedRotation=3
+Fallback injects failure after real Vulkan scene creation; both rotated backends
+remain active with no shader error. This is injected-failure fallback coverage.
+
+Real render graph: LitCubeMainPass -> GlobalPostPass -> GlobalFullscreenPass.
+Host GlesRHITests.GlobalFullscreenAndPostMatchVulkanAndCpuReference: PASS.
+96x64: meanRGB=0/255 badPixelFraction=0
+64x96: meanRGB=0.0000542535/255 badPixelFraction=0
+Host checks three executed passes, CPU tone-map channel error <=2, changed scene
+pixels >5%, opaque alpha, and zero backend validation errors.
+Independent phone comparison with the verified 915aaa1 direct-cube captures:
+Post formula: round((1-exp(-directRGB/255))*255), exposure=1
+Vulkan/GLES maximum CPU channel error: 0 / 0
+Vulkan/GLES fraction of pixels changed by >2: 0.9980926513671875 / 0.9980926513671875
+This verifies the new effect in actual device output, including final copy orientation.
+
+Phone shader restored before and after acceptance; original/current SHA-256:
+1151b47152783da9f9dc5d91c886fa2ec0268ab991c4f885d18950ada08bc2f2
+MeshBase remains the LitCube program. UI is compile/reflection tested only.
+
+Raw artifacts, instrumentation, reports, 8 RGBA captures and 6 PNGs:
+/sdcard/Download/lsg-phase7-81fdc7f/
+Exports were decoded from run-as base64; all 16 SHA-256 values match app originals.
+Selected evidence SHA-256:
+Comparison.txt 4b087b60367cb353c12153cf740b0db9023032197c5b6d37a03d9474a5975608
+Orientation.txt 8f7fbc1ec6747b11353142a32be96f2fddb1dd400afa2e7ded27fc74baaf290d
+Vulkan-1.rgba / Vulkan-3.rgba ddd939730121aea569ddf1e433d8463e07c2c6b7152481b7f46ca7f3de0e5a12
+GLES-1.rgba / GLES-3.rgba 9ca89f6c02151659f17b2bc4e963e9bf3d0498857c77d6a9517d671f9410ea72
+Vulkan-error-banner.png e73517efb27ae46bb5882708f51deae24a32074eea8be1667bdcd77b816e8077
+GLES-error-banner.png dd13a3253b67161fbba00440b441d6dd624c9e5b9ecfe08c34444a4dd841cc08

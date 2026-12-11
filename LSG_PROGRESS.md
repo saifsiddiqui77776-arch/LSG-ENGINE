@@ -6,7 +6,14 @@
 
 ## ABHI KAHAN HO
 
-- Phone par graphics ka kaam ho gaya hai.
+- Phase 7 ka cube phone par sahi chal raha hai.
+- Shader ki zaroori license soochna app mein jod di hai.
+- Phone par shader badalna aur dono tasveeron ka milaan pass hai.
+- Laal galti ki tasveer aur dono graphics ki rotation ki jaanch pass hai.
+- Galti theek karne par purani tasveer bilkul wapas aati hai.
+- Naye effects ko asli scene par laga diya hai.
+- Naye effects wale scene ki poori jaanch pass hai.
+- App se bahar jaakar lautna aur graphics badalna pass hai.
 - Phone par touch aur text tests pass hain.
 - Core ke phone tests pass hain aur speed ke natije likh diye hain.
 
@@ -17,6 +24,7 @@
 - Phase 3 — Core phone par ✅
 - Phase 4 — Objects aur save/load ✅
 - Phase 6 — Phone par graphics ✅
+- Phase 7 — Shader aur naye effects ki poori jaanch ✅
 
 ## 🟡 KAAM BAAKI
 
@@ -29,7 +37,6 @@
 
 ## ⬜ ABHI SHURU NAHI HUA
 
-- Phase 7 — Graphics ka backup raasta
 - Phase 8 — UI ki buniyad
 - Phase 9 — UI ka look aur text
 - Phase 10 — Tabs aur windows

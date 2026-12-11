@@ -4,13 +4,7 @@ layout(location = 0) in vec3 inPosition;
 layout(location = 1) in vec3 inNormal;
 layout(location = 2) in vec2 inTexCoord;
 
-layout(set = 0, binding = 0) uniform FSceneUniforms {
-    mat4 Model;
-    mat4 ViewProj;
-    mat4 PreRotation;
-    vec4 LightDirection; // xyz = direction toward light (normalized), w = ambient intensity
-    vec4 LightColor;     // rgb = directional light color, a = specular intensity
-} Scene;
+#include "Common/SceneUniforms.glsl"
 
 layout(push_constant) uniform FDrawPushConstants {
     vec4 TintColor;

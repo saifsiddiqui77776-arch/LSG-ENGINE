@@ -26,6 +26,10 @@ add_subdirectory(
     "${CMAKE_CURRENT_BINARY_DIR}/LSGShaders"
 )
 add_subdirectory(
+    "${CMAKE_CURRENT_LIST_DIR}/../../../../Engine/Source/Runtime/ShaderRuntime"
+    "${CMAKE_CURRENT_BINARY_DIR}/LSGShaderRuntime"
+)
+add_subdirectory(
     "${CMAKE_CURRENT_LIST_DIR}/../../../../Engine/Source/Runtime/RHI"
     "${CMAKE_CURRENT_BINARY_DIR}/LSGRHI"
 )
@@ -34,9 +38,13 @@ add_subdirectory(
     "${CMAKE_CURRENT_BINARY_DIR}/LSGRHIVulkan"
 )
 
+add_subdirectory(
+    "${CMAKE_CURRENT_LIST_DIR}/../../../../Engine/Source/Runtime/RHIGLES"
+    "${CMAKE_CURRENT_BINARY_DIR}/LSGRHIGLES"
+)
 add_library(lsgengine SHARED main.cpp AndroidInput.cpp AndroidDeviceBridge.cpp
             AndroidStorage.cpp InputDebugOverlay.cpp NativeCrashHandler.cpp VulkanCubeRenderer.cpp)
 target_sources(lsgengine PRIVATE "$<$<CONFIG:Debug>:${CMAKE_CURRENT_SOURCE_DIR}/DebugInputProbe.cpp>")
 target_compile_definitions(lsgengine PRIVATE "$<$<CONFIG:Debug>:LSG_INPUT_DEVICE_TESTS>")
 target_compile_options(lsgengine PRIVATE -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
-target_link_libraries(lsgengine LSGCore LSGPlatform LSGRHI LSGRHIVulkan game-activity::game-activity_static EGL GLESv3 android log)
+target_link_libraries(lsgengine LSGCore LSGPlatform LSGRHI LSGRHIVulkan LSGRHIGLES game-activity::game-activity_static EGL GLESv3 android log)
