@@ -6,7 +6,7 @@
 
 ## ABHI KAHAN HO
 
-- Phase 7 mein backup graphics par bhi wahi cube chalane ka kaam ho raha hai.
+- Phase 7 mein backup graphics aur cube ki tasveer ka milaan pass hai.
 - Phone par graphics ka kaam ho gaya hai.
 - Phone par touch aur text tests pass hain.
 - Core ke phone tests pass hain aur speed ke natije likh diye hain.
@@ -21,7 +21,7 @@
 
 ## 🟡 KAAM BAAKI
 
-- Phase 7 — Backup graphics aur dono tasveeron ka milaan jaanchna baaki hai.
+- Phase 7 — Shader badalte hi naya asar dikhana aur phone par jaanch baaki hai.
 - Speed — memory aur async file read dheeme hain, baad me theek karna.
 - Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
 

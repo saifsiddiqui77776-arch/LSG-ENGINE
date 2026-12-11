@@ -8,7 +8,7 @@ Build only on GitHub Actions; use feature PRs and keep this PR unmerged.
 1. Shared offline shader pipeline (this PR): bounded local includes, deterministic
    `--define NAME[=VALUE]` permutations, Vulkan 1.1 SPIR-V, SPIRV-Cross GLSL ES 3.2
    and reflection manifests. The existing Vulkan cube uses the shared source path.
-2. GLES 3.2 backend implementing the existing RHI (implemented; CI pending): resources, descriptors, graphics
+2. GLES 3.2 backend implementing the existing RHI (implemented; CI passed at `f231143`): resources, descriptors, graphics
    commands, fences and render-graph transitions, EGL lifecycle and capability checks.
    Integrate the same cube scene and explicit backend selection/fallback.
 3. Runtime async shader compilation, device/driver/source-keyed persistent program
@@ -56,7 +56,9 @@ at most 2/255 and at most 1% of pixels with a channel error above 16/255. Both i
 must contain foreground and opaque alpha. GL readback rows are explicitly flipped
 to the shared top-left image convention. Thresholds allow rasterizer edge/precision
 differences while detecting incorrect uniforms, UVs, depth, winding or orientation.
-They must pass before claiming parity; no new phone evidence is recorded.
+All six comparisons and the 20 EGL surface-replacement cycles passed for
+`f231143`, which passed Host tests and Android APK. See [validation evidence](Phase7Validation.md).
+No new phone evidence is recorded.
 
 ## GLES platform and current limits
 
