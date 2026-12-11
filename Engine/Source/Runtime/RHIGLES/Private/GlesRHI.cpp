@@ -1024,7 +1024,7 @@ class FDevice final : public IRHIDevice {
         if (!Compiled) {
             std::array<char, 4096> Message{};
             glGetShaderInfoLog(Resource->Handle, Message.size(), nullptr, Message.data());
-            LOG(LogRHI, Error, "GLES shader %s: %s", Desc.DebugName.c_str(), Message.data());
+            LOG(LogRHI, Error, "GLES shader %s: %s", *Desc.DebugName, Message.data());
             State->Fail("shader compilation failed");
             return nullptr;
         }
@@ -1295,6 +1295,6 @@ TUniquePtr<IRHIDevice> CreateGlesRHIDevice() {
             State.Caps.bSupportsASTC_LDR = true;
     }
     if (!State.Check()) return nullptr;
-    LOG(LogRHI, Display, "GLES 3.2 RHI: %s", State.Caps.DeviceName.c_str());
+    LOG(LogRHI, Display, "GLES 3.2 RHI: %s", *State.Caps.DeviceName);
     return Device;
 }
