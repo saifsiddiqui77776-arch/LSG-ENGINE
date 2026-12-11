@@ -170,6 +170,16 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) { publishText() }
             })
+            if (useSlateGallery()) {
+                setSingleLine(true)
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                setOnEditorActionListener { _, _, _ ->
+                    publishText()
+                    emit(0, code = KeyEvent.KEYCODE_ENTER, value = 1f)
+                    hideEditor()
+                    true
+                }
+            }
         }
         addContentView(textEditor, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, (64 * resources.displayMetrics.density).toInt(),

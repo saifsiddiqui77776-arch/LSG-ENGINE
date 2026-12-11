@@ -116,6 +116,11 @@ void SScrollBox::SetScrollOffset(float Value) {
     Offset = std::clamp(FiniteNonnegative(Value), 0.0f, Max);
     Invalidate();
 }
+void SScrollBox::Reveal(FRect Bounds) {
+    if (Bounds.Y < Geometry.Bounds.Y) SetScrollOffset(Offset + Bounds.Y - Geometry.Bounds.Y);
+    else if (Bounds.Y + Bounds.H > Geometry.Bounds.Y + Geometry.Bounds.H)
+        SetScrollOffset(Offset + Bounds.Y + Bounds.H - Geometry.Bounds.Y - Geometry.Bounds.H);
+}
 void SScrollBox::ArrangeScroll() {
     if (!Content) return;
     Offset = std::clamp(Offset, 0.0f, std::max(0.0f, Content->GetDesiredSize().Y - Geometry.Bounds.H));
@@ -176,16 +181,18 @@ FVector2 SWrapBox::MeasureWrap() {
     float X = 0, Y = 0, Line = 0, Width = 0;
     for (const auto& Slot : Slots) {
         const auto D = Padded(Slot);
-        if (X > 0 && X + D.X > WrapWidth) { Y += Line; X = Line = 0; }
+        if (X > 0 && X + D.X > std::min(WrapWidth, AvailableWidth)) { Y += Line; X = Line = 0; }
         X += D.X; Line = std::max(Line, D.Y); Width = std::max(Width, X);
     }
     return {Width, Y + Line};
 }
 void SWrapBox::ArrangeWrap() {
+    const float NewWidth = std::min(WrapWidth, Geometry.Bounds.W);
+    if (AvailableWidth != NewWidth) { AvailableWidth = NewWidth; Invalidate(); }
     float X = 0, Y = 0, Line = 0;
     for (const auto& Slot : Slots) {
         const auto D = Padded(Slot);
-        if (X > 0 && X + D.X > Geometry.Bounds.W) { Y += Line; X = Line = 0; }
+        if (X > 0 && X + D.X > NewWidth) { Y += Line; X = Line = 0; }
         ArrangeSlot(Slot, {Geometry.Bounds.X + X, Geometry.Bounds.Y + Y, D.X, D.Y});
         X += D.X; Line = std::max(Line, D.Y);
     }

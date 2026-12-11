@@ -8,6 +8,13 @@ Host tests run `48868398419` compiled the toolkit but failed linking RTTI-enable
 test subclasses against non-RTTI widget bases. All public widget virtuals now use
 inline wrappers around nonvirtual implementation helpers. Fresh verification is pending.
 
+Review commit `506364a` passes Host tests run `48869452332`: 989 tests pass,
+one host ASTC capability skip, two object stress and two overlay cases pass, and
+all 100 existing sanitizer cases pass. The 600-frame expanded-tree CPU p95 is
+0.147736 ms (max 0.188672 ms) on the host. These timings are not phone FPS evidence.
+The final follow-up additionally covers focus reveal, GPU clip pixels, command
+predicate mutation and runs the Slate suite under ASan/LSan; its CI is pending.
+
 ## Host checks
 
 `SlateTests.cpp` is manually registered in the Core test target outside Core-only

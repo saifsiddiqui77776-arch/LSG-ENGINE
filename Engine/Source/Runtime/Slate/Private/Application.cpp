@@ -57,7 +57,12 @@ void FSlateApplication::SetFocus(FWidget Widget) {
     if (Widget && (!IsInteractive(Widget) || !Widget->IsFocusable())) return;
     if (Focus.lock() == Widget) return;
     if (auto Old = Focus.lock()) Old->OnFocusChanged(false);
-    Focus = Widget; if (Widget) Widget->OnFocusChanged(true);
+    Focus = Widget;
+    if (Widget) {
+        Widget->OnFocusChanged(true);
+        const auto Bounds = Widget->GetGeometry().Bounds;
+        for (auto Parent = Widget->GetParent(); Parent; Parent = Parent->GetParent()) Parent->BringIntoView(Bounds);
+    }
 }
 std::vector<FWidget> FSlateApplication::PathTo(FWidget Widget) const {
     std::vector<FWidget> Path;

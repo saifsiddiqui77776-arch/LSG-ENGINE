@@ -123,6 +123,15 @@ TEST(SlateEvents, ScrollGestureCancelsPressedChildAndPopupEscapesAnchorClip) {
     EXPECT_EQ(App.HitTest({20, 100}).back()->GetTypeName(), "STextBlock");
     App.RouteEvent(Pointer(EEventType::PointerDown, 290, 290)); EXPECT_FALSE(Combo->IsOpen());
 }
+TEST(SlateEvents, KeyboardFocusRevealsOffscreenControl) {
+    auto Scroll = std::make_shared<SScrollBox>(); auto Box = std::make_shared<SVerticalBox>();
+    auto A = std::make_shared<SButton>(), B = std::make_shared<SButton>();
+    Box->AddSlot(FSlot{.Widget = A}); Box->AddSlot(FSlot{.Widget = Fixed(100, 500)}); Box->AddSlot(FSlot{.Widget = B}); Scroll->SetContent(Box);
+    FSlateApplication App; App.SetRoot(Scroll); FDrawList Draw; App.Frame({200, 100}, 0, Draw);
+    App.RouteEvent(Key(EKey::Tab)); App.RouteEvent(Key(EKey::Tab)); App.Frame({200, 100}, 0, Draw);
+    EXPECT_EQ(App.GetFocus(), B); EXPECT_GT(Scroll->GetScrollOffset(), 400);
+    EXPECT_TRUE(B->GetGeometry().Clip.Contains({B->GetGeometry().Bounds.X + 5, B->GetGeometry().Bounds.Y + 5}));
+}
 TEST(SlateEvents, DragDropEnterOverLeaveAndPayload) {
     auto Root = std::make_shared<SHorizontalBox>(); auto A = Fixed(100, 100), B = Fixed(100, 100);
     Root->AddSlot(FSlot{.Widget = A}); Root->AddSlot(FSlot{.Widget = B}); Layout(Root, 200, 100);
@@ -198,6 +207,15 @@ TEST(SlateCommands, ShortcutsEnabledStateAndBuilders) {
     FUIEvent E = Key(EKey::Enter); E.bControl = true; EXPECT_FALSE(Commands->Process(E)); bEnabled = true; EXPECT_TRUE(Commands->Process(E)); EXPECT_EQ(Count, 1);
     FMenuBuilder Menu(Commands); Menu.AddMenuEntry("Run"); EXPECT_EQ(Menu.Build()->GetChildren().size(), 1u);
     FToolBarBuilder Toolbar(Commands); Toolbar.AddToolBarButton("Run"); EXPECT_EQ(Toolbar.Build()->GetChildren().size(), 1u);
+}
+TEST(SlateCommands, PredicatesMayRegisterCommandsWithoutInvalidatingExecution) {
+    auto Commands = std::make_shared<FUICommandList>(); int Count = 0;
+    Commands->Register({"Run", "RUN", {}, [&] { ++Count; }, [Weak = std::weak_ptr<FUICommandList>(Commands)] {
+        const auto List = Weak.lock();
+        for (int I = 0; I < 100; ++I) List->Register({"Added" + std::to_string(I), "ADDED", {}, {}, {}, {}});
+        return true;
+    }, {}});
+    EXPECT_TRUE(Commands->Execute("Run")); EXPECT_EQ(Count, 1);
 }
 TEST(SlateAnimation, CurvesPauseLoopAndCompletion) {
     FCurveSequence Sequence; const auto Curve = Sequence.AddCurve(0.5, 1, ECurveEase::InOut);

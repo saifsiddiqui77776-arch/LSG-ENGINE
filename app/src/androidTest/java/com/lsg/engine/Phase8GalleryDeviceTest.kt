@@ -72,9 +72,10 @@ class Phase8GalleryDeviceTest {
             assertTrue("sustained 60 FPS (59 minimum mean tolerance): $report", mean >= 59.0)
             assertTrue("no severe scrolling stalls: $report", fps.all { it >= 55 })
             val offset = state().getDouble("offset")
+            val frame = state().getLong("frame")
             scenario.moveToState(Lifecycle.State.CREATED)
             scenario.moveToState(Lifecycle.State.RESUMED)
-            await("gallery resumes") { state().optInt("fps") >= 59 }
+            await("gallery resumes with new frames") { state().optLong("frame") > frame + 90 && state().optInt("fps") >= 59 }
             assertEquals("scroll offset survives surface recreation", offset, state().getDouble("offset"), 1.0)
             instrumentation.waitForIdleSync()
             SystemClock.sleep(250)

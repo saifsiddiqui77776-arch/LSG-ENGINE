@@ -74,6 +74,7 @@ public:
     virtual void OnOutsidePointerDown(FVector2) {}
     virtual bool SupportsTextInput() const { return false; }
     virtual std::string GetEditableText() const { return {}; }
+    virtual void BringIntoView(FRect) {}
     virtual std::string GetTypeName() const { return "SWidget"; }
     const FGeometry& GetGeometry() const { return Geometry; }
     FVector2 GetDesiredSize() const { return DesiredSize; }

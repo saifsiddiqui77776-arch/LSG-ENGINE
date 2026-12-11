@@ -10,9 +10,12 @@ const FUICommandInfo* FUICommandList::Find(const std::string& Name) const {
     return nullptr;
 }
 bool FUICommandList::Execute(const std::string& Name) const {
-    const auto* Command = Find(Name);
-    if (!Command || !Command->Execute || (Command->CanExecute && !Command->CanExecute())) return false;
-    const auto Callback = Command->Execute; Callback(); return true;
+    const auto* Found = Find(Name);
+    if (!Found) return false;
+    // Predicates and actions may register commands and reallocate the list.
+    const auto Command = *Found;
+    if (!Command.Execute || (Command.CanExecute && !Command.CanExecute())) return false;
+    Command.Execute(); return true;
 }
 bool FUICommandList::Process(const FUIEvent& E) const {
     for (const auto& Command : Commands) if (Command.Chord.Key != EKey::None && Command.Chord.Matches(E)) return Execute(Command.Name);
@@ -27,10 +30,12 @@ public:
         SetText(Command->Label); SetOnClicked([this] { Commands->Execute(Name); });
     }
     void Tick(double) override {
-        CheckThread(); const auto* C = Commands->Find(Name);
-        const bool bNew = C && (!C->CanExecute || C->CanExecute());
+        CheckThread(); const auto* Found = Commands->Find(Name);
+        if (!Found) { SetEnabled(false); return; }
+        const auto C = *Found;
+        const bool bNew = !C.CanExecute || C.CanExecute();
         if (bNew != IsEnabled()) SetEnabled(bNew);
-        const bool bNewChecked = C && C->IsChecked && C->IsChecked();
+        const bool bNewChecked = C.IsChecked && C.IsChecked();
         if (bChecked != bNewChecked) { bChecked = bNewChecked; Invalidate(); }
     }
 protected:

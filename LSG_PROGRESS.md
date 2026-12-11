@@ -7,7 +7,8 @@
 ## ABHI KAHAN HO
 
 - UI ki gallery aur phone ke tests jod diye hain.
-- Badi list ki speed aur phone ki jaanch baaki hai.
+- UI ke computer wale tests pass hain.
+- Gallery ko phone par chala kar dekhna baaki hai.
 - Phase 7 ka cube phone par sahi chal raha hai.
 - Shader ki zaroori license soochna app mein jod di hai.
 - Phone par shader badalna aur dono tasveeron ka milaan pass hai.

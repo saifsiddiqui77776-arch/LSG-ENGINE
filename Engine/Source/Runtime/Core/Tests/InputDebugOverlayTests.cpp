@@ -102,3 +102,29 @@ TEST(InputDebugOverlayTests, ResourceRecreationAndSafeAreaTextClipping) {
     EXPECT_EQ(Pixel(0, 0)[1], 0);
     EXPECT_EQ(glGetError(), static_cast<GLenum>(GL_NO_ERROR));
 }
+
+TEST(InputDebugOverlayTests, PerElementClipPreservesGlyphUvAndBatchOrder) {
+    FOffscreenContext Context;
+    ASSERT_TRUE(Context.Initialize());
+    FInputDebugOverlay Overlay;
+    FPlatformWindow Window;
+    Window.SetMetrics(64, 64, 1, {});
+    Clear();
+    ASSERT_TRUE(Overlay.Begin(Window));
+    Overlay.SetClip(4, 4, 8, 8);
+    Overlay.Rect(0, 0, 20, 20, 1, 0, 0);
+    Overlay.SetClip(22, 3, 4, 8);
+    Overlay.Text("A", 20, 3, 2);
+    Overlay.SetClip(40, 40, 8, 8);
+    Overlay.Rect(32, 32, 24, 24, 0, 0, 1);
+    Overlay.End();
+    EXPECT_EQ(Pixel(3, 4)[0], 0);
+    EXPECT_GT(Pixel(4, 4)[0], 240);
+    EXPECT_EQ(Pixel(12, 4)[0], 0);
+    EXPECT_EQ(Pixel(20, 3)[0], 0);
+    EXPECT_GT(Pixel(22, 3)[0], 240);
+    EXPECT_EQ(Pixel(26, 3)[0], 0);
+    EXPECT_GT(Pixel(40, 40)[2], 240);
+    EXPECT_EQ(Pixel(48, 40)[2], 0);
+    EXPECT_EQ(glGetError(), static_cast<GLenum>(GL_NO_ERROR));
+}

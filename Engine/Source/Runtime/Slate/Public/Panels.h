@@ -90,6 +90,7 @@ public:
     void SetScrollOffset(float Value);
     float GetScrollOffset() const { return Offset; }
     void SetViewportSize(FVector2 Value) { CheckThread(); ViewportSize = Value; Invalidate(); }
+    void BringIntoView(FRect Bounds) override { Reveal(Bounds); }
     FReply OnPreviewEvent(const FUIEvent& Event) override { return PreviewScroll(Event); }
     FReply OnEvent(const FUIEvent& Event) override { return HandleScroll(Event); }
     std::string GetTypeName() const override { return "SScrollBox"; }
@@ -101,6 +102,7 @@ protected:
     void ArrangeScroll();
     FReply PreviewScroll(const FUIEvent& Event);
     FReply HandleScroll(const FUIEvent& Event);
+    void Reveal(FRect Bounds);
 private:
     bool bDragging = false;
     float LastY = 0;
@@ -133,6 +135,7 @@ public:
     std::string GetTypeName() const override { return "SWrapBox"; }
 protected:
     float WrapWidth = 400;
+    float AvailableWidth = 400;
     FVector2 ComputeDesiredSize() override { return MeasureWrap(); }
     void OnArrange() override { ArrangeWrap(); }
     FVector2 MeasureWrap();
