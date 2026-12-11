@@ -1,4 +1,5 @@
 # Changelog
+- Phase 9 frame overlap: phone scrolling improves to 58.75 FPS mean, but serialized GPU fence waits cost 9–12 ms. Rotate two independently fenced renderer/command/resource slots; unchanged acceptance thresholds require a final retest.
 - Phase 9 performance follow-up: replace GLES per-draw push UBO overwrites with one aligned immutable snapshot stream per submission; remove the gallery's redundant default-framebuffer clear and expose frame-stage timings. Multilingual/lifecycle/density/scale phone acceptance passes, but the unchanged scrolling gate remains open.
 - Phase 9 acceptance: exercise actual density/scale button taps, both density modes and 100/150/200% layouts on the phone, with compositor screenshots and bounded-tree/error assertions.
 - Phase 9 memory fix: generate SDF from the normally rasterized glyph bitmap, preserving intersections while avoiding pinned FreeType's outline-overlap use-after-free. Final CI and phone checks pending.

@@ -5,6 +5,7 @@
 #include "SlateRenderer.h"
 
 #include <chrono>
+#include <array>
 
 /** Phone adapter for Phase 8's platform-independent retained UI. */
 class FSlateGalleryRenderer {
@@ -22,9 +23,13 @@ private:
     TUniquePtr<IRHIDevice> Device;
     TUniquePtr<IRHITexture> Target;
     TUniquePtr<IRHISwapchain> Swapchain;
-    TUniquePtr<IRHICommandList> Commands;
-    TUniquePtr<IRHIFence> Fence;
-    std::unique_ptr<LSG::Slate::FSlateRenderer> Renderer;
+    struct FFrame {
+        TUniquePtr<IRHICommandList> Commands;
+        TUniquePtr<IRHIFence> Fence;
+        std::unique_ptr<LSG::Slate::FSlateRenderer> Renderer;
+    };
+    std::array<FFrame, 2> Frames;
+    std::size_t NextFrame = 0;
     bool bFontsLoaded = false;
     std::chrono::steady_clock::time_point LastFrame = std::chrono::steady_clock::now();
     float Scale = 1, Left = 0, Top = 0;

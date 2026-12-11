@@ -34,6 +34,14 @@ The follow-up uses aligned immutable GLES push snapshots instead of repeated
 overwrites of the same UBO between draws, removes a redundant default-framebuffer
 clear, and records layout/wait/batch/submit/present times. Final retest pending.
 
+Follow-up `afe91e7` passes Host/Android (1,007 host, 137 sanitizer and 37 Android
+unit cases); the rendering phone case passes in 34.18 s. Twelve actual swipes
+reach first row 45, using eight reused widgets and zero RHI errors, but mean FPS
+58.75 (minimum 55) fails the unchanged >=59 gate. Timings show 9–12 ms fence waits
+in serialized frames. The adapter now rotates two independent renderer/command/
+fence slots with private instances/atlases/descriptors/stencil, waiting only for
+the slot being reused. Matching CI/phone acceptance remains pending.
+
 Reference review samples the supplied JPEGs as visual/color references only.
 The first two references contain exact neutral #242424 panel pixels; the second
 also contains #1A1A1A window pixels. The shared GPU image independently samples

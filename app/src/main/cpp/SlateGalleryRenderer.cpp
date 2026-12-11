@@ -50,7 +50,8 @@ FSlateGalleryRenderer::FSlateGalleryRenderer() {
 }
 void FSlateGalleryRenderer::Release() {
     if (Device) Device->WaitIdle();
-    Renderer.reset(); Commands.reset(); Fence.reset(); Target.reset(); Swapchain.reset(); Device.reset();
+    for (auto& Frame : Frames) { Frame.Renderer.reset(); Frame.Commands.reset(); Frame.Fence.reset(); }
+    NextFrame = 0; Target.reset(); Swapchain.reset(); Device.reset();
 }
 void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugOverlay& Overlay, android_app* App) {
     (void)Overlay;
@@ -96,10 +97,18 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
         Device = CreateGlesRHIDevice();
         if (!Device) return;
         FRHISwapchainDesc Desc; Desc.Width = W.Width; Desc.Height = W.Height;
-        Swapchain = Device->CreateSwapchain(Desc); Commands = Device->CreateCommandList(); Fence = Device->CreateFence(true);
-        Renderer = std::make_unique<FSlateRenderer>();
-        if (!Swapchain || !Commands || !Fence || !Renderer->Initialize(*Device, Swapchain->GetFormat())) { Release(); return; }
+        Swapchain = Device->CreateSwapchain(Desc);
+        if (!Swapchain) { Release(); return; }
+        for (auto& Frame : Frames) {
+            Frame.Commands = Device->CreateCommandList(); Frame.Fence = Device->CreateFence(true);
+            Frame.Renderer = std::make_unique<FSlateRenderer>();
+            if (!Frame.Commands || !Frame.Fence || !Frame.Renderer->Initialize(*Device, Swapchain->GetFormat())) { Release(); return; }
+        }
     }
+    // Each slot owns its mutable instances, atlas uploads, descriptors and stencil.
+    // Wait only when reusing that slot, allowing CPU work to overlap the prior GPU frame.
+    auto& Frame = Frames[NextFrame];
+    auto& Commands = Frame.Commands; auto& Fence = Frame.Fence; auto& Renderer = Frame.Renderer;
     if (!Fence->Wait()) { Release(); return; }
     const auto WaitEnd = std::chrono::steady_clock::now();
     if (Swapchain->GetWidth() != static_cast<unsigned>(W.Width) || Swapchain->GetHeight() != static_cast<unsigned>(W.Height)) {
@@ -118,6 +127,7 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
     if (!Commands->End() || !Device->Submit(Commands.get(), Fence.get())) { Release(); return; }
     const auto SubmitEnd = std::chrono::steady_clock::now();
     if (Swapchain->Present(Image) != ERHISwapchainStatus::Ok) { Release(); return; }
+    NextFrame = (NextFrame + 1) % Frames.size();
     const auto PresentEnd = std::chrono::steady_clock::now();
     const auto Tree = Gallery.GetTree();
     const auto B = Tree->GetGeometry().Bounds;

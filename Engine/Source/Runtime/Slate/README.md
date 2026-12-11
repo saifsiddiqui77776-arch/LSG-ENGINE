@@ -91,7 +91,10 @@ reused across frames, growing only when the visible instance count requires it.
 `FSlateRenderer::Prepare` uploads changed atlas pages and instance data. Initialize,
 Prepare and Draw use only IRHIDevice/IRHICommandList. Wait the previous submission
 fence before reusing the renderer, atlas reset or destruction. The Android
-adapter performs this wait and releases GPU resources before EGL teardown.
+adapter rotates two independent renderer/command/fence slots so CPU preparation
+can overlap the preceding GPU frame without overwriting its instances or atlas.
+Each slot retires before reuse; surface teardown waits for both through device idle
+and releases GPU resources before EGL teardown.
 
 `FSlateStyleSet` loads the embedded `LSGDark.theme.json` transactionally. Its
 display-space tokens match section 5.1 of the master prompt. Runtime scale is
