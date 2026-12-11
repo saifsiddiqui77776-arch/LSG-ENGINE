@@ -13,14 +13,14 @@ void Fonts(FSlateText& Text) {
         ASSERT_TRUE(Text.LoadFont(std::string(LSG_SLATE_CONTENT) + "/Fonts/" + Name + ".ttf")) << Name;
 }
 }
-TEST(SlateText, LatinKerningAndLigaturesUseShapedMetrics) {
+TEST(SlateText, LatinKerningAndIndicConjunctUseShapedMetrics) {
     FSlateText Text; Fonts(Text);
     const float Separate = Text.Shape("A").Size.X + Text.Shape("V").Size.X;
     EXPECT_LT(Text.Shape("AV").Size.X, Separate);
-    // Inter intentionally has no fi/ffi ligatures; Noto Arabic has required lam-alef.
-    const auto Ligature = Text.Shape("لا");
-    EXPECT_LT(Ligature.Glyphs.size(), 2u); EXPECT_FALSE(Ligature.bMissingGlyphs);
-    EXPECT_GT(Ligature.Size.X, 10);
+    // The pinned Noto Devanagari akhn table maps ka + virama + ssa to glyph 90.
+    const auto Ligature = Text.Shape("क्ष");
+    ASSERT_EQ(Ligature.Glyphs.size(), 1u); EXPECT_FALSE(Ligature.bMissingGlyphs);
+    EXPECT_EQ(Ligature.Glyphs[0].Glyph, 90u); EXPECT_GT(Ligature.Size.X, 0);
 }
 TEST(SlateText, ChineseArabicAndIndicFallbackHaveNoMissingGlyphs) {
     FSlateText Text; Fonts(Text);

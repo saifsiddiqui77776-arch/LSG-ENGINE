@@ -74,9 +74,10 @@ void FSlateRenderer::Draw(IRHICommandList& C, IRHITexture* Target, const FSlateB
     for (const auto& Batch : Data.Batches) {
         if (Batch.Texture >= static_cast<int>(Pages.size())) continue;
         auto& Page = Batch.Texture < 0 ? Brush : Pages[static_cast<std::size_t>(Batch.Texture)];
-        const int X = std::max(0, static_cast<int>(std::floor(Batch.Scissor.X))), Y = std::max(0, static_cast<int>(std::floor(Batch.Scissor.Y)));
-        const int Right = std::min(static_cast<int>(Pass.Width), static_cast<int>(std::ceil(Batch.Scissor.X + Batch.Scissor.W)));
-        const int Bottom = std::min(static_cast<int>(Pass.Height), static_cast<int>(std::ceil(Batch.Scissor.Y + Batch.Scissor.H)));
+        const int X = static_cast<int>(std::floor(std::clamp(Batch.Scissor.X, 0.0f, static_cast<float>(Pass.Width))));
+        const int Y = static_cast<int>(std::floor(std::clamp(Batch.Scissor.Y, 0.0f, static_cast<float>(Pass.Height))));
+        const int Right = static_cast<int>(std::ceil(std::clamp(Batch.Scissor.X + Batch.Scissor.W, 0.0f, static_cast<float>(Pass.Width))));
+        const int Bottom = static_cast<int>(std::ceil(std::clamp(Batch.Scissor.Y + Batch.Scissor.H, 0.0f, static_cast<float>(Pass.Height))));
         if (Right <= X || Bottom <= Y) continue;
         C.SetScissor(X, Y, Right - X, Bottom - Y); C.BindDescriptorSet(Layout.get(), 0, Page.Set.get());
         Push.Draw[0] = Batch.First;

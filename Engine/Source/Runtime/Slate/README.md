@@ -1,7 +1,8 @@
 # LSlate core
 
-Clean-room C++20 retained widgets for Phase 8, under `LSG::Slate`. UI state is
-owned by the game thread. The module depends on Core and no graphics API.
+Clean-room C++20 retained widgets and rendering, under `LSG::Slate`. UI state is
+owned by the game thread. Widgets use Core; the renderer uses RHI and ShaderRuntime
+without including a native graphics API.
 
 ```cpp
 using namespace LSG::Slate;

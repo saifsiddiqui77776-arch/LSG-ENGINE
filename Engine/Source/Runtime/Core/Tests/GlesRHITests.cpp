@@ -115,6 +115,11 @@ TEST(SlateGpu, VulkanAndGlesMatchMultilingualTextRoundedClipsAndPainterOrder) {
         const char* Samples[] = {"English: AV office", "中文：场景编辑器", "العربية: مرحباً LSG 123", "हिन्दी: नमस्ते दुनिया"};
         FDrawElement E; E.Type = EDrawType::Text; E.Text = Samples[I]; E.Bounds = {20, 24.0f + I * 38, 300, 35}; E.Clip = Clip; E.FontSize = 20; E.Color = {.88f, .88f, .88f, 1}; Draw.push_back(E);
     }
+    FDrawElement Nine; Nine.Type = EDrawType::NineSlice; Nine.Bounds = {20, 200, 48, 40}; Nine.Clip = Clip; Nine.Color = {1, 1, 1, 1}; Nine.Slice = FMargin(8); Nine.UV = {0, 0, 16.0f / 256, 16.0f / 256}; Draw.push_back(Nine);
+    auto Icon = Nine; Icon.Type = EDrawType::Image; Icon.Resource = "Save"; Icon.Bounds = {80, 205, 20, 20}; Draw.push_back(Icon);
+    FDrawElement Wire; Wire.Type = EDrawType::Spline; Wire.Bounds = {120, 225, 0, 0}; Wire.Clip = Clip; Wire.Control1 = {150, 190}; Wire.Control2 = {200, 250}; Wire.End = {250, 220}; Wire.Color = {0, 1, 0, 1}; Wire.BorderWidth = 2; Draw.push_back(Wire);
+    FDrawElement Gradient; Gradient.Bounds = {280, 200, 80, 40}; Gradient.Clip = Clip; Gradient.Color = {1, 0, 0, 1}; Gradient.EndColor = {0, 0, 1, 1}; Draw.push_back(Gradient);
+    FDrawElement Shadow; Shadow.Type = EDrawType::Shadow; Shadow.Bounds = {400, 205, 40, 20}; Shadow.Clip = Clip; Shadow.Color = {0, 0, 0, .6f}; Shadow.BorderWidth = 4; Draw.push_back(Shadow);
     FSlateBatcher Batcher; const auto Data = Batcher.Build(Draw, Text);
     ASSERT_FALSE(Data.Instances.empty());
     auto Render = [&](IRHIDevice& Device, std::vector<uint8>& Pixels) {
@@ -144,6 +149,12 @@ TEST(SlateGpu, VulkanAndGlesMatchMultilingualTextRoundedClipsAndPainterOrder) {
     auto Pixel = [&](unsigned X, unsigned Y, unsigned C) { return Vk[(Y * 512 + X) * 4 + C]; };
     EXPECT_GT(Pixel(350, 40, 0), 240); EXPECT_LT(Pixel(331, 21, 0), 80);
     EXPECT_GT(Pixel(390, 150, 1), 240); EXPECT_LT(Pixel(345, 115, 1), 80);
+    EXPECT_GT(Pixel(300, 205, 0), Pixel(300, 205, 2)); EXPECT_GT(Pixel(300, 235, 2), Pixel(300, 235, 0));
+    EXPECT_GT(Pixel(24, 204, 0), 50);
+    unsigned IconPixels = 0, WirePixels = 0;
+    for (unsigned Y = 200; Y < 240; ++Y) for (unsigned X = 80; X < 100; ++X) IconPixels += Pixel(X, Y, 0) > 150;
+    for (unsigned Y = 195; Y < 245; ++Y) for (unsigned X = 120; X < 255; ++X) WirePixels += Pixel(X, Y, 1) > 150;
+    EXPECT_GT(IconPixels, 10u); EXPECT_GT(WirePixels, 30u);
     for (unsigned Line = 0; Line < 4; ++Line) {
         unsigned Bright = 0;
         for (unsigned Y = 20 + Line * 38; Y < 58 + Line * 38; ++Y) for (unsigned X = 20; X < 300; ++X) Bright += Pixel(X, Y, 0) > 150;

@@ -154,6 +154,10 @@ void FSlateGalleryRenderer::OnDevice(const FDeviceEvent& E) {
         const int Meta = static_cast<int>(E.X); Event.bShift = (Meta & 1) != 0; Event.bAlt = (Meta & 2) != 0; Event.bControl = (Meta & 0x1000) != 0;
         if (Event.Key == EKey::None) return;
     } else if (E.Kind == EInputKind::Scroll && E.Code == AMOTION_EVENT_AXIS_VSCROLL) { Event.Type = EEventType::Wheel; Event.WheelDelta = E.Value; Event.Position = {(E.X - Left) / Scale, (E.Y - Top) / Scale}; }
+    else if (E.Kind == EInputKind::Hover) {
+        if (E.Code == AMOTION_EVENT_ACTION_HOVER_EXIT) { Gallery.GetApplication().CancelInput(); return; }
+        Event.Type = EEventType::PointerMove; Event.Position = {(E.X - Left) / Scale, (E.Y - Top) / Scale};
+    }
     else if (E.Kind == EInputKind::Pointer) {
         Event.Position = {(E.X - Left) / Scale, (E.Y - Top) / Scale};
         if (E.Code == AMOTION_EVENT_ACTION_DOWN) Event.Type = EEventType::PointerDown;

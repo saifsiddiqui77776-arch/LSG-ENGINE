@@ -29,7 +29,8 @@ FSlateBatchData FSlateBatcher::Build(const FDrawList& Draw, FSlateText& Text, fl
     if (Text.IsAtlasFull()) Text.ResetAtlas();
     if (!std::isfinite(Scale) || Scale <= 0) return {};
     for (const auto& E : Draw) {
-        if (!std::isfinite(E.Bounds.X) || !std::isfinite(E.Bounds.Y) || !std::isfinite(E.Bounds.W) || !std::isfinite(E.Bounds.H) || !std::isfinite(E.Rotation)) continue;
+        if (!std::isfinite(E.Bounds.X) || !std::isfinite(E.Bounds.Y) || !std::isfinite(E.Bounds.W) || !std::isfinite(E.Bounds.H) || !std::isfinite(E.Rotation) ||
+            !std::isfinite(E.Clip.X) || !std::isfinite(E.Clip.Y) || !std::isfinite(E.Clip.W) || !std::isfinite(E.Clip.H)) continue;
         if (E.Type == EDrawType::Text) {
             const auto& Shaped = Text.Shape(E.Text, E.FontSize);
             const float Factor = E.FontSize / FSlateText::RasterSize;
