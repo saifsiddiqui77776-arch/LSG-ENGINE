@@ -19,6 +19,8 @@
 #include "VulkanCubeRenderer.h"
 #include "GlesRHI.h"
 #include "LitCubeScene.h"
+#include "LiveShaderReload.h"
+#include "Files/PlatformFile.h"
 
 extern "C" {
 #include <game-activity/native_app_glue/android_native_app_glue.c>
@@ -54,6 +56,9 @@ struct Engine {
     TUniquePtr<IRHICommandList> glesCommands;
     TUniquePtr<IRHIFence> glesFence;
     FLitCubeRenderer glesCube;
+    FLiveShaderReload liveShaders;
+    std::string shaderError;
+    uint64 shaderRevision = UINT64_MAX;
     EGLDisplay display = EGL_NO_DISPLAY;
     EGLSurface surface = EGL_NO_SURFACE;
     EGLContext context = EGL_NO_CONTEXT;
@@ -126,6 +131,7 @@ bool initEgl(Engine& e, ANativeWindow* window) {
     if (!e.bGlesDiagnostics) {
         e.glesDevice = CreateGlesRHIDevice();
         if (!e.glesDevice) return false;
+        e.glesDevice->LoadPipelineCache(FPlatformFile::CombinePaths(e.internalDataPath, "lsg_gles_program.cache"));
         EGLint width = 0, height = 0;
         eglQuerySurface(e.display, e.surface, EGL_WIDTH, &width);
         eglQuerySurface(e.display, e.surface, EGL_HEIGHT, &height);
@@ -140,6 +146,9 @@ bool initEgl(Engine& e, ANativeWindow* window) {
             !e.glesCube.Initialize(*e.glesDevice, e.glesSwapchain->GetFormat(),
                                   e.glesDevice->GetCapabilities().PreferredDepthFormat)) return false;
         LSG_LOGI("Renderer: GLES RHI cube (same scene and shader source as Vulkan)");
+#if !defined(NDEBUG)
+        e.liveShaders.Initialize(FPlatformFile::CombinePaths(e.internalDataPath, "shaders"));
+#endif
     }
     return true;
 }
@@ -189,6 +198,22 @@ void updateMetrics(Engine& e, android_app* app) {
     e.window.SetMetrics(w, h, scale, safe);
 }
 
+void publishShaderStatus(Engine& e, android_app* app, const std::string& Error, uint64 Revision) {
+    if (e.shaderError == Error && e.shaderRevision == Revision) return;
+    e.shaderError = Error; e.shaderRevision = Revision;
+    JNIEnv* Env = nullptr;
+    if (app->activity->vm->AttachCurrentThread(&Env, nullptr) != JNI_OK) return;
+    const auto Class = Env->GetObjectClass(app->activity->javaGameActivity);
+    const auto Method = Env->GetMethodID(Class, "showShaderStatus", "(Ljava/lang/String;J)V");
+    // Compiler diagnostics are ASCII/UTF-8; NewStringUTF receives bounded text.
+    const auto Text = Env->NewStringUTF(Error.substr(0, 4096).c_str());
+    if (Method && Text) Env->CallVoidMethod(app->activity->javaGameActivity, Method, Text, static_cast<jlong>(Revision));
+    if (Env->ExceptionCheck()) Env->ExceptionClear();
+    if (Text) Env->DeleteLocalRef(Text);
+    Env->DeleteLocalRef(Class);
+    app->activity->vm->DetachCurrentThread();
+}
+
 void renderFrame(Engine& e, android_app* app) {
     const int w = e.window.Width;
     const int h = e.window.Height;
@@ -211,10 +236,13 @@ void renderFrame(Engine& e, android_app* app) {
             e.renderMode = ERenderMode::None;
             if (app->window != nullptr && !initEgl(e, app->window)) termEgl(e);
         }
+        publishShaderStatus(e, app, e.vulkan.GetShaderError(), e.vulkan.GetShaderRevision());
         return;
     }
 
     if (e.glesDevice) {
+        e.liveShaders.Tick(*e.glesDevice, e.glesCube, t);
+        publishShaderStatus(e, app, e.liveShaders.GetError(), e.liveShaders.GetRevision());
         uint32 image = 0;
         auto status = e.glesSwapchain->AcquireNextImage(image);
         if (status == ERHISwapchainStatus::OutOfDate && w > 0 && h > 0 &&

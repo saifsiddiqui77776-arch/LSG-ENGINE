@@ -8,6 +8,9 @@
 
 - Phase 7 mein backup graphics aur cube ki tasveer ka milaan pass hai.
 - Phase 7 ka cube phone par bhi sahi chal raha hai.
+- Shader ko app mein badalne ka tareeqa tay ho gaya hai.
+- Shader badalne, galti dikhane aur purani tasveer bachane ka kaam likh diya hai.
+- Naye shader aur save ki hui graphics ki jaanch abhi baaki hai.
 - App se bahar jaakar lautna aur graphics badalna pass hai.
 - Phone par graphics ka kaam ho gaya hai.
 - Phone par touch aur text tests pass hain.

@@ -26,6 +26,10 @@ add_subdirectory(
     "${CMAKE_CURRENT_BINARY_DIR}/LSGShaders"
 )
 add_subdirectory(
+    "${CMAKE_CURRENT_LIST_DIR}/../../../../Engine/Source/Runtime/ShaderRuntime"
+    "${CMAKE_CURRENT_BINARY_DIR}/LSGShaderRuntime"
+)
+add_subdirectory(
     "${CMAKE_CURRENT_LIST_DIR}/../../../../Engine/Source/Runtime/RHI"
     "${CMAKE_CURRENT_BINARY_DIR}/LSGRHI"
 )

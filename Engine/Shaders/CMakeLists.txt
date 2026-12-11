@@ -96,7 +96,32 @@ add_custom_command(
           "${_LIT_CUBE_FRAG_SPV}.gles" "${_LIT_CUBE_FRAG_SPV}.json" "${_EMBED_GLES_SCRIPT}"
   VERBATIM
 )
-add_custom_target(LSGCompiledShaders DEPENDS "${LSG_SHADER_HEADER}" "${LSG_GLES_HEADER}")
+set(LSG_SOURCE_HEADER "${LSG_SHADER_HEADER_DIR}/LitCubeShaderSources.h")
+set(_EMBED_SOURCE_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../Source/Programs/ShaderCompiler/EmbedSource.py")
+add_custom_command(OUTPUT "${LSG_SOURCE_HEADER}"
+  COMMAND "${Python3_EXECUTABLE}" "${_EMBED_SOURCE_SCRIPT}" "${LSG_SOURCE_HEADER}"
+          "kLitCubeVertexSource=${_LIT_CUBE_VERT_SPV}.glsl"
+          "kLitCubeFragmentSource=${_LIT_CUBE_FRAG_SPV}.glsl"
+  DEPENDS "${_LIT_CUBE_VERT_SPV}" "${_LIT_CUBE_FRAG_SPV}" "${_EMBED_SOURCE_SCRIPT}"
+  VERBATIM)
+set(_GLOBAL_SOURCE_ARGS "")
+set(_GLOBAL_SPV "")
+foreach(_SPEC "Fullscreen.vert|vert|kFullscreenVertexSource" "Fullscreen.frag|frag|kFullscreenFragmentSource"
+              "UI.vert|vert|kUIVertexSource" "UI.frag|frag|kUIFragmentSource" "Post.frag|frag|kPostFragmentSource")
+  string(REPLACE "|" ";" _PARTS "${_SPEC}")
+  list(GET _PARTS 0 _FILE)
+  list(GET _PARTS 1 _STAGE)
+  list(GET _PARTS 2 _NAME)
+  set(_SPV "${LSG_SHADER_SPV_DIR}/${_FILE}.spv")
+  lsg_compile_shader("${CMAKE_CURRENT_SOURCE_DIR}/${_FILE}" "${_STAGE}" "${_SPV}")
+  list(APPEND _GLOBAL_SPV "${_SPV}")
+  list(APPEND _GLOBAL_SOURCE_ARGS "${_NAME}=${_SPV}.glsl")
+endforeach()
+set(LSG_GLOBAL_HEADER "${LSG_SHADER_HEADER_DIR}/GlobalShaderSources.h")
+add_custom_command(OUTPUT "${LSG_GLOBAL_HEADER}"
+  COMMAND "${Python3_EXECUTABLE}" "${_EMBED_SOURCE_SCRIPT}" "${LSG_GLOBAL_HEADER}" ${_GLOBAL_SOURCE_ARGS}
+  DEPENDS ${_GLOBAL_SPV} "${_EMBED_SOURCE_SCRIPT}" VERBATIM)
+add_custom_target(LSGCompiledShaders DEPENDS "${LSG_SHADER_HEADER}" "${LSG_GLES_HEADER}" "${LSG_SOURCE_HEADER}" "${LSG_GLOBAL_HEADER}")
 add_library(LSGShaders INTERFACE)
 add_dependencies(LSGShaders LSGCompiledShaders)
 target_include_directories(LSGShaders INTERFACE "${LSG_SHADER_HEADER_DIR}")

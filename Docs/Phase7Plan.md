@@ -21,6 +21,10 @@ Build only on GitHub Actions; use feature PRs and keep this PR unmerged.
 
 ## Current implementation
 
+Runtime dependency and publication decisions are recorded in
+[runtime shader design](Phase7RuntimeDesign.md). Implementation and acceptance
+remain pending until recorded with evidence.
+
 `CompileShader.py` expands quoted includes within the shader root, rejects cycles,
 path/symlink escapes and invalid or duplicate defines, and bounds expansion to
 32 files deep / 4 MiB. Includes are textual and expanded before GLSL preprocessing;

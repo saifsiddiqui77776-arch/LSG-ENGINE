@@ -1,4 +1,5 @@
 #include "GlesRHI.h"
+#include "ShaderProgramCache.h"
 
 #include <EGL/egl.h>
 #include <GLES3/gl32.h>
@@ -41,6 +42,8 @@ struct FState {
     uint32 UniformAlignment = 1;
     uint32 StorageAlignment = 1;
     bool bLost = false;
+    FShaderProgramCache ProgramCache;
+    LString CachePath;
 
     bool Fail(const char* Message) {
         ++Errors;
@@ -235,8 +238,9 @@ struct FShader final : TOwned<IRHIShader, EKind::Shader> {
     EShaderStage Stage;
     std::vector<FBinding> Bindings;
     std::string PushBlock;
+    std::string Source;
     FShader(TSharedPtr<FState> InState, const FShaderDesc& Desc)
-        : TOwned(std::move(InState)), Stage(Desc.Stage) {
+        : TOwned(std::move(InState)), Stage(Desc.Stage), Source(Desc.GlesSource) {
         for (uint32 I = 0; I < Desc.ResourceBindingCount; ++I) {
             const auto& B = Desc.ResourceBindings[I];
             Bindings.push_back({B.Name, B.Binding, B.Type});
@@ -272,12 +276,64 @@ struct FLayout final : TOwned<IRHIPipelineLayout, EKind::Layout> {
 struct FPipeline final : TOwned<IRHIPipeline, EKind::Pipeline> {
     GLuint Handle = 0;
     FPipelineDesc Desc;
+    std::string CacheKey;
     FPipeline(TSharedPtr<FState> InState, const FPipelineDesc& InDesc)
         : TOwned(std::move(InState)), Desc(InDesc) {
         Handle = glCreateProgram();
+        // Exact strings are stored in the envelope: hash collisions cannot reuse another program.
+        auto Add = [&](const std::string& Value) {
+            CacheKey += std::to_string(Value.size()) + ":" + Value;
+        };
+        for (auto Name : {GL_VENDOR, GL_RENDERER, GL_VERSION, GL_SHADING_LANGUAGE_VERSION})
+            Add(reinterpret_cast<const char*>(glGetString(Name)));
+        for (auto* Shader : {static_cast<FShader*>(Desc.VertexShader), static_cast<FShader*>(Desc.FragmentShader)}) {
+            Add(Shader->Source); Add(Shader->PushBlock);
+            for (const auto& B : Shader->Bindings) {
+                Add(B.Name); Add(std::to_string(B.Binding)); Add(std::to_string(static_cast<uint32>(B.Type)));
+            }
+        }
+        const auto& Layout = static_cast<FLayout*>(Desc.Layout)->Desc;
+        for (auto* Set : Layout.SetLayouts)
+            for (const auto& B : static_cast<FSetLayout*>(Set)->Desc.Bindings) {
+                Add(std::to_string(B.Binding)); Add(std::to_string(static_cast<uint32>(B.Type)));
+                Add(std::to_string(B.Count)); Add(std::to_string(static_cast<uint32>(B.Stages)));
+            }
+        for (const auto& P : Layout.PushConstants) {
+            Add(std::to_string(P.Offset)); Add(std::to_string(P.Size)); Add(std::to_string(static_cast<uint32>(P.Stages)));
+        }
+        if (const auto* Binary = State->ProgramCache.Find(CacheKey)) {
+            GLint Count = 0;
+            glGetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS, &Count);
+            std::vector<GLint> Formats(static_cast<size_t>(std::max(0, Count)));
+            if (Count) glGetIntegerv(GL_PROGRAM_BINARY_FORMATS, Formats.data());
+            if (std::find(Formats.begin(), Formats.end(), static_cast<GLint>(Binary->Format)) != Formats.end()) {
+                glProgramBinary(Handle, Binary->Format, Binary->Data.data(), static_cast<GLsizei>(Binary->Data.size()));
+                GLint Linked = GL_FALSE;
+                glGetProgramiv(Handle, GL_LINK_STATUS, &Linked);
+                // Binary rejection is an expected cache miss, never an RHI/device failure.
+                while (glGetError() != GL_NO_ERROR) {}
+                if (Linked) { LOG(LogRHI, Display, "GLES program cache hit"); return; }
+                glDeleteProgram(Handle); Handle = glCreateProgram();
+                LOG(LogRHI, Display, "GLES program cache rejected; linking source");
+            }
+        }
+        glProgramParameteri(Handle, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
         glAttachShader(Handle, static_cast<FShader*>(Desc.VertexShader)->Handle);
         glAttachShader(Handle, static_cast<FShader*>(Desc.FragmentShader)->Handle);
         glLinkProgram(Handle);
+    }
+    void StoreBinary() {
+        GLint Size = 0;
+        glGetProgramiv(Handle, GL_PROGRAM_BINARY_LENGTH, &Size);
+        if (Size <= 0 || Size > 4 * 1024 * 1024) return;
+        FShaderProgramBinary Binary;
+        Binary.Data.resize(static_cast<size_t>(Size));
+        GLsizei Written = 0;
+        glGetProgramBinary(Handle, Size, &Written, &Binary.Format, Binary.Data.data());
+        if (Written <= 0) return;
+        Binary.Data.resize(static_cast<size_t>(Written));
+        State->ProgramCache.Put(CacheKey, std::move(Binary));
+        if (!State->CachePath.IsEmpty()) State->ProgramCache.Save(State->CachePath);
     }
     ~FPipeline() override {
         if (!State->Current()) return;
@@ -1203,6 +1259,7 @@ class FDevice final : public IRHIDevice {
         }
         glUseProgram(Previous);
         if (!State->Check()) return nullptr;
+        Resource->StoreBinary();
         return Resource;
     }
     TUniquePtr<IRHIFence> CreateFence(bool bSignaled) override {
@@ -1243,9 +1300,17 @@ class FDevice final : public IRHIDevice {
         }
     }
     bool ResolveTimestamps(uint32, uint32, TArray<uint64>&) override { return false; }
-    bool SavePipelineCache(const LString&) const override { return false; }
-    bool LoadPipelineCache(const LString&) override { return false; }
-    uint64 GetPipelineCacheSize() const override { return 0; }
+    bool SavePipelineCache(const LString& Path) const override {
+        return State->Current() && State->ProgramCache.Save(Path);
+    }
+    bool LoadPipelineCache(const LString& Path) override {
+        if (!State->Current()) return false;
+        State->CachePath = Path;
+        const bool bLoaded = State->ProgramCache.Load(Path);
+        LOG(LogRHI, Display, "GLES program cache %s", bLoaded ? "loaded" : "missing or rejected");
+        return bLoaded;
+    }
+    uint64 GetPipelineCacheSize() const override { return State->ProgramCache.Size(); }
     uint32 GetValidationErrorCount() const override { return State->Errors; }
     bool IsDeviceLost() const override { return State->bLost; }
 };

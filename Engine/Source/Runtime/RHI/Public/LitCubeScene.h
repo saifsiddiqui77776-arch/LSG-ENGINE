@@ -9,6 +9,7 @@
 #include "RHIResources.h"
 #include "RHITypes.h"
 #include "RenderGraph.h"
+#include "RuntimeShader.h"
 #include "Templates/SmartPointers.h"
 
 /** Vertex layout for the Phase 6 lit, textured cube. */
@@ -69,6 +70,9 @@ public:
                     EPixelFormat DepthFormat = EPixelFormat::D32_SFLOAT);
     void Shutdown();
 
+    /** All calls on game thread. Candidate creation is transactional; failure preserves current shaders. */
+    bool ReloadShaders(IRHIDevice& Device, const FShaderCompileResult& Compiled);
+
     bool IsInitialized() const { return bInitialized; }
     bool UsesASTCTexture() const { return bUsingASTC; }
     EPixelFormat GetColorFormat() const { return TargetColorFormat; }
@@ -84,6 +88,9 @@ public:
 
 private:
     bool EnsurePipeline(IRHIDevice& Device, EPixelFormat ColorFormat, EPixelFormat DepthFormat);
+    TUniquePtr<IRHIPipeline> BuildPipeline(IRHIDevice& Device, IRHIShader* Vertex,
+                                         IRHIShader* Fragment, EPixelFormat ColorFormat,
+                                         EPixelFormat DepthFormat);
 
     bool bInitialized = false;
     bool bUsingASTC = false;

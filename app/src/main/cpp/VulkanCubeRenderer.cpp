@@ -62,6 +62,9 @@ bool FVulkanCubeApp::InitializeDeviceAndScene(ANativeWindow* Window,
     if (!PipelineCachePath.IsEmpty()) {
         Device->SavePipelineCache(PipelineCachePath);
     }
+#if !defined(NDEBUG)
+    LiveShaders.Initialize(FPlatformFile::CombinePaths(InternalDataPath, "shaders"));
+#endif
 
     bHasSurface = true;
     LOG(LogRHI, Display,
@@ -126,6 +129,7 @@ bool FVulkanCubeApp::RenderFrame(ANativeWindow* Window, float TimeSeconds, int F
     if (!CanRender() || Window == nullptr || Device->IsDeviceLost()) {
         return false;
     }
+    LiveShaders.Tick(*Device, CubeRenderer, TimeSeconds);
 
     uint32 ImageIndex = 0;
     ERHISwapchainStatus AcquireStatus = Swapchain->AcquireNextImage(ImageIndex);

@@ -118,6 +118,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p app/src/main/assets/licenses
+          curl -fsSL "https://raw.githubusercontent.com/KhronosGroup/glslang/14.3.0/LICENSE.txt" -o app/src/main/assets/licenses/glslang.txt
+          curl -fsSL "https://raw.githubusercontent.com/KhronosGroup/SPIRV-Cross/vulkan-sdk-1.4.304.1/LICENSE" -o app/src/main/assets/licenses/SPIRV-Cross.txt
           cp Docs/Licenses/VMA.txt app/src/main/assets/licenses/VMA.txt
           curl -fsSL "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Headers/vulkan-sdk-1.4.363.0/LICENSES/Apache-2.0.txt" -o app/src/main/assets/licenses/Apache-2.0.txt
           curl -fsSL "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Headers/vulkan-sdk-1.4.363.0/LICENSES/MIT.txt" -o app/src/main/assets/licenses/Vulkan-Headers-MIT.txt
@@ -129,6 +131,10 @@ jobs:
           ! unzip -l app/build/outputs/apk/release/*.apk | grep -q "libVkLayer_khronos_validation.so"
           unzip -l app/build/outputs/apk/debug/*.apk | grep -q "assets/licenses/Vulkan-ValidationLayers.txt"
           unzip -l app/build/outputs/apk/release/*.apk | grep -q "assets/licenses/VMA.txt"
+          for variant in debug release; do
+            unzip -l app/build/outputs/apk/$variant/*.apk | grep -q "assets/licenses/glslang.txt"
+            unzip -l app/build/outputs/apk/$variant/*.apk | grep -q "assets/licenses/SPIRV-Cross.txt"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

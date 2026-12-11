@@ -1,0 +1,59 @@
+# Phase 7 runtime shader design
+
+## Decision (2026-12-11)
+
+Link glslang 14.3.0 and SPIRV-Cross vulkan-sdk-1.4.304.1 statically into
+the Android app and host tests. Use glslang's C API for GLSL 450 to Vulkan 1.1
+SPIR-V and SPIRV-Cross's C API for ES 3.2 and reflection. shaderc is unnecessary:
+glslang supplies the compiler without shaderc's extra wrapper/optimizer dependency.
+Only permissive BSD, MIT and Apache licenses are allowed; ship upstream notices.
+First-party code remains C++20 without exceptions or RTTI. glslang disables both;
+SPIRV-Cross keeps internal exceptions behind its C API, which returns failures
+instead of aborting on unsupported valid shader constructs. No C++ exception
+crosses the boundary. Builds run exclusively in GitHub Actions.
+
+## Compilation and publication
+
+A single owned worker accepts immutable source snapshots, compiles both graphics
+stages and links their SPIR-V interfaces. It produces owned SPIR-V, GLES text,
+binding names and reflection. Queue at most one replacement snapshot while busy;
+generation checks discard superseded results. Destruction joins the worker before
+releasing state. Never access GL, Vulkan, Android views or scene objects there.
+
+On the game thread, build candidate shaders and a candidate pipeline against the
+active descriptor/push-constant ABI. Reject incompatible hot edits. Publish only
+after complete success and device-idle synchronization; preserve all old resources
+on any compiler, reflection, backend or link failure. Error text persists in the
+diagnostic shell's red banner until a successful edit. Embedded offline shaders
+remain the startup fallback.
+
+## Persistence and edits
+
+GLES program binaries use an explicit bounded, versioned, checksummed envelope.
+Keys cover vendor, renderer, GL/GLSL versions (driver identity), binary format,
+both complete generated sources, reflection and pipeline layout. Atomic replacement
+prevents partial writes. Driver rejection or corrupt/wrong-key data is a cache
+miss and falls back to source linking. Vulkan retains its existing driver/UUID
+validated pipeline cache. CPU compilation is asynchronous; final GPU creation
+uses the game thread and may briefly stall it.
+
+Debug Android seeds expanded flat shader snapshots into app-private editable files.
+Offline includes are already expanded; runtime editor files cannot use includes.
+Poll complete contents every 250 ms; do not rely on timestamp resolution. Atomic
+editor saves avoid partial snapshots. The diagnostic shell exposes an editor and compiler status. Production
+startup uses embedded shaders until an explicit editable directory is configured.
+
+## Reflection and acceptance
+
+Merge descriptors by set/binding, verify type/count/block ABI across stages and
+combine visibility. Verify vertex outputs against fragment inputs and push ranges.
+Construct layouts for fullscreen, UI, mesh base and post shaders from reflection.
+Current GLES limits (set zero, eight non-array bindings, 128-byte push data) are
+validated before GPU creation.
+
+CI must exercise real compilation errors, async replacement, stale generations,
+reflection conflicts, cache corruption/rejection and backend reload preservation.
+Phone acceptance requires a visible live source edit on both backends, red banner
+and recovery, fixed-time Vulkan/GLES images meeting mean RGB <= 2/255 and <= 1%
+pixels above 16/255, orientation and automatic Vulkan-to-GLES fallback. CI success
+alone does not close Phase 7. PR #15 stays unmerged.

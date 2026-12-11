@@ -10,6 +10,8 @@
 #include "GlesRHI.h"
 #include "LitCubeScene.h"
 #include "VulkanRHI.h"
+#include "GlobalShaders.h"
+#include "Files/PlatformFile.h"
 
 namespace {
 struct FContext {
@@ -54,9 +56,15 @@ struct FContext {
     }
 };
 
-bool RenderCube(IRHIDevice& Device, uint32 W, uint32 H, float Time, std::vector<uint8>& Out) {
+bool RenderCube(IRHIDevice& Device, uint32 W, uint32 H, float Time, std::vector<uint8>& Out,
+                const FShaderCompileResult* Reload = nullptr) {
     FLitCubeRenderer Cube;
     if (!Cube.Initialize(Device, EPixelFormat::R8G8B8A8_UNORM)) return false;
+    if (Reload) {
+        if (!Cube.ReloadShaders(Device, *Reload)) return false;
+        FShaderCompileResult Invalid;
+        if (Cube.ReloadShaders(Device, Invalid)) return false;
+    }
     auto Target = Device.CreateTexture({W, H, 1, EPixelFormat::R8G8B8A8_UNORM,
                                         ETextureUsage::ColorAttachment | ETextureUsage::TransferSrc,
                                         "ParityColor"});
@@ -86,6 +94,32 @@ bool RenderCube(IRHIDevice& Device, uint32 W, uint32 H, float Time, std::vector<
     return Device.GetValidationErrorCount() == 0;
 }
 }  // namespace
+
+TEST(GlesRHITests, RuntimeReloadAndPersistentProgramBinaryPreservePixels) {
+    FContext Context;
+    ASSERT_TRUE(Context.Initialize());
+    auto Device = CreateGlesRHIDevice();
+    ASSERT_NE(Device, nullptr);
+    const auto Path = FPlatformFile::CombinePaths(FPlatformFile::GetTempDirectory(), "LsgGlesProgramCacheTest.bin");
+    FPlatformFile::RemoveFile(Path);
+    EXPECT_FALSE(Device->LoadPipelineCache(Path));
+    std::vector<uint8> Before, Reloaded, Cached;
+    ASSERT_TRUE(RenderCube(*Device, 96, 64, 0.5f, Before));
+    auto Program = CompileGlobalShader(EGlobalShader::MeshBase);
+    ASSERT_TRUE(Program.Compiled.IsValid()) << Program.Compiled.Error;
+    ASSERT_TRUE(RenderCube(*Device, 96, 64, 0.5f, Reloaded, &Program.Compiled));
+    EXPECT_EQ(Before, Reloaded);
+    ASSERT_GT(Device->GetPipelineCacheSize(), 0u);
+    ASSERT_TRUE(Device->SavePipelineCache(Path));
+    Device.reset();
+    Device = CreateGlesRHIDevice();
+    ASSERT_NE(Device, nullptr);
+    ASSERT_TRUE(Device->LoadPipelineCache(Path));
+    ASSERT_TRUE(RenderCube(*Device, 96, 64, 0.5f, Cached));
+    EXPECT_EQ(Before, Cached);
+    EXPECT_EQ(Device->GetValidationErrorCount(), 0u);
+    FPlatformFile::RemoveFile(Path);
+}
 
 TEST(GlesRHITests, RequiresCurrentContextAndReportsCapabilities) {
     EXPECT_EQ(CreateGlesRHIDevice(), nullptr);

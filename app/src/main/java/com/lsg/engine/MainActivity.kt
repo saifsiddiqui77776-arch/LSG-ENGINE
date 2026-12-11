@@ -23,6 +23,8 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.Button
 import android.widget.Toast
+import android.widget.TextView
+import android.widget.EditText
 import androidx.activity.OnBackPressedCallback
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -60,6 +62,57 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     private val mouseButtons = mutableMapOf<Int, Int>()
     private var lastEditorBottom = -1
     private var lastInsets: WindowInsetsCompat? = null
+    private var shaderBanner: TextView? = null
+
+    @androidx.annotation.Keep
+    fun showShaderStatus(error: String, revision: Long) {
+        runOnUiThread {
+            shaderBanner?.apply {
+                text = if (error.isEmpty()) "Shader revision $revision" else "SHADER ERROR\n$error"
+                visibility = if (error.isEmpty()) View.GONE else View.VISIBLE
+            }
+        }
+    }
+
+    private fun showShaderEditor(stage: String = "frag") {
+        val source = File(filesDir, "shaders/LitCube.$stage")
+        val original = runCatching { source.readText() }.getOrElse {
+            Toast.makeText(this, "Shader sources are still initializing", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val editor = EditText(this).apply {
+            setText(original)
+            typeface = android.graphics.Typeface.MONOSPACE
+            setTextColor(android.graphics.Color.WHITE)
+            setBackgroundColor(0xff202020.toInt())
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setHorizontallyScrolling(true)
+            minLines = 6
+            maxLines = 14
+            contentDescription = "Live shader source"
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("LitCube.$stage — save to reload")
+            .setView(editor)
+            .setPositiveButton("SAVE", null)
+            .setNeutralButton(if (stage == "frag") "VERTEX" else "FRAGMENT") { _, _ ->
+                showShaderEditor(if (stage == "frag") "vert" else "frag")
+            }
+            .setNegativeButton("CANCEL", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val temporary = File(source.parentFile, "${source.name}.edit")
+                val saved = runCatching {
+                    temporary.writeText(editor.text.toString())
+                    check(temporary.renameTo(source))
+                }.isSuccess
+                if (saved) dialog.dismiss()
+                else Toast.makeText(this, "Cannot save shader", Toast.LENGTH_SHORT).show()
+            }
+        }
+        dialog.show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -91,6 +144,25 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
             FrameLayout.LayoutParams.MATCH_PARENT, (64 * resources.displayMetrics.density).toInt(),
             Gravity.TOP))
         if (BuildConfig.DEBUG) {
+            shaderBanner = TextView(this).apply {
+                setTextColor(android.graphics.Color.WHITE)
+                setBackgroundColor(0xeeaa1515.toInt())
+                setPadding(12, 8, 12, 8)
+                maxLines = 6
+                contentDescription = "Shader compile error"
+                visibility = View.GONE
+            }
+            addContentView(shaderBanner, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP).apply { topMargin = (44 * resources.displayMetrics.density).toInt() })
+            val shaderButton = Button(this).apply {
+                text = "SHADER"
+                contentDescription = "Edit live shader"
+                setOnClickListener { showShaderEditor() }
+            }
+            addContentView(shaderButton, FrameLayout.LayoutParams(
+                (100 * resources.displayMetrics.density).toInt(),
+                (40 * resources.displayMetrics.density).toInt(), Gravity.TOP or Gravity.START))
             val switch = Button(this).apply {
                 // The label names the screen the next tap opens:
                 // Vulkan cube -> GLES cube -> input diagnostics -> Vulkan cube.

@@ -404,13 +404,22 @@ bool FLitCubeRenderer::EnsurePipeline(IRHIDevice& Device, EPixelFormat ColorForm
     if (Pipeline && TargetColorFormat == ColorFormat && TargetDepthFormat == DepthFormat) {
         return true;
     }
+    auto Candidate = BuildPipeline(Device, VertexShader.get(), FragmentShader.get(), ColorFormat, DepthFormat);
+    if (!Candidate) return false;
     if (Pipeline) Device.WaitIdle();
+    Pipeline = std::move(Candidate);
     TargetColorFormat = ColorFormat;
     TargetDepthFormat = DepthFormat;
+    return true;
+}
+
+TUniquePtr<IRHIPipeline> FLitCubeRenderer::BuildPipeline(IRHIDevice& Device, IRHIShader* Vertex,
+                                                       IRHIShader* Fragment, EPixelFormat ColorFormat,
+                                                       EPixelFormat DepthFormat) {
 
     FPipelineDesc PipeDesc;
-    PipeDesc.VertexShader = VertexShader.get();
-    PipeDesc.FragmentShader = FragmentShader.get();
+    PipeDesc.VertexShader = Vertex;
+    PipeDesc.FragmentShader = Fragment;
     PipeDesc.Layout = PipelineLayout.get();
     PipeDesc.VertexLayout.Stride = sizeof(FLitCubeVertex);
     PipeDesc.VertexLayout.Attributes.Add(FVertexAttribute{0, 0, 0, EVertexFormat::Float3});
@@ -428,8 +437,37 @@ bool FLitCubeRenderer::EnsurePipeline(IRHIDevice& Device, EPixelFormat ColorForm
     PipeDesc.BlendMode = EBlendMode::Opaque;
     PipeDesc.DebugName = "LitCubePipeline";
 
-    Pipeline = Device.CreateGraphicsPipeline(PipeDesc);
-    return static_cast<bool>(Pipeline);
+    return Device.CreateGraphicsPipeline(PipeDesc);
+}
+
+bool FLitCubeRenderer::ReloadShaders(IRHIDevice& Device, const FShaderCompileResult& Compiled) {
+    if (!bInitialized || !Compiled.IsValid()) return false;
+    auto MakeShader = [&](const FShaderStageReflection& Stage, EShaderStage Kind) {
+        std::vector<FRHIShaderResourceBinding> Bindings;
+        for (const auto& Binding : Stage.Bindings)
+            Bindings.push_back({Binding.Name.c_str(), Binding.Set, Binding.Binding,
+                               static_cast<EDescriptorType>(Binding.Kind)});
+        FShaderDesc Desc;
+        Desc.Stage = Kind;
+        Desc.SpirvWords = Stage.Spirv.data();
+        Desc.WordCount = static_cast<uint32>(Stage.Spirv.size());
+        Desc.GlesSource = Stage.Gles.c_str();
+        Desc.ResourceBindings = Bindings.data();
+        Desc.ResourceBindingCount = static_cast<uint32>(Bindings.size());
+        Desc.GlesPushConstantBlock = Stage.PushBlock.c_str();
+        Desc.DebugName = "LiveCubeShader";
+        return Device.CreateShader(Desc);
+    };
+    auto Vertex = MakeShader(Compiled.Vertex, EShaderStage::Vertex);
+    auto Fragment = MakeShader(Compiled.Fragment, EShaderStage::Fragment);
+    if (!Vertex || !Fragment) return false;
+    auto Candidate = BuildPipeline(Device, Vertex.get(), Fragment.get(), TargetColorFormat, TargetDepthFormat);
+    if (!Candidate) return false;
+    Device.WaitIdle();
+    Pipeline = std::move(Candidate);
+    VertexShader = std::move(Vertex);
+    FragmentShader = std::move(Fragment);
+    return true;
 }
 
 void FLitCubeRenderer::Shutdown() {
