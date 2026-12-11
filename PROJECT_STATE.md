@@ -1,13 +1,15 @@
 # LSG ENGINE — Project state
 
-**Current phase: 9 — LSlate rendering/theme/text implementation in progress on
-`feature/phase-9-slate-rendering`, based on the accepted Phase 8 branch.
-Phase 8 PR #16 remains unmerged. Phase 9 CI and device acceptance are pending.**
+**Current phase: 9 — LSlate rendering/theme/text complete and phone-accepted for
+`15cb5db` on `feature/phase-9-slate-rendering`, based on the accepted Phase 8 branch.
+PR #17 and base PR #16 remain unmerged. Phase 10 has not started.**
 Phase 1, 2, 3 and 4 are complete. Phase 5 hardware checks remain pending.
-The current scope is in [Phase 8 plan](Docs/Phase8Plan.md); acceptance evidence is
-in [Phase 8 validation](Docs/Phase8Validation.md). Build only on GitHub Actions.
+Phase 9 scope is in the [master prompt](Docs/LSG_ENGINE_MASTER_PROMPT.md);
+acceptance evidence is in [Phase 9 validation](Docs/Phase9Validation.md).
+Build only on GitHub Actions.
 
 ## CONTINUE FROM
+- Phase 9 accepted for `15cb5dbbe20d3127410a57e5b503e9da8ea65156`: exact Host `48890551601` and Android `48890551520` succeed, 1,007 host passes plus one ASTC capability skip, two stress/three overlay, 137 sanitizer (37 Slate) and 37 Android unit passes. Verified installed APKs pass multilingual/twenty-surface/density/100–200% phone case in 34.364 s and twelve real tree swipes/resume in 41.495 s: mean 60.9167 FPS, minimum 60, eight reused live rows, retained offset 1445.6 and zero RHI errors. Original thresholds unchanged. See `Docs/Phase9Validation.md`, `Docs/Evidence/Phase9-15cb5db.txt`; evidence is `/sdcard/Download/lsg-phase9-15cb5db/`. Keep PR #17 and #16 unmerged; Phase 10 remains unstarted. Earlier checkpoint/pending notes below are historical and superseded by this acceptance.
 - Phase 9 `afe91e7` Host/Android pass (1,007 host cases, 137 sanitizers, 37 Android unit cases). Rendering/density/scale phone case passes in 34.18 s; scrolling reaches all twelve swipes but fails at mean 58.75/min 55. Stage timings identify 9–12 ms serialized fence waits. Rotate two independently fenced renderer/command/atlas/instance slots and retest unchanged criteria. Failed reports remain under `/sdcard/Download/lsg-phase9-afe91e7/`.
 - Phase 9 `5ef4f4a` passes both workflows and phone multilingual/twenty-surface/density/100–200% checks (33.351 s), but scrolling startup fails at 41 FPS/19.872 ms. Replace per-draw GLES push UBO overwrites with aligned immutable snapshots uploaded once per submission; remove the redundant pre-gallery default clear and record layout/wait/batch/submit/present timings. Retest unchanged thresholds; preserve failed evidence at `/sdcard/Download/lsg-phase9-5ef4f4a/` (old Phase 8 exports there are stale, not a new pass).
 - Phase 9 final phone suite now checks actual density and 100/150/200% scale button input with screenshots and visible-tree assertions, in addition to multilingual pixels and twenty surface cycles. New exact-commit CI and phone results pending.
@@ -126,6 +128,7 @@ the phone. Core startup log observation passed on 2026-12-10. Fixed signing secr
 are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md).
 
 ## Completed milestones
+- 9: instanced mobile-compatible Vulkan/GLES UI, brushes/clipping, SDF shaping/bidi/fallback, dark theme/original icons and density/scale; exact CI plus physical-phone visual/lifecycle/60 FPS acceptance complete. See `Docs/Phase9Validation.md`.
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
 - 2: Android skeleton (GameActivity, EGL/GLES3 clear screen and FPS); platform follow-ups: SAF document bridge, crash handlers, splash and release/profile builds implemented on `feature/phase-2-shell` and CI-green; minification and packaging remain Phase 36.
 - 3.1–3.5: core types, assertions/logging, containers, hashing, strings, names and delegates.
@@ -144,7 +147,7 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 - 4.9: 1M-object incremental GC stress and cross-API integration tests, separate stress CTest process, host log artifact and instrumented object-model CI job. Host CTest, 100 ASan/LSan tests, Release benchmarks and Android APK passed for `339dad6`; [validation scope and timings](Docs/ObjectModelValidation.md).
 
 ## Modules
-- `LSGSlate`: retained game-thread widgets, attributes/builders/slots, cached two-pass layout, routed input/focus/capture, popup/drag/drop, virtual views, commands and animation. `FWidgetGallery` is presented by Android's original bitmap debug adapter; theme/production text/rendering remain Phase 9. API: `Engine/Source/Runtime/Slate/README.md`.
+- `LSGSlate`: retained game-thread widgets, layout/cache/input/focus, popups, virtual views, commands and animation; shared instanced RHI brushes/clipping, SDF shaping/bidi/fallback, dark style/original icons and density/scale. Android's gallery uses two fenced GLES renderer slots; Vulkan/GLES GPU parity and phone acceptance pass. API: `Engine/Source/Runtime/Slate/README.md`.
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point. Storage, crash and splash details are in [Android shell](Docs/AndroidShell.md).
 - `LSGCore`: core runtime, jobs, I/O, config and console; `Objects` and `Reflection` implement Phase 4.
 - `LSGPlatform`: platform-independent surface metrics and touch gestures; Android adapter/debug drawing in `app/src/main/cpp/AndroidInput.*`.

@@ -6,9 +6,9 @@
 
 ## ABHI KAHAN HO
 
-- Phase 9 ka look aur text ban raha hai.
-- Text aur UI size sahi hain, scrolling ki aakhri rukawat sudhar rahi hai.
-- Phase 8 ko main mein jodna baaki hai.
+- Phase 9 poora ho gaya hai, phone ki jaanch bhi pass hai.
+- Gallery ki scrolling 60 FPS par chal rahi hai.
+- Phase 8 aur 9 ko main mein jodna baaki hai.
 
 ## ✅ HO GAYA
 
@@ -19,10 +19,10 @@
 - Phase 6 — Phone par graphics ✅
 - Phase 7 — Shader aur naye effects ki poori jaanch ✅
 - Phase 8 — UI ki buniyad, gallery aur phone ki jaanch ✅
+- Phase 9 — UI ka look, text aur phone ki poori jaanch ✅
 
 ## 🟡 KAAM BAAKI
 
-- Phase 9 — UI ka look aur text
 - Speed — memory aur async file read dheeme hain, baad me theek karna.
 - Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
 

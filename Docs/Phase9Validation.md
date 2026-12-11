@@ -1,123 +1,129 @@
-# Phase 9 — rendering, theme and text
+# Phase 9 validation — passed
 
-Work is in progress on `feature/phase-9-slate-rendering`, stacked on Phase 8
-`feature/phase-8-lslate`. Phase 8 PR #16 remains open. No Phase 9 pass is claimed.
+Phase 9 acceptance is complete for implementation
+`15cb5dbbe20d3127410a57e5b503e9da8ea65156` on
+`feature/phase-9-slate-rendering`, stacked on the accepted Phase 8 branch.
+PR #17 and its base PR #16 remain unmerged. Phase 10 has not started.
 
-Completion continuation: `fba8767` Android packaging succeeds, but ASan finds a
-heap-use-after-free in pinned FreeType's outline-overlap SDF subdivision. Use
-FreeType's documented bitmap-to-SDF path (normal rasterization followed by SDF)
-to preserve filled intersections without that path. Existing intersection,
-normal-weight, atlas and multilingual GPU checks exercise the replacement.
-The buffer/descriptor reuse and flat-varying optimization are included in the
-same final CI/device retest; scrolling thresholds remain unchanged.
-Phone acceptance also taps the actual density/scale buttons, checks both density
-modes and 100/150/200% scaling with a visible bounded tree and zero RHI errors,
-and saves a compositor screenshot at each scale for visual inspection.
+## Exact-commit CI
 
-Implementation `5ef4f4ad112edf9bea4f81a79b05ac31c86460fa` passes
-[Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48887310501):
-1,006 passes and one Lavapipe ASTC capability skip, two stress and three overlay
-cases; all 137 ASan/LSan cases pass with zero failures/errors. Shared Vulkan/GLES
-UI parity has mean RGBA error 0.0000038147/255 and zero channels above 16/255.
-The GPU case includes retired instance/descriptor reuse, shrink, growth/rebind
-and return to the original multilingual masked image.
-[Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48887310684)
-also succeeds for the same implementation: all 37 unit tests pass without
-failures/errors/skips, and debug, device-test and signed release packaging pass.
-Phone rendering acceptance passes in 33.351 s: multilingual pixels, twenty
-surface cycles, both density modes and actual 100/150/200% button taps. Visual
-inspection confirms the corrected Latin intersections and normal Chinese weight.
-The unchanged gallery startup gate still fails at 41 FPS/19.872 ms in the final
-snapshot. Preserve `/sdcard/Download/lsg-phase9-5ef4f4a/`; its Phase 8 exports are
-old app-private files and must not be treated as fresh acceptance evidence.
-The follow-up uses aligned immutable GLES push snapshots instead of repeated
-overwrites of the same UBO between draws, removes a redundant default-framebuffer
-clear, and records layout/wait/batch/submit/present times. Final retest pending.
+[Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48890551601)
+and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48890551520)
+both succeed for the implementation above. All builds ran on GitHub Actions.
 
-Follow-up `afe91e7` passes Host/Android (1,007 host, 137 sanitizer and 37 Android
-unit cases); the rendering phone case passes in 34.18 s. Twelve actual swipes
-reach first row 45, using eight reused widgets and zero RHI errors, but mean FPS
-58.75 (minimum 55) fails the unchanged >=59 gate. Timings show 9–12 ms fence waits
-in serialized frames. The adapter now rotates two independent renderer/command/
-fence slots with private instances/atlases/descriptors/stencil, waiting only for
-the slot being reused. Matching CI/phone acceptance remains pending.
+- Host: **1,007 passes**, one Lavapipe ASTC capability skip, two separate object
+  stress cases and three offscreen overlay cases pass.
+- ASan/LSan: **137 cases pass**, including **37 Slate cases**, with no reported
+  memory errors or leaks.
+- Android unit XML: **37 cases pass**, zero failures/errors/skips. Debug,
+  device-test and signed release APK builds and license/validation packaging pass.
+- Shared 512×256 UI GPU comparison: mean RGBA channel error **0.0000038147/255**,
+  zero channels above 16/255. Independent RGB decoding gives mean
+  **0.000005086263/255**, zero bad channels; window/panel samples are exactly
+  **#1A1A1A / #242424**.
+- GPU checks cover four language bands, real rounded stencil masks, painter-order
+  alpha, nine-slice/icon/wire/gradient pixels, 130 masked markers spanning uniform
+  chunks, retired buffer/descriptor reuse, shrink/growth and rebinding. A GLES
+  regression checks 64 distinct push snapshots, partial writes and command reuse.
 
-Reference review samples the supplied JPEGs as visual/color references only.
-The first two references contain exact neutral #242424 panel pixels; the second
-also contains #1A1A1A window pixels. The shared GPU image independently samples
-these same exact colors. JPEG compression and unrelated scene content preclude
-a whole-image pixel identity assertion. Phase 9 covers typography, colors,
-brushes, controls and icon density; docking and editor-frame layout remain
-Phases 10 and 11.
+## Physical-phone acceptance
 
-Completion review separates the 16/20/40 px icon atlas bands and checks every
-cell against all other sizes for overlap and atlas bounds. Implementation
-`864d04e34ca572767712fe02bc465f5f778a4262` passes
-[Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48881385397):
-1,005 passes, one Lavapipe ASTC capability skip, two stress cases and three overlay
-cases. All 136 ASan/LSan cases pass, including 36 Slate cases, without reported
-memory errors or leaks. The shared 512×256 Vulkan/GLES image comparison reports
-mean RGBA channel error 0.0000038147/255 and zero channels above 16/255. Independently
-decoded RGB images report mean error 0.000005086263/255 and zero bad channels;
-background/panel samples are exactly #1A1A1A/#242424.
+Tested through previously user-authorized Shizuku on **RMX3785 / Android 15 /
+Mali-G57 MC2 / GLES 3.2**. Installed debug and test APK hashes match the extracted
+CI APKs, and every artifact ZIP digest matches GitHub metadata. Exported reports
+and screenshots are independently hashed against their app-private originals.
 
-[Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48881385459)
-also succeeds for that exact implementation. Its 37 unit cases pass with no
-failures/errors/skips; debug, device-test and signed release packaging pass.
-The first attempt failed before Robolectric tests could run because repo1.maven.org
-returned HTTP 429 fetching the instrumented SDK; the successful rerun used the
-same commit. Matching phone acceptance is being collected, including comparison
-with the locally supplied references.
+`Phase9RenderingDeviceTest` reports **OK (1 test)** in **34.364 seconds**:
 
-The exact CI APK failed the first phone presentation check (`snapshot={}`). Device
-logs identify Mali-G57's zero vertex-stage shader-storage-block limit. The shared
-renderer now uses 64-quad/10 KiB uniform blocks, splitting draws and replaying masks
-at chunk boundaries. A 130-marker masked GPU batch checks offsets/indices across
-multiple chunks. New matching CI and phone evidence are required before acceptance.
-An intermediate UBO Android smoke run presents the gallery; visual review also
-identified intersecting-outline SDF artifacts and Noto Sans SC's default weight
-100. Enable SDF overlap handling and normal weight 400 before final validation.
-Phone language pixel bands use the visible language widget's actual geometry,
-including the collapsed-header layout, instead of fixed header offsets.
-The intermediate UBO phone rendering case passes in 29.26 s, including all 20
-surface cycles. The scroll case fails its unchanged 59+ FPS startup gate (51 FPS,
-13.028 ms CPU in the final snapshot). Reuse retired instance buffers/descriptors
-and pass flat quad parameters from vertex to fragment to remove per-pixel UBO
-reads before the final performance retest. No full phone pass is claimed yet.
+- Four fonts, one atlas page, actual compositor glyph pixels for English,
+  Chinese, Arabic and Hindi, and zero RHI errors.
+- All **20 surface recreation cycles** produce fresh frames with retained
+  5,000-row model, fonts and zero errors.
+- Actual pointer taps switch Compact/Touch and **100/150/200% UI scale**. Each
+  scale retains a visible bounded tree and zero errors; all three screenshots
+  were exported for inspection. At 200%, overflowing sample content remains
+  clipped within its scroll pane.
 
-Intermediate implementation `98e00c2`: Android APK workflow `48878640999`
-succeeded. The regular Host GPU test passed with mean Vulkan/GLES channel error
-0.00000190735/255 and zero channels over 16/255. All four language bands contain
-actual rendered pixels; rounded masks, painter order and validation checks pass.
-The overall Host workflow still failed a font-test assumption; the sanitizer job
-also accidentally selected a GPU test without its validation-layer environment.
-The corrected conjunct check uses the pinned Noto Devanagari `akhn` lookup
-(ka/virama/ssa → glyph 90). GPU acceptance remains in the regular driver job;
-text/layout/batching continue under ASan/LSan. Final pushed-head evidence is pending.
+`Phase8GalleryDeviceTest` reports **OK (1 test)** in **41.495 seconds**:
 
-Scope: instanced RHI UI, painter-order batching, brushes and advanced primitives,
-FreeType SDF glyphs, HarfBuzz shaping, Unicode bidi and fallback, the specified
-dark JSON theme, original icons at 16/20/40 px, DPI scale and density/states.
-Docking/editor shell belong to later phases.
+- **12 real touch swipes**, **5,000 expanded rows**, eight live/reused row widgets.
+  The first visible row reaches **45**, offset **1445.6** logical pixels.
+- FPS samples: **62, 60, 61, 61, 61, 61, 61, 61, 61, 61, 61, 60**; mean
+  **60.9167**, minimum **60**. The original >=59 mean and >=55 per-sample gates
+  are unchanged. This is the swap-paced render-loop counter, not a separate
+  SurfaceFlinger frame-timestamp measurement.
+- Pause/resume retains offset **1445.6**, produces over 90 fresh frames, and
+  presents actual tree text at 60 FPS with zero errors. Eight rows remain live;
+  lifecycle relayout creates three additional rows, eleven total after resume.
+- Per-slot fence waits in the scroll samples are **0.012–0.035 ms**. The reported
+  total `cpuMs` includes blocking presentation/vsync; it is not pure CPU work.
 
-Builds run only on GitHub Actions. Both Host tests and Android APK must pass for
-the pushed implementation commit. Host coverage includes text metrics/kerning,
-ligatures, Arabic visual clusters/mixed digits, Chinese/Indic font fallback,
-SDF atlas caching/reset, bounded malformed input, theme validation, ordered
-batches, nine-slice/spline/rotation/masks, icon coverage and shader reflection.
-The bounded-atlas test uses two 64-square pages to force exhaustion and verify
-next-frame retirement and monotonic upload revisions without a slow CJK flood.
-The production default remains eight 1024-square pages. A font-measured gallery
-test retains a visible, scrollable 5,000-row tree at a 380×136 logical viewport.
+Complete logs, ZIP/APK/export hashes and snapshots:
+[acceptance record](Evidence/Phase9-15cb5db.txt). Original APKs/reports and scale
+screenshots remain at `/sdcard/Download/lsg-phase9-15cb5db/`.
 
-Pending acceptance:
+![Multilingual phone gallery](Evidence/Phase9Multilingual.png)
 
-- Exact CI APK hashes and physical phone multilingual screenshot inspection.
-- Reference comparison: use the screenshots under `Docs/UI reference image/`
-  as layout/color references only; no copied assets or typefaces.
-- Gallery interaction, scrolling, DPI/density changes and pause/resume.
+![Gallery after twelve swipes and resume](Evidence/Phase9Gallery.png)
 
-Physical-phone runner (after installing matching debug and device-test APKs):
+## Visual and reference review
+
+The phone and shared GPU images were opened for visual inspection. Latin
+intersections are filled correctly, Chinese uses normal weight 400, Arabic joins
+and mixed Latin/digits retain visual order, and Hindi marks/conjuncts are present.
+Rounded borders, gradients, shadows, rotation, clipping, focus outlines and dense
+dark controls are visible. GPU images show original icons, spline and nine-slice
+samples; icon tests verify every 16/20/40 px atlas cell is disjoint and in bounds.
+
+The supplied images under `Docs/UI reference image/` were compared as color,
+typography and control references only. The first two JPEGs contain #242424 panel
+pixels; the second also contains #1A1A1A window pixels, matching independent GPU
+samples. No source assets, icons or fonts were copied from the reference editor.
+JPEG compression and unrelated scene content preclude whole-image pixel identity.
+Full docking/editor-frame layouts belong to Phases 10 and 11.
+
+![Shared GPU rendering samples](Evidence/Phase9Gpu.png)
+
+## Rendering and coverage
+
+Instanced quads use **64-quad / 10 KiB UBO chunks**, compatible with the phone's
+zero vertex SSBO blocks. Flat quad parameters keep UBO reads out of fragment
+shaders. Atlas/instance capacity and descriptor sets are reused. FreeType's normal
+rasterizer followed by bitmap-to-SDF conversion preserves intersecting contours;
+HarfBuzz and SheenBidi provide shaping, fallback and visual runs. Fonts are pinned
+OFL Google Fonts assets with bundled notices.
+
+GLES uploads aligned immutable push snapshots once per submission. Android rotates
+two independent renderer/command/fence slots, each owning its mutable instances,
+atlas uploads, descriptors and stencil. Each slot retires before reuse; teardown
+waits for device idle. Real D24/S8 stencil clear/write/test and analytic edge
+coverage handle rounded masks; ordinary rectangles use scissors. Vulkan/GLES
+share the straight-alpha blend equation, including destination alpha.
+
+Host tests also cover kerning, ligatures, bidi digits, fallback, malformed input,
+bounded shape/atlas caches, atlas retirement/revisions, style tokens and density,
+rotated text pivots, and a font-measured 200% phone viewport. The production atlas
+limit remains eight 1024-square pages. The phone gallery uses GLES; Vulkan UI is
+covered by real host driver images and validation, not a new phone Vulkan UI run.
+Tablet/peripheral checks remain separate Phase 5 release checks.
+
+## Superseded failures and fixes
+
+- `864d04e`: Host/Android green but phone presentation failed on unsupported
+  vertex SSBOs. The preserved [failure record](Evidence/Phase9-864d04e.txt) remains.
+- `fba8767`: outline-overlap SDF hit a FreeType heap-use-after-free under ASan;
+  the bitmap-to-SDF path passes the same atlas/intersection coverage.
+- `5ef4f4a`: multilingual/lifecycle/density/scale pass, scrolling startup fails
+  at 41 FPS. Its old Phase 8 exports are stale and do not establish a new pass.
+- `afe91e7`: immutable push snapshots improve scrolling to 58.75 FPS mean, still
+  below the unchanged gate; 9–12 ms serialized fence waits motivated two slots.
+- An intermediate Host attempt failed package setup on an external HTTP 403;
+  subsequent exact-commit workflows pass without changing test requirements.
+
+## Reproduction
+
+After installing matching green debug and device-test APKs, run through the
+authorized device shell, never as a local build:
 
 ```sh
 am instrument -w -r -e class com.lsg.engine.Phase9RenderingDeviceTest \
@@ -126,19 +132,7 @@ am instrument -w -r -e class com.lsg.engine.Phase8GalleryDeviceTest \
   com.lsg.engine.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-Run these through the user's authorized device shell, never as a local build.
-The first case writes `files/phase9-acceptance/Multilingual.png` and
-`Rendering.txt`; it checks four fonts, bounded atlas pages, actual presented
-glyph pixels and twenty surface recreations with new frames and zero RHI errors.
-The existing gallery case checks twelve real scroll swipes and 60 FPS, row reuse
-and resume state. Manually inspect text joining/marks/order and theme samples
-beside the references; glyph-pixel counts alone do not establish correctness.
-
-The phone adapter uses the GLES RHI on its platform-owned EGL context. The same
-renderer supports Vulkan through IRHIDevice. GPU resources must be retired with
-their fence before Prepare, atlas reset, Release or destruction.
-
-The renderer clears a D24/S8 attachment, writes per-batch rounded clip geometry
-with color writes disabled, and draws content with stencil equality plus an
-analytic coverage edge. Ordinary rectangles use scissors. Vulkan/GLES use the
-same straight-alpha blend equation, including destination alpha.
+The first writes `files/phase9-acceptance/Rendering.txt`, `Multilingual.png` and
+`Scale100/150/200.png`; the second writes `files/phase8-acceptance/Scroll.txt`,
+`Resume.txt` and `Gallery.png`. Inspect joining, marks, ordering and reference
+appearance alongside numerical pixel checks.
