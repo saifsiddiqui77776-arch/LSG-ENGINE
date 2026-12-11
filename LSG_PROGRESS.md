@@ -10,12 +10,15 @@
 - Phase 7 ka cube phone par bhi sahi chal raha hai.
 - Shader ko app mein badalne ka tareeqa tay ho gaya hai.
 - Shader badalne, galti dikhane aur purani tasveer bachane ka kaam likh diya hai.
-- Naye shader aur save ki hui graphics ki jaanch abhi baaki hai.
+- Naye shader ki pehli jaanch pass hai.
 - Phone par shader aur dono tasveeron ko jaanchne ka test likh diya hai.
-- Shader ki pehli jaanch mein mili galtiyan theek ki ja rahi hain.
+- Shader ki pehli jaanch mein mili galtiyan theek ho gayi hain.
 - Shader ki zaroori license soochna app mein jod di hai.
 - Phone par shader badalna aur dono tasveeron ka milaan pass hai.
-- Laal galti ki tasveer aur dono graphics ki rotation ki aakhri jaanch baaki hai.
+- Laal galti ki tasveer aur dono graphics ki rotation ki jaanch pass hai.
+- Galti theek karne par purani tasveer bilkul wapas aati hai.
+- Agle kadam mein naye effects ko asli scene par lagana baaki hai.
+- Agla kadam shuru karne se pehle rukna hai.
 - App se bahar jaakar lautna aur graphics badalna pass hai.
 - Phone par graphics ka kaam ho gaya hai.
 - Phone par touch aur text tests pass hain.
@@ -31,7 +34,7 @@
 
 ## 🟡 KAAM BAAKI
 
-- Phase 7 — Shader badalte hi naya asar dikhana aur poori jaanch baaki hai.
+- Phase 7 — Shader ki phone jaanch pass hai, naye effects ko scene par lagana baaki hai.
 - Speed — memory aur async file read dheeme hain, baad me theek karna.
 - Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
 

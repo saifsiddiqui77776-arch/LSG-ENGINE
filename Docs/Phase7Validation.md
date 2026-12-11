@@ -1,11 +1,56 @@
 # Phase 7 validation
 
-## Runtime continuation — verification pending
+## Runtime phone acceptance — passed (2026-12-11)
 
-Runtime compiler/cache/reload and reflected global shader implementation is under
-CI verification. First runtime commit's Host build failed in upstream glslang
-14.3's missing `<cstdint>` include with the runner compiler; the follow-up scopes
-an include workaround to its SPIRV target. No new acceptance pass is claimed.
+Tested implementation: `915aaa1015d8421fcf37453006d27a8fb4c51c8b`, on
+`feature/phase-7-shaders`, RMX3785 / Android 15. Matching
+[Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48832701713)
+and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48832701639)
+succeeded. Downloaded logs record 967 host tests passed, one Vulkan ASTC capability
+skip, two stress tests and two overlay tests passed; Android unit XML records 33
+tests with zero failures, errors or skips. Both Host workflow jobs, including
+object sanitizers, succeeded. No local build ran.
+
+Executed `/sdcard/Download/phase7_phone.sh` with user-authorized Shizuku.
+All four artifact ZIP digests matched the script's fixed expected values. Installed
+debug APK SHA-256 is `0c321f71ac9e7bb5eb2bbf42c4969261c65e7ea2d7a7a480e248367db9fafbe3`;
+device-test APK is `d7e13444777b27a1c504865c184903bf1ff1c96890840ccb50a2e1f062eeb9ee`.
+Both installed hashes match the downloaded APKs.
+
+Instrumentation reports `OK (2 tests)` in 18.245 seconds:
+
+- Vulkan and GLES live edits change actual fixed-time pixels; deliberate compiler
+  errors retain the last working revision and display a red banner. Both saved
+  compositor screenshots pass the existing red-pixel assertion and visual review.
+- Repair restores each backend's baseline RGBA bytes exactly. The fragment hash
+  before and after is `1151b47152783da9f9dc5d91c886fa2ec0268ab991c4f885d18950ada08bc2f2`.
+- Fixed-time 512x384 top-left RGBA comparison: mean RGB error
+  `0.0000152587890625/255`, bad-pixel fraction `0.0`. Independent review of exported
+  revisions 1/2/3 confirms opaque, nontrivial baselines, changed edit pixels,
+  byte-identical repair and the same parity result. Original thresholds remain
+  mean <= 2/255 and <= 1% pixels with any channel error > 16/255.
+- Actual display rotation changes 1→3 for Vulkan and automatic-fallback GLES,
+  retaining the selected backend without shader errors. Fallback is exercised by
+  the debug-only injected failure after real Vulkan scene creation.
+
+Evidence: `/sdcard/Download/lsg-phase7-915aaa1/`, containing original `report.txt`,
+`instrument.txt`, `evidence/Comparison.txt`, `evidence/Orientation.txt`, eight RGBA
+captures and six screenshots. The script's evidence export initially produced
+zero-byte copies because `cat` redirection ran outside `run-as`; its final PASS
+line alone was therefore insufficient. Re-exported all 16 original files using
+`run-as ... base64`, decoded locally and verified every SHA-256 against the app's
+source file. `EvidenceSHA256.txt` and `EvidenceReview.txt` record this recovery;
+the original report is retained unchanged. No test or threshold was changed.
+
+Runtime compiler/cache/reload and reflected global shader code is CI verified.
+Phone acceptance above covers the cube, live reload, error recovery, parity,
+rotation and injected fallback; it does not establish long-duration performance
+or a standalone cold-start cache acceptance run. Full Phase 7 remains open:
+user-defined Step 5 (scene texture, real Fullscreen/Post render passes and their
+Vulkan/GLES image test) is unstarted. Stop before that work; keep PR #15 unmerged
+and do not start Phase 8.
+
+## Runtime test procedure
 
 `Phase7ShaderDeviceTest` runs the real phone drivers. It edits expanded fragment
 source, waits for asynchronous publication, captures fixed-time 512x384 top-left
@@ -19,9 +64,9 @@ rotation changes for reverse landscape. Evidence is written below
 
 Run only the matching green CI APK/device-test APK:
 `am instrument -w -e class com.lsg.engine.Phase7ShaderDeviceTest com.lsg.engine.test/androidx.test.runner.AndroidJUnitRunner`.
-Keep PR #15 unmerged. Phase 7 remains incomplete until this execution passes.
+Keep PR #15 unmerged. The execution above passes; Step 5 remains pending.
 
-Latest tested implementation: `5cacc2346f01c0589239d6f5bed0e27e6c9775f9`.
+Historical GLES implementation: `5cacc2346f01c0589239d6f5bed0e27e6c9775f9`.
 Builds run only on GitHub Actions. Phone testing below used user-authorized
 Shizuku on RMX3785 / Android 15. PR #15 stays unmerged.
 
@@ -108,18 +153,15 @@ debug/device-test/signed release APK builds, validation-layer packaging checks
 and standalone arm64 Core tool builds/package checks passed. This confirms
 compilation and existing automated tests, not a new Android device run.
 
-## Pending acceptance
+## Remaining scope and evidence limits
 
-- Phone: launch the explicit GLES cube, observe the same textured scene, record
-  FPS/errors, pause/resume and native-window recreation (passed above); physical
-  orientation and fixed-time phone Vulkan/GLES image comparison remain pending.
-- Exercise automatic Vulkan-to-GLES fallback on supporting hardware.
-- Runtime async shader compilation with a persistent program cache and live
-  shader edits; retain the last working pipeline and show compile errors.
-- Global fullscreen/UI/mesh/post shaders and automatic reflection-driven RHI
-  descriptor-layout construction.
+- Stop before user-defined Step 5: render the scene to a texture, apply the
+  Fullscreen/Post shaders in real passes and add their Vulkan/GLES image test.
+  Global shader definitions/reflected layouts alone do not prove this integration.
+- Cube live edit/error/repair, fixed-time parity, actual rotation on both backends
+  and injected automatic fallback passed in the current run above.
+- Earlier GLES foreground and 20 Home/resume evidence remains historical; this
+  short suite does not certify long-duration performance, physical peripherals,
+  arbitrary hardware-failure fallback or a separate cold-start cache run.
 
-Host EGL/Mesa evidence does not certify Android compositor/driver recovery or
-long-duration phone performance. The short phone run above adds foreground
-rendering/performance evidence. Phase 7 is still in progress: the live shader edit
-requirement cannot pass while the runtime compiler/cache/reload is absent.
+Phase 7 remains in progress. PR #15 stays open and unmerged; Phase 8 is unstarted.
