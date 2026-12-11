@@ -3,6 +3,31 @@
 Implementation and acceptance are in progress. No Phase 8 completion or phone
 60 FPS claim is made yet.
 
+## Final implementation CI — passed
+
+Implementation `0680bdf764761b39c34ee1de4c6378b60ae7d470` passes both
+[Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48870689038)
+and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48870688844).
+Downloaded host logs confirm 991 tests passed, one Vulkan ASTC capability skip,
+two object stress cases and three real offscreen GLES overlay cases passed.
+ASan/LSan passes 123 cases, including all 23 Slate cases. Android unit XML records
+33 tests with no failures, errors or skips. Debug, device-test and signed release
+APKs are built and license/validation packaging checks pass. All builds ran in Actions.
+
+The 600-frame expanded-tree host CPU p95 is **0.08568 ms**, maximum **0.090817 ms**.
+Host CPU measurements alone do not establish phone FPS.
+
+## First phone run — startup failure, fixed pending verification
+
+The matching APK ZIP digests and installed APK hashes were verified on RMX3785 /
+Android 15 through user-authorized Shizuku. Gallery launch failed before scrolling:
+`setSingleLine(true)` synchronously called the text watcher while MainActivity's
+`lateinit textEditor` assignment was still in progress. Fix by assigning the editor
+first and configuring text transformations before attaching observers. Add API
+28/35 regressions for constructor callback timing and IME Done/Unicode commit.
+Fresh CI and phone rerun are required. The original failed run remains preserved
+at `/sdcard/Download/lsg-phase8-0680bdf-20261212-021305`.
+
 First implementation `fe38bee`: Android APK succeeded in run `48868398484`;
 Host tests run `48868398419` compiled the toolkit but failed linking RTTI-enabled
 test subclasses against non-RTTI widget bases. All public widget virtuals now use

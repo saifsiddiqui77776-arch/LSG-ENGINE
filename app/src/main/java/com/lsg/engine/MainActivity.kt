@@ -9,9 +9,6 @@ import android.hardware.input.InputManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
-import android.text.Editable
-import android.text.InputFilter
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -156,30 +153,18 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
         JavaCrashHandler.reportPrevious(filesDir)
         storage = StorageBridge(this) { result -> deliverStorageResult(result) }
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        textEditor = InputDiagnosticEditText(this).apply {
-            onSnapshot = { publishText() }
+        textEditor = InputDiagnosticEditText(this)
+        textEditor.configureEditor(useSlateGallery(), { publishText() }, {
+            publishText()
+            emit(0, code = KeyEvent.KEYCODE_ENTER, value = 1f)
+            hideEditor()
+        })
+        textEditor.apply {
             // Android's real editable/InputConnection preserves composing spans,
             // selection, surrounding-text deletion and hardware Unicode input.
-            setSingleLine(false)
-            filters = arrayOf(InputFilter.LengthFilter(4096))
             setTextColor(android.graphics.Color.WHITE)
             setBackgroundColor(0xee242424.toInt())
             visibility = View.GONE
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                override fun afterTextChanged(s: Editable?) { publishText() }
-            })
-            if (useSlateGallery()) {
-                setSingleLine(true)
-                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-                setOnEditorActionListener { _, _, _ ->
-                    publishText()
-                    emit(0, code = KeyEvent.KEYCODE_ENTER, value = 1f)
-                    hideEditor()
-                    true
-                }
-            }
         }
         addContentView(textEditor, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, (64 * resources.displayMetrics.density).toInt(),
