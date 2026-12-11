@@ -210,13 +210,20 @@ TEST(VulkanRHITests, PipelineCacheLogsNoneLoadedAndRejected) {
     }
     TArray<uint8> SavedBytes;
     ASSERT_TRUE(FPlatformFile::ReadFile(CachePath, SavedBytes));
+    // Version 3 envelope: seven uint32 fields, a 16-byte UUID, then payload size.
+    // A driver's live cache size query can differ from its persisted payload size.
+    constexpr size_t PayloadSizeOffset = 7 * sizeof(uint32) + 16;
+    ASSERT_GE(static_cast<size_t>(SavedBytes.Num()), PayloadSizeOffset + sizeof(uint32));
+    uint32 SavedPayloadSize = 0;
+    std::memcpy(&SavedPayloadSize, SavedBytes.GetData() + PayloadSizeOffset, sizeof(uint32));
+    ASSERT_GT(SavedPayloadSize, 0u);
     {
         PipelineCacheLogs.clear();
         auto Device = CreateVulkanRHIDevice(MakeTestCreateInfo(CachePath));
         ASSERT_NE(Device, nullptr);
         ASSERT_EQ(PipelineCacheLogs.size(), 1u);
         EXPECT_EQ(PipelineCacheLogs.back(),
-                  "Pipeline cache: loaded " + std::to_string(Device->GetPipelineCacheSize()) + " B");
+                  "Pipeline cache: loaded " + std::to_string(SavedPayloadSize) + " B");
         SavedBytes[0] ^= 0xFFu;
         ASSERT_TRUE(FPlatformFile::WriteFile(CachePath, SavedBytes));
         PipelineCacheLogs.clear();
