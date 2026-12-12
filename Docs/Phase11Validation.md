@@ -1,0 +1,42 @@
+# Phase 11 validation
+
+Implementation is on `feature/phase-11-editor`. CI and physical-phone acceptance
+are pending; this document does not claim completion. Phase 12 remains unstarted.
+PR #20 was merged externally before this branch; Phase 11 is based on current main.
+
+The new `LSGEditorFramework` module supplies the empty frame, menu/toolbar extension
+points, shortcuts editor, reflected property transactions and history, Output Log
+filters/colors/search, command console/completion/history, scoped settings,
+autosave/recovery, notifications, mode toolkit registry and asset editor base.
+No actors, asset database, working Play session or concrete landscape/modeling tools
+are claimed in Phase 11. Their chrome entries are disabled or expose mode hosts.
+
+Host regression cases are manually registered in `EditorFrameworkTests.cpp` and
+included in the existing ASan/LSan job. They exercise composite snapshots, nested
+cancel, deduplication/no-op, dirty state across save, redo branching, retained GC
+references/release, registry invalidation, entry/byte bounds, oversized rollback,
+shortcut conflict/atomic load, scoped settings, console execution/completion/history,
+worker logs/filtering/bounds, autosave/corruption, actual pointer/key routing,
+extensions, modes/toolkit, persistence/recovery and modal/lifecycle isolation.
+
+Builds run only on GitHub Actions. Before accepting a pushed implementation, run
+`gh run list --limit 3 --json status,conclusion,name` and check both Host tests and
+Android APK belong to the exact commit. Inspect failure logs with the repository's
+documented `gh run view <id> --log-failed | tail -n 150` command.
+
+On the phone, install the debug and androidTest APKs from the same green commit.
+The app-context rule requires a current-chat user request before Shizuku/ADB/root
+access. `Phase11EditorDeviceTest` must present real compositor text, tap the reflected
+test property's increment/undo/redo controls, run `help` from the native console,
+save/recreate the native workspace and survive twenty fresh-frame lifecycle cycles
+with zero RHI errors. Preserve the original document/settings/layout files in the
+test and restore them in `finally`.
+
+Manual acceptance: compare the empty frame's eight menus, project name, toolbar,
+mode selector, level tab, empty viewport, right panels and status bar against the
+reference. Verify log category/severity/search, console completion/history, shortcut
+rebind/conflict after restart, settings persistence, autosave/recovery Restore and
+Discard, menu/toolbar overflow on narrow viewports and modal input isolation.
+Capture a screenshot and record any gaps honestly. Physical tablet/peripheral
+checks remain unavailable per the user's device inventory. Phase 10's observed
+right-edge swipe issue remains a documented follow-up.

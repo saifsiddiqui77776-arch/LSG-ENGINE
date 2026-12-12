@@ -37,7 +37,10 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     fun useGlesDiagnostics(): Boolean = intent.getStringExtra("lsg.renderer") == "gles" || useSlateGallery()
 
     @androidx.annotation.Keep
-    fun useSlateGallery(): Boolean = intent.getStringExtra("lsg.renderer") in listOf("gallery", "docking")
+    fun useSlateGallery(): Boolean = intent.getStringExtra("lsg.renderer") in listOf("gallery", "docking", "editor")
+
+    @androidx.annotation.Keep
+    fun useEditorShell(): Boolean = intent.getStringExtra("lsg.renderer") == "editor"
 
     @androidx.annotation.Keep
     fun useDockingWorkspace(): Boolean = intent.getStringExtra("lsg.renderer") == "docking"
@@ -215,10 +218,10 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
                 (88 * resources.displayMetrics.density).toInt(),
                 (40 * resources.displayMetrics.density).toInt(), Gravity.TOP or Gravity.END))
             val galleryButton = Button(this).apply {
-                text = if (useDockingWorkspace()) "CUBE" else if (useSlateGallery()) "DOCKING" else "GALLERY"
+                text = if (useEditorShell()) "CUBE" else if (useDockingWorkspace()) "EDITOR" else if (useSlateGallery()) "DOCKING" else "GALLERY"
                 contentDescription = "Open UI demos"
                 setOnClickListener {
-                    intent.putExtra("lsg.renderer", if (useDockingWorkspace()) "vulkan" else if (useSlateGallery()) "docking" else "gallery")
+                    intent.putExtra("lsg.renderer", if (useEditorShell()) "vulkan" else if (useDockingWorkspace()) "editor" else if (useSlateGallery()) "docking" else "gallery")
                     recreate()
                 }
             }

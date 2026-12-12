@@ -23,6 +23,9 @@ public:
     bool Execute(const std::string& Name) const;
     bool Process(const FUIEvent& Event) const;
     const FUICommandInfo* Find(const std::string& Name) const;
+    /** Rejects conflicting chords; None explicitly unbinds a command. */
+    bool Rebind(const std::string& Name, FInputChord Chord);
+    const std::vector<FUICommandInfo>& GetCommands() const { return Commands; }
 private:
     std::vector<FUICommandInfo> Commands;
 };

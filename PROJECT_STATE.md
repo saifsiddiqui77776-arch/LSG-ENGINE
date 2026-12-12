@@ -1,8 +1,13 @@
 # LSG ENGINE — Project state
 
-**Current checkpoint: Phase 10 implementation in progress on `feature/phase-10-docking`.
+**Current checkpoint: Phase 11 requested on 2026-12-12 and implemented on
+`feature/phase-11-editor`; exact-commit CI and physical-phone acceptance pending.
+Phase 10 is accepted by the user; PR #20 is now merged into main.
 Phase 9 remains accepted. Phase 10 adds a retained docking workspace, versioned
-layout persistence and Android demo; exact-commit CI and phone acceptance pending.
+layout persistence and Android demo. Exact implementation Host/Android CI passes;
+phone drag/float/restart and twenty lifecycle cycles now pass. Manual right-edge
+swipe did not open Details (side-tab tapping works); retain this as a follow-up,
+along with unrecorded manual checks. User acceptance does not imply those checks passed.
 The user canceled the premature Phase 34 work. This cleanup branch starts at
 `39c9602`, before the Phase 34 implementation, retaining accepted Phase 8/9 and
 their integrated histories. PR #16 and #17 are merged. Phase 34 is deferred to
@@ -13,6 +18,15 @@ acceptance evidence is in [Phase 9 validation](Docs/Phase9Validation.md).
 Build only on GitHub Actions.
 
 ## CONTINUE FROM
+
+The latest checkpoint below is current. Earlier entries are historical;
+their pending/stop/merge instructions are superseded by later checkpoints.
+
+- Phase 11 (2026-12-12): separate EditorFramework module adds empty editor chrome, extension points, shortcut editing/persistence, reflected transactions/history and counted GC roots, filtered log/console, scoped settings, autosave/recovery, modes and asset toolkit base. Android entry: `lsg.renderer=editor`, after DOCKING in the UI cycle. Host/ASan regressions are manually registered. Exact pushed-head Host/Android CI and phone visual/input/restart/lifecycle acceptance remain pending; see `Docs/Phase11Validation.md`. No Phase 12 work or merge authorization. Original Phase 10 worktree and its uncommitted changes are preserved.
+- User confirmation (2026-12-12): accept Phase 10 as complete based on the implemented workspace, green implementation CI and passing core phone acceptance. This supersedes earlier phase-closure blockers below. Keep the observed right-edge swipe failure, remaining manual phone matrix and unavailable hardware checks as documented follow-ups; no new fix or additional test pass is claimed. Phase 11 is next but has not been requested or started. PR #20 remains draft/unmerged; completion acceptance does not authorize merging.
+- Phase 10 verification (2026-12-12), implementation `3b47326677117d179248a5f6b090749227a4ad91`: user authorized phone testing in this chat. Installed debug/test APK hashes match green CI. `Phase10DockingDeviceTest` passes in 31.454 s: Outliner-bottom, Details-floating, workspace generation 1→2 restore, twenty fresh-frame lifecycle cycles, zero RHI errors and 2,285 bright header pixels. Manual floating move/resize and force-stop cold restart pass (PID 5058→7791, identical JSON). Phone/Tablet preset, left-edge swipe, right-tab tap and drawer checks pass, but manual right-edge swipe does not open Details; root cause unconfirmed. Diagnose/retest that before full closure; smaller-viewport/full manual matrix and unavailable tablet/peripheral checks are not claimed. Evidence: `Docs/Phase10Validation.md`, `Docs/Evidence/Phase10-3b47326.txt`, `/sdcard/Download/lsg-phase10-3b47326/`. PR #20 remains draft/unmerged; no Phase 11 work. This supersedes older phone-authorization/pending notes below.
+- Phase 10 `3b47326677117d179248a5f6b090749227a4ad91`: exact Host `48967590436` and Android `48967590430` both succeed. Verified 1,026 host passes/one ASTC capability skip, two stress/three overlay, 155 ASan/LSan including 18 docking, 37 Android unit passes and zero Vulkan/GLES docking image differences. CI debug/test ZIP digests match GitHub and extracted APK hashes are recorded in `Docs/Phase10Validation.md`; files are staged at `/data/user/0/ai.antigem/files/usr/tmp/opencode/phase10-3b47326-apks/`. No phone pass or phase-complete claim yet. Need current-chat user authorization under the AntiGem app-context Shizuku/ADB/root rule before installing and running `Phase10DockingDeviceTest`. Tablet/peripheral checks remain unavailable per user device inventory. PR #20 stays draft/unmerged.
+- Phase 10 implementation `3b47326677117d179248a5f6b090749227a4ad91`: exact Host `48967590436` succeeds. Logs confirm 1,026 passes/one host ASTC capability skip, two stress/three overlay cases, 155 ASan/LSan passes including 18 docking cases and zero docking Vulkan/GLES pixel differences. Matching Android `48967590430` and physical-phone acceptance pending. Draft PR #20 remains unmerged; no Phase 11 work.
 - Phase 10 `3145efe`: Host workflow `48967170005` succeeds after the drawer/menu fix. Later GPU comparison and native restart-generation changes require final exact-head Host/Android verification. Restart instrumentation now requires a new native workspace generation, preventing stale snapshots from satisfying restore acceptance.
 - Phase 10 follow-up on `feature/phase-10-docking`, draft PR #20: add actual Vulkan/GLES docking pixels and restored-geometry comparison; keep floating title movement over dock centers floating, with edge drops docking. Use weak overlay callbacks and enforce serialized output size. Exact final commit CI and matching APK phone acceptance remain required. App-context rule requires the user to request Shizuku/ADB/root access before any such device access in this chat.
 - Phase 10 `0fd04c0`: Android workflow succeeds. Host and sanitizer compile/run; only drawer outside-click dismissal fails because a background tab header starts a drag before dismissal. Move dismissal ahead of background chrome. Add scrollable short-phone menus, stable visible host state (avoid per-frame visibility churn), proper side-panel/floating painter ordering and a short-menu regression. Fresh CI required.
@@ -139,6 +153,7 @@ the phone. Core startup log observation passed on 2026-12-10. Fixed signing secr
 are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md).
 
 ## Completed milestones
+- 10: docking, tabs, floating windows and saved layouts; exact implementation CI and core phone acceptance pass. User accepts the phase as complete with documented swipe/manual-matrix follow-ups. See `Docs/Phase10Validation.md`.
 - 9: instanced mobile-compatible Vulkan/GLES UI, brushes/clipping, SDF shaping/bidi/fallback, dark theme/original icons and density/scale; exact CI plus physical-phone visual/lifecycle/60 FPS acceptance complete. See `Docs/Phase9Validation.md`.
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.
 - 2: Android skeleton (GameActivity, EGL/GLES3 clear screen and FPS); platform follow-ups: SAF document bridge, crash handlers, splash and release/profile builds implemented on `feature/phase-2-shell` and CI-green; minification and packaging remain Phase 36.
@@ -158,6 +173,7 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 - 4.9: 1M-object incremental GC stress and cross-API integration tests, separate stress CTest process, host log artifact and instrumented object-model CI job. Host CTest, 100 ASan/LSan tests, Release benchmarks and Android APK passed for `339dad6`; [validation scope and timings](Docs/ObjectModelValidation.md).
 
 ## Modules
+- `LSGEditorFramework`: Phase 11 editor frame, extensible commands/chrome, transaction history, log/console, settings/recovery, modes and asset toolkit base. Depends on Core/Slate; runtime has no Editor dependency. API: `Engine/Source/Editor/EditorFramework/README.md`.
 - `LSGSlate`: retained game-thread widgets, layout/cache/input/focus, popups, virtual views, commands and animation; shared instanced RHI brushes/clipping, SDF shaping/bidi/fallback, dark style/original icons and density/scale. Android's gallery uses two fenced GLES renderer slots; Vulkan/GLES GPU parity and phone acceptance pass. API: `Engine/Source/Runtime/Slate/README.md`.
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point. Storage, crash and splash details are in [Android shell](Docs/AndroidShell.md).
 - `LSGCore`: core runtime, jobs, I/O, config and console; `Objects` and `Reflection` implement Phase 4.
@@ -171,7 +187,8 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 
 ## Build and verification
 Build only on GitHub Actions. Pushes to any branch trigger both workflows;
-Phase 10 stays on `feature/phase-10-docking`; draft PR #20 must pass both workflows and device acceptance before completion.
+Phase 10 is user-accepted and PR #20 merged; Phase 11 is on `feature/phase-11-editor`.
+Both workflows must succeed for the final pushed commit before any authorized merge.
 Commands below describe the runners; do not run them on the phone.
 
 - [Android APK](.github/workflows/android.yml): `gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease` → `lsg-debug-apk`, `lsg-release-apk`, `lsg-input-device-tests-apk` and unit-test XML.
@@ -195,6 +212,7 @@ Commands below describe the runners; do not run them on the phone.
 - Failure log: `gh run view <id> --log-failed | tail -n 150`.
 
 ## Known issues
+- Phase 10: manual right-edge swipe did not open Details on the phone; side-tab tapping works. Root cause is unconfirmed. Smaller-viewport and full manual tab/menu/modal phone checks remain unrecorded; tablet/peripheral hardware is unavailable. These remain follow-ups after user acceptance, not passing test results.
 - Phase 6 phone acceptance is open; XCB/Lavapipe proves the shared recovery path, while Android compositor/driver behavior and 60 FPS require device evidence. ASTC integration is a host capability skip and must be exercised on supporting hardware.
 - RHI access and queue submissions use the game thread. Keep GPU resources and graphs alive until their submission fence signals; graph memory statistics estimate texel payload, excluding driver allocation padding.
 - SAF triggers are debug-shell shortcuts; the editor does not call the bridge yet. Imports copy into app-private storage instead of exposing provider descriptors. Tree grants are persisted but no engine asset path uses them yet.
@@ -209,7 +227,7 @@ Commands below describe the runners; do not run them on the phone.
 - Binary snapshots include persistent objects from one registry. External/omitted strong references fail; maps and weak/soft properties are not reflected yet. Runtime flags are excluded: root loaded objects before GC. Load adds objects and rejects path/GUID conflicts. Register native classes before loading; use game-thread safe points. See [binary format and API](Docs/BinarySerialization.md).
 - JSON shares binary graph limits and lifetime rules. Strings require valid UTF-8; integer-aware editors must preserve 64-bit tokens. Parsing and binary staging have separate allocation budgets. See [JSON format and API](Docs/JsonSerialization.md).
 - The scanner handles directly declared members and function names only. Function invocation remains pending.
-- Property hints do not enforce assignment/clamps. `Modify()` only forwards pre-edit capture to a scoped handler; snapshots, dirty state and undo/redo history remain Phase 11. Handlers manage GC retention; callers cancel GC before editing roots/links. See [property editing API](Docs/PropertyEditing.md).
+- Property hints do not enforce assignment/clamps. `Modify()` forwards pre-edit capture to a scoped handler; EditorFramework now supplies reflected snapshots/dirty state/history and counted external GC roots. Registry and schemas must outlive its history. Creation/deletion and identity changes are outside property transactions. See `Engine/Source/Editor/EditorFramework/README.md`.
 - Keep `LObject`-derived virtuals inline: the core uses `-fno-rtti` but tests and tools use RTTI. First-party warnings are errors.
 
 ## References and next step

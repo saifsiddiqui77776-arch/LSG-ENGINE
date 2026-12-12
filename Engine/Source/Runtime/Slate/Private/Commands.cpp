@@ -3,7 +3,17 @@
 namespace LSG::Slate {
 bool FUICommandList::Register(FUICommandInfo Command) {
     if (Command.Name.empty() || Find(Command.Name)) return false;
+    if (Command.Chord.Key != EKey::None) for (const auto& C : Commands)
+        if (C.Chord.Key == Command.Chord.Key && C.Chord.bShift == Command.Chord.bShift &&
+            C.Chord.bControl == Command.Chord.bControl && C.Chord.bAlt == Command.Chord.bAlt) return false;
     Commands.push_back(std::move(Command)); return true;
+}
+bool FUICommandList::Rebind(const std::string& Name, FInputChord Chord) {
+    if (!Find(Name)) return false;
+    for (const auto& C : Commands) if (C.Name != Name && Chord.Key != EKey::None && C.Chord.Key == Chord.Key &&
+        C.Chord.bShift == Chord.bShift && C.Chord.bControl == Chord.bControl && C.Chord.bAlt == Chord.bAlt) return false;
+    for (auto& C : Commands) if (C.Name == Name) { C.Chord = Chord; return true; }
+    return false;
 }
 const FUICommandInfo* FUICommandList::Find(const std::string& Name) const {
     for (const auto& Command : Commands) if (Command.Name == Name) return &Command;

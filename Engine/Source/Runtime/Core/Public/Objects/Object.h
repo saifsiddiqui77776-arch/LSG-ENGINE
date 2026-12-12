@@ -9,6 +9,7 @@
 #include <string>
 #include <type_traits>
 #include <unordered_set>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -172,6 +173,11 @@ public:
     /** Discards pending GC work; call before changing flags or reflected object references. */
     void CancelGarbageCollection();
 
+    /** Counted external GC roots. Game-thread owner must release before registry destruction.
+     * Retained objects (or their outers) cannot be explicitly destroyed. Clear invalidates all. */
+    bool RetainObject(LObject& Object);
+    void ReleaseObject(LObject& Object);
+
 private:
     friend struct FBinaryObjectArchive;
     LName MakeUniqueNameLocked(LObject* Outer, LName RequestedName) const;
@@ -181,6 +187,7 @@ private:
     // Descending paths put every child before its outer during incremental sweep.
     using FObjectMap = std::map<std::string, TUniquePtr<LObject>, std::greater<>>;
     FObjectMap Objects;
+    std::unordered_map<LObject*, std::size_t> RetainedObjects;
     enum class ECollectionPhase { Idle, Roots, Mark, Sweep };
     ECollectionPhase CollectionPhase = ECollectionPhase::Idle;
     FObjectMap::iterator Cursor{};

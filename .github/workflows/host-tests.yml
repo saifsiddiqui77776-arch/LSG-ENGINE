@@ -66,7 +66,7 @@ jobs:
       - name: Build instrumented host tests
         run: cmake --build build-asan --target LSGCoreTests -j2
       - name: Validate object model, archives and Slate under ASan and LSan
-        run: build-asan/Source/Runtime/Core/Tests/LSGCoreTests --gtest_filter='ObjectTests.*:ObjectReferenceTests.*:GarbageCollectionTests.*:*Reflection*:*Archive*:*Metadata*:ObjectModificationTests.*:HeaderToolTests.*:ObjectModelStressTests.*:Slate*-SlateGpu.*' --gtest_output=xml:object-sanitizers.xml
+        run: build-asan/Source/Runtime/Core/Tests/LSGCoreTests --gtest_filter='ObjectTests.*:ObjectReferenceTests.*:GarbageCollectionTests.*:*Reflection*:*Archive*:*Metadata*:ObjectModificationTests.*:HeaderToolTests.*:ObjectModelStressTests.*:EditorFrameworkTests.*:Slate*-SlateGpu.*' --gtest_output=xml:object-sanitizers.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:

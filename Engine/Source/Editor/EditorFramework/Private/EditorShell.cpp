@@ -1,0 +1,429 @@
+#include "EditorShell.h"
+#include "Files/PlatformFile.h"
+#include "Reflection/ReflectionMacros.h"
+#include "Serialization/ObjectArchive.h"
+#include <set>
+
+namespace LSG::Editor {
+using namespace LSG::Slate;
+namespace {
+class LEditorDocument final : public LObject {
+    LSG_DECLARE_CLASS(LEditorDocument, LObject)
+public:
+    int32 TestValue = 10;
+};
+LSG_BEGIN_REFLECT(LEditorDocument)
+LSG_ADD_PROPERTY(TestValue, EPropertyFlags::EditAnywhere);
+LSG_END_REFLECT()
+LSG_IMPLEMENT_CLASS(LEditorDocument)
+
+FWidget Text(std::string Value) {
+    auto W = std::make_shared<STextBlock>(); W->SetText(std::move(Value)); return W;
+}
+std::shared_ptr<STextBlock> Bound(std::function<std::string()> Value) {
+    auto W = std::make_shared<STextBlock>(); W->SetText(TAttribute<std::string>(std::move(Value))); return W;
+}
+FWidget Scroll(FWidget Content) {
+    auto W = std::make_shared<SScrollBox>(); W->SetContent(std::move(Content)); return W;
+}
+class SCompactButton final : public SButton {
+public:
+    float Width = 54;
+    std::function<bool()> Enabled;
+    void Tick(double) override { CheckThread(); if (Enabled) { const bool bValue=Enabled(); if (bValue!=IsEnabled()) SetEnabled(bValue); } }
+protected:
+    FVector2 ComputeDesiredSize() override { SButton::ComputeDesiredSize(); return {Width, 26}; }
+    void OnArrange() override { if (Content) { const auto B=Geometry.Bounds.Inset(FMargin(4,2,4,2)); Content->Arrange({B,Geometry.Clip,Geometry.Scale}); } }
+};
+std::shared_ptr<SButton> Button(std::string Label, std::function<void()> Action) {
+    auto W = std::make_shared<SCompactButton>(); W->Width = std::max(32.0f, static_cast<float>(Label.size()) * 6 + 14);
+    W->SetText(std::move(Label)); W->SetOnClicked(std::move(Action)); return W;
+}
+FDockNode Well(unsigned Id, std::vector<std::string> Tabs) {
+    FDockNode Node; Node.Id = Id; Node.Tabs = std::move(Tabs); if (!Node.Tabs.empty()) Node.Active = Node.Tabs.front(); return Node;
+}
+class SEmptyViewport final : public SWidget {
+public:
+    std::string GetTypeName() const override { return "SEmptyEditorViewport"; }
+protected:
+    FVector2 ComputeDesiredSize() override { return {400,240}; }
+    void OnPaint(FDrawList& Out) const override {
+        const auto B = Geometry.Bounds;
+        AddRect(Out, B, {.055f,.055f,.06f,1});
+        for (float X = B.X; X < B.X+B.W; X += 32) AddRect(Out,{X,B.Y,1,B.H},{.10f,.10f,.11f,1});
+        for (float Y = B.Y; Y < B.Y+B.H; Y += 32) AddRect(Out,{B.X,Y,B.W,1},{.10f,.10f,.11f,1});
+        AddText(Out,{B.X+12,B.Y+10,B.W-24,24},"Perspective    Lit    Show");
+        AddText(Out,{B.X+12,B.Y+44,B.W-24,24},"Empty Level");
+        AddRect(Out,{B.X+24,B.Y+B.H-24,24,2},{.88f,.25f,.25f,1});
+        AddRect(Out,{B.X+24,B.Y+B.H-48,2,24},{.25f,.38f,.88f,1});
+    }
+};
+class SEditorFrame final : public SPanel {
+public:
+    FWidget Menu, Toolbar, Workspace, Status;
+    void Initialize(FWidget M, FWidget T, FWidget W, FWidget S) {
+        ClearSlots(); Menu=std::move(M); Toolbar=std::move(T); Workspace=std::move(W); Status=std::move(S);
+        for (const auto& Child : {Menu,Toolbar,Workspace,Status}) AddSlot(FSlot{.Widget=Child});
+    }
+protected:
+    FVector2 ComputeDesiredSize() override { return {960,540}; }
+    void OnArrange() override {
+        const auto B=Geometry.Bounds;
+        const float Header = B.H < 180 ? 22.0f : 26.0f;
+        ArrangeSlot(FSlot{.Widget=Menu},{B.X,B.Y,B.W,Header});
+        ArrangeSlot(FSlot{.Widget=Toolbar},{B.X,B.Y+Header,B.W,Header});
+        ArrangeSlot(FSlot{.Widget=Workspace},{B.X,B.Y+2*Header,B.W,std::max(0.0f,B.H-2*Header-26)});
+        ArrangeSlot(FSlot{.Widget=Status},{B.X,B.Y+B.H-26,B.W,26});
+    }
+    void OnPaint(FDrawList& Out) const override { AddRect(Out,Geometry.Bounds,FSlateStyleSet::Get().Color("window")); }
+};
+class SLogRows final : public SWidget {
+public:
+    std::string Search, Category;
+    ELogVerbosity Maximum = ELogVerbosity::Verbose;
+    void Refresh() { Seen=~uint64(0); Invalidate(); }
+protected:
+    bool PollAttributes() override {
+        const auto Revision=FEditorLog::Get().GetRevision();
+        if (Revision==Seen) return false;
+        Seen=Revision; Lines=FEditorLog::Get().Filter(Search,Category,Maximum); return true;
+    }
+    FVector2 ComputeDesiredSize() override { return {240,std::max(24.0f,static_cast<float>(Lines.size())*20)}; }
+    void OnPaint(FDrawList& Out) const override {
+        const auto B=Geometry.Bounds;
+        for (std::size_t I=0; I<Lines.size(); ++I) {
+            const FRect R{B.X,B.Y+static_cast<float>(I)*20,B.W,20};
+            if (R.Y+R.H<Geometry.Clip.Y || R.Y>Geometry.Clip.Y+Geometry.Clip.H) continue;
+            const auto& L=Lines[I];
+            const auto Color=L.Level<=ELogVerbosity::Error ? LSG::Slate::FColor{.95f,.25f,.25f,1} :
+                L.Level==ELogVerbosity::Warning ? LSG::Slate::FColor{.91f,.49f,.05f,1} : LSG::Slate::FColor{.88f,.88f,.88f,1};
+            AddText(Out,R,L.Category+": "+L.Message,Color);
+        }
+    }
+private:
+    uint64 Seen=~uint64(0);
+    std::vector<FEditorLogLine> Lines;
+};
+class SConsoleInput final : public SEditableTextBox {
+public:
+    FEditorConsole* Console = nullptr;
+    FReply OnEvent(const FUIEvent& E) override {
+        if (Console && E.Type==EEventType::KeyDown && (E.Key==EKey::Up || E.Key==EKey::Down)) {
+            SetText(Console->Navigate(E.Key==EKey::Up ? -1 : 1,GetText())); return FReply::Handled();
+        }
+        return SEditableTextBox::OnEvent(E);
+    }
+};
+}
+bool FEditorModeManager::Register(FEditorMode Mode) {
+    if (Mode.Id.empty() || !Mode.Toolkit || Modes.contains(Mode.Id)) return false;
+    Modes.emplace(Mode.Id,std::move(Mode)); return true;
+}
+bool FEditorModeManager::Activate(const std::string& Id) {
+    if (!Modes.contains(Id)) return false;
+    if (Active==Id) return true;
+    if (!Active.empty() && Modes.at(Active).Exit) Modes.at(Active).Exit();
+    Active=Id; if (Modes.at(Id).Enter) Modes.at(Id).Enter(); return true;
+}
+FWidget FEditorModeManager::BuildToolkit() const { return Active.empty() ? FWidget{} : Modes.at(Active).Toolkit(); }
+FAssetEditorToolkit::FAssetEditorToolkit(std::string Name,FWidget Preview,FWidget Details,std::function<void()> Save) {
+    Tabs=std::make_shared<FTabManager>(); Commands=std::make_shared<FUICommandList>();
+    check(Commands->Register({"Save","Save",{EKey::S,false,true,false},std::move(Save),{}, {}}));
+    check(Tabs->RegisterTab({"Preview",std::move(Name),[Preview] { return Preview; },false,"Asset"}));
+    check(Tabs->RegisterTab({"Details","Details",[Details] { return Details; },false,"Asset"}));
+    FEditorLayout Layout; Layout.Mode="Asset"; Layout.Root=Well(1,{"Preview","Details"});
+    Layout.Tabs["Preview"].Placement=Layout.Tabs["Details"].Placement=ETabPlacement::Docked;
+    Tabs->SetDefaultLayout("Asset",ELayoutPreset::Tablet,Layout); check(Tabs->ResetLayout("Asset",ELayoutPreset::Tablet));
+    auto Workspace=std::make_shared<SDockingWorkspace>(); Workspace->Initialize(Tabs);
+    FToolBarBuilder Builder(Commands); Builder.AddToolBarButton("Save");
+    auto Column=std::make_shared<SVerticalBox>(); Column->AddSlot(FSlot{.Widget=Builder.Build()});
+    Column->AddSlot(FSlot{.Widget=Workspace,.Fill=1}); Root=Column;
+}
+
+struct FEditorShell::FImpl {
+    FObjectRegistry Registry;
+    LEditorDocument* Document=nullptr; // registry-owned
+    FTransactionManager Transactions{Registry};
+    FEditorConsole Console;
+    FEditorSettings Settings;
+    FEditorRecovery Recovery;
+    FEditorModeManager Modes;
+    FSlateApplication Application;
+    std::shared_ptr<FTabManager> Tabs=std::make_shared<FTabManager>();
+    std::shared_ptr<FUICommandList> Commands=std::make_shared<FUICommandList>();
+    std::shared_ptr<SDockingWorkspace> Workspace=std::make_shared<SDockingWorkspace>();
+    std::shared_ptr<SEditorFrame> Root=std::make_shared<SEditorFrame>();
+    std::shared_ptr<SCompoundWidget> ModeHost=std::make_shared<SCompoundWidget>();
+    std::map<std::string,std::vector<std::string>> Menus;
+    std::vector<std::string> Toolbar;
+    std::map<std::string,std::weak_ptr<SWidget>> Controls;
+    std::string Directory;
+    unsigned SavedLayout=~0u;
+    FImpl();
+    void RegisterCommands();
+    FWidget Panel(const std::string& Id);
+    FWidget SettingsPanel(ESettingScope Scope);
+    FWidget ShortcutsPanel();
+    FWidget LogPanel();
+    FWidget ConsoleRow();
+    FWidget CommandButton(const std::string& Name);
+    void BuildFrame();
+    bool Edit(int32 Value);
+    bool Save();
+    bool Recover();
+    void Notify(const std::string& Message) { Workspace->Notify(Message); FEditorLog::Get().Add("Editor",ELogVerbosity::Display,Message); }
+    bool PersistSettings();
+};
+FEditorShell::FImpl::FImpl() {
+    (void)FEditorLog::Get();
+    Document=Registry.NewObject<LEditorDocument>(nullptr,LName("EditorDocument"),EObjectFlags::Rooted|EObjectFlags::Transactional);
+    const auto Number=[](double Min,double Max) { return [Min,Max](const std::string& S) { double V=0; return LSG::ReflectionText::ParseDouble(S,V) && V>=Min && V<=Max; }; };
+    check(Settings.Register({"UiScale","UI scale (100-200%)","Appearance","1","",ESettingScope::Editor,Number(1,2)}));
+    check(Settings.Register({"Density","Density: Compact or Touch","Appearance","Touch","",ESettingScope::Editor,[](const auto& S) { return S=="Touch" || S=="Compact"; }}));
+    check(Settings.Register({"AutosaveSeconds","Autosave interval (seconds)","Saving","60","",ESettingScope::Editor,Number(5,3600)}));
+    check(Settings.Register({"ProjectName","Project name","Project","Untitled","",ESettingScope::Project,[](const auto& S) { return !S.empty() && S.size()<=64; }}));
+    for (const auto* Id : {"Selection","Landscape","Foliage","Mesh Paint","Modeling"}) {
+        const std::string Name=Id;
+        check(Modes.Register({Name,Name,[Name] { return Text(Name+" Mode\n"+(Name=="Selection" ? "Select objects when a world is open." : "Tools register here in their roadmap phase.")); },{}, {}}));
+    }
+    check(Modes.Activate("Selection")); ModeHost->SetContent(Modes.BuildToolkit());
+    RegisterCommands();
+    for (const auto* Id : {"Viewport","Outliner","Details","ModeToolkit","ContentDrawer","OutputLog","UndoHistory","Shortcuts","Preferences","ProjectSettings"}) {
+        const std::string Name=Id;
+        check(Tabs->RegisterTab({Name,Name=="OutputLog" ? "Output Log" : Name=="UndoHistory" ? "Undo History" : Name,
+            [this,Name] { return Panel(Name); },Name!="Viewport"}));
+    }
+    for (auto Preset : {ELayoutPreset::Phone,ELayoutPreset::Tablet}) {
+        FEditorLayout Layout; Layout.Preset=Preset;
+        for (const auto& [Id,Definition] : Tabs->GetDefinitions()) { (void)Definition; Layout.Tabs[Id]={}; }
+        Layout.Root=Well(1,{"Viewport"}); Layout.Tabs["Viewport"].Placement=ETabPlacement::Docked;
+        Layout.Tabs["ContentDrawer"].Placement=ETabPlacement::Drawer;
+        Layout.Tabs["ModeToolkit"].Placement=ETabPlacement::LeftSide;
+        if (Preset==ELayoutPreset::Phone) {
+            Layout.Tabs["Outliner"].Placement=Layout.Tabs["Details"].Placement=ETabPlacement::RightSide;
+        } else {
+            auto Right=Well(3,{}); Right.bVertical=true; Right.Ratio=.45f; Right.Children={Well(4,{"Outliner"}),Well(5,{"Details"})};
+            Layout.Root=Well(1,{}); Layout.Root.Ratio=.72f; Layout.Root.Children={Well(2,{"Viewport"}),Right};
+            Layout.Tabs["Outliner"].Placement=Layout.Tabs["Details"].Placement=ETabPlacement::Docked;
+        }
+        Tabs->SetDefaultLayout("Level",Preset,Layout);
+    }
+    check(Tabs->ResetLayout("Level",ELayoutPreset::Tablet)); Workspace->Initialize(Tabs);
+    BuildFrame(); Application.SetRoot(Root); Application.SetCommands(Commands);
+    Notify("Editor ready");
+}
+void FEditorShell::FImpl::RegisterCommands() {
+    const auto Add=[this](std::string Id,std::string Label,FInputChord Chord,std::function<void()> Run,std::function<bool()> Enabled={}) {
+        check(Commands->Register({std::move(Id),std::move(Label),Chord,std::move(Run),std::move(Enabled),{}}));
+    };
+    Add("Save","Save",{EKey::S,false,true,false},[this] { Save(); });
+    Add("SaveAll","Save All",{EKey::S,true,true,false},[this] { Save(); });
+    Add("Undo","Undo",{EKey::Z,false,true,false},[this] { Transactions.Undo(); },[this] { return Transactions.CanUndo(); });
+    Add("Redo","Redo",{EKey::Y,false,true,false},[this] { Transactions.Redo(); },[this] { return Transactions.CanRedo(); });
+    for (const auto* Tab : {"OutputLog","UndoHistory","Shortcuts","Preferences","ProjectSettings"}) {
+        const std::string Id=Tab; Add(Id,Id,{},[this,Id] { Tabs->OpenTab(Id); });
+    }
+    Add("Increment","Test +",{},[this] { Edit(Document->TestValue+1); });
+    Add("Decrement","Test -",{},[this] { Edit(Document->TestValue-1); });
+    Add("Autosave","Autosave now",{},[this] { Notify(Recovery.Backup(Registry) ? "Recovery snapshot saved" : "Autosave failed"); });
+    Add("ResetLayout","Reset layout",{},[this] { Tabs->ResetLayout("Level",Tabs->GetLayout().Preset); });
+    Add("About","About LSG ENGINE",{EKey::F1},[this] { Workspace->ShowModal("LSG ENGINE",Text("Original mobile editor\nEditor shell and framework")); });
+    for (const auto* Id : {"Quick Add","Blueprints","Cinematics","Play","Pause","Step","Stop","Eject","Launch","Platforms","Build","Select","Actor"})
+        Add(Id,Id,{},[]{},[]{ return false; });
+    Menus={{"File",{"Save","SaveAll","Autosave","ProjectSettings"}}, {"Edit",{"Undo","Redo","UndoHistory","Shortcuts","Preferences"}},
+        {"Window",{"OutputLog","UndoHistory","Shortcuts","ResetLayout"}}, {"Tools",{"Preferences","ProjectSettings"}},
+        {"Build",{"Build"}}, {"Select",{"Select"}}, {"Actor",{"Actor"}}, {"Help",{"About"}}};
+    Toolbar={"Save","SaveAll","Quick Add","Blueprints","Cinematics","Play","Pause","Stop","Platforms","Preferences"};
+}
+FWidget FEditorShell::FImpl::CommandButton(const std::string& Name) {
+    auto W=Button(Commands->Find(Name)->Label,[this,Name] { Commands->Execute(Name); });
+    // Enabled state is polled without binding mutable pointers into the command vector.
+    std::static_pointer_cast<SCompactButton>(W)->Enabled=[this,Name] { const auto* C=Commands->Find(Name); return C && (!C->CanExecute || C->CanExecute()); };
+    Controls[Name]=W; return W;
+}
+void FEditorShell::FImpl::BuildFrame() {
+    auto Menu=std::make_shared<SHorizontalBox>();
+    for (const auto* Id : {"File","Edit","Window","Tools","Build","Select","Actor","Help"}) {
+        auto Popup=std::make_shared<SComboButton>(); auto Items=std::make_shared<SVerticalBox>();
+        for (const auto& Name : Menus[Id]) {
+            auto W=CommandButton(Name); const std::weak_ptr<SComboButton> Weak=Popup;
+            std::static_pointer_cast<SButton>(W)->SetOnClicked([this,Name,Weak] { if (auto P=Weak.lock()) P->SetOpen(false); Commands->Execute(Name); });
+            Items->AddSlot(FSlot{.Widget=W});
+        }
+        Popup->Initialize(Id,Scroll(Items)); Menu->AddSlot(FSlot{.Widget=Popup}); Controls[std::string("Menu.")+Id]=Popup;
+    }
+    Menu->AddSlot(FSlot{.Widget=Bound([this] { return Settings.Get("ProjectName"); }),.Horizontal=EAlignment::End,.Fill=1});
+    auto Tools=std::make_shared<SHorizontalBox>();
+    Tools->AddSlot(FSlot{.Widget=CommandButton("Save")}); Tools->AddSlot(FSlot{.Widget=CommandButton("SaveAll")});
+    auto Mode=std::make_shared<SComboBox>(); std::vector<std::string> ModeIds;
+    for (const auto& [Id,M] : Modes.GetModes()) { (void)M; ModeIds.push_back(Id); }
+    Mode->SetOptions(ModeIds); const auto Active=std::find(ModeIds.begin(),ModeIds.end(),Modes.GetActive());
+    Mode->SetSelectedIndex(static_cast<std::size_t>(Active-ModeIds.begin()));
+    Mode->OnSelectionChanged=[this,ModeIds](std::size_t Index) { if (Index<ModeIds.size() && Modes.Activate(ModeIds[Index])) { ModeHost->SetContent(Modes.BuildToolkit()); Tabs->OpenTab("ModeToolkit"); Notify(ModeIds[Index]+" Mode"); } };
+    Tools->AddSlot(FSlot{.Widget=Mode}); Controls["Mode"]=Mode;
+    // Overflow keeps every toolbar action reachable on narrow phone viewports.
+    for (const auto* Name : {"Quick Add","Play","Stop"}) Tools->AddSlot(FSlot{.Widget=CommandButton(Name)});
+    auto More=std::make_shared<SComboButton>(); auto Extra=std::make_shared<SVerticalBox>();
+    for (const auto& Name : Toolbar) if (Name!="Save" && Name!="SaveAll" && Name!="Quick Add" && Name!="Play" && Name!="Stop") Extra->AddSlot(FSlot{.Widget=CommandButton(Name)});
+    for (const auto* Name : {"Pause","Step","Eject","Launch"}) Extra->AddSlot(FSlot{.Widget=CommandButton(Name)});
+    More->Initialize("...",Scroll(Extra)); Tools->AddSlot(FSlot{.Widget=More});
+    Tools->AddSlot(FSlot{.Widget=Bound([this] { return "Untitled"+std::string(Transactions.IsDirty() ? " *" : ""); }),.Fill=1});
+    auto Status=std::make_shared<SHorizontalBox>();
+    auto Drawer=Button("Content Drawer",[this] { Workspace->TogglePanel("ContentDrawer"); }); Controls["ContentDrawer"]=Drawer;
+    Status->AddSlot(FSlot{.Widget=Drawer}); Status->AddSlot(FSlot{.Widget=Button("Output Log",[this] { Tabs->OpenTab("OutputLog"); })});
+    auto Cmd=Button("Cmd",[this] { Tabs->OpenTab("OutputLog"); }); Controls["Cmd"]=Cmd;
+    Status->AddSlot(FSlot{.Widget=Cmd});
+    Status->AddSlot(FSlot{.Widget=Bound([this] { return std::string("Trace | DDC idle | ")+(Transactions.IsDirty() ? "1 Unsaved" : "All Saved")+" | Revision Control"; }),.Fill=1});
+    Root->Initialize(Menu,Tools,Workspace,Status);
+}
+FWidget FEditorShell::FImpl::ConsoleRow() {
+    auto Column=std::make_shared<SVerticalBox>(); auto Row=std::make_shared<SHorizontalBox>();
+    auto Input=std::make_shared<SConsoleInput>(); Input->Console=&Console; Input->SetText(std::string()); Controls["Console"]=Input;
+    const std::weak_ptr<SConsoleInput> Weak=Input;
+    const auto Run=[this,Weak] { if (auto W=Weak.lock()) { Console.Execute(W->GetText()); W->SetText(std::string()); if (!Directory.empty()) Console.Save(Directory+"/Console.ini"); } };
+    Input->OnCommitted=[Run](const std::string&) { Run(); };
+    Row->AddSlot(FSlot{.Widget=Input,.Fill=1}); auto RunButton=Button("Run",Run); Controls["Run"]=RunButton; Row->AddSlot(FSlot{.Widget=RunButton});
+    Row->AddSlot(FSlot{.Widget=Button("Complete",[this,Weak] { if (auto W=Weak.lock()) { const auto Names=Console.Complete(W->GetText()); if (!Names.empty()) W->SetText(Names.front()); } })});
+    Row->AddSlot(FSlot{.Widget=Button("Prev",[this,Weak] { if (auto W=Weak.lock()) W->SetText(Console.Navigate(-1,W->GetText())); })});
+    Row->AddSlot(FSlot{.Widget=Button("Next",[this,Weak] { if (auto W=Weak.lock()) W->SetText(Console.Navigate(1,W->GetText())); })});
+    Column->AddSlot(FSlot{.Widget=Row});
+    Column->AddSlot(FSlot{.Widget=Bound([this,Weak] { std::string Result="Enter Console Command"; if (auto W=Weak.lock(); W && !W->GetText().empty()) { Result.clear(); for (const auto& N : Console.Complete(W->GetText())) { if (Result.size()>160) break; Result+=N+"  "; } } return Result; })});
+    return Column;
+}
+FWidget FEditorShell::FImpl::LogPanel() {
+    auto Column=std::make_shared<SVerticalBox>(); auto Row=std::make_shared<SHorizontalBox>();
+    auto Lines=std::make_shared<SLogRows>(); const std::weak_ptr<SLogRows> Weak=Lines;
+    auto Search=std::make_shared<SSearchBox>(); Search->OnChanged=[Weak](const auto& S) { if (auto W=Weak.lock()) { W->Search=S; W->Refresh(); } };
+    Row->AddSlot(FSlot{.Widget=Search,.Fill=1});
+    auto Category=std::make_shared<SComboBox>(); auto Names=FEditorLog::Get().Categories(); Names.insert(Names.begin(),"All categories"); Category->SetOptions(Names);
+    Category->OnSelectionChanged=[Weak,Names](std::size_t I) { if (auto W=Weak.lock(); W && I<Names.size()) { W->Category=I ? Names[I] : ""; W->Refresh(); } };
+    Row->AddSlot(FSlot{.Widget=Category});
+    auto Level=std::make_shared<SComboBox>(); Level->SetOptions({"All levels","Warnings + Errors","Errors"});
+    Level->OnSelectionChanged=[Weak](std::size_t I) { if (auto W=Weak.lock()) { W->Maximum=I==0 ? ELogVerbosity::Verbose : I==1 ? ELogVerbosity::Warning : ELogVerbosity::Error; W->Refresh(); } };
+    Row->AddSlot(FSlot{.Widget=Level}); Column->AddSlot(FSlot{.Widget=Row});
+    Column->AddSlot(FSlot{.Widget=Scroll(Lines),.Fill=1}); Column->AddSlot(FSlot{.Widget=ConsoleRow()}); return Column;
+}
+FWidget FEditorShell::FImpl::SettingsPanel(ESettingScope Scope) {
+    auto Column=std::make_shared<SVerticalBox>();
+    for (const auto& [Id,S] : Settings.GetAll()) if (S.Scope==Scope) {
+        Column->AddSlot(FSlot{.Widget=Text(S.Category+" / "+S.Label)});
+        auto Input=std::make_shared<SEditableTextBox>(); Input->SetText(S.Value);
+        Input->OnCommitted=[this,Id](const auto& Value) { if (!Settings.Set(Id,Value)) { Notify("Invalid setting: "+Id); return; } Notify(PersistSettings() ? "Settings saved" : "Could not save settings"); };
+        Column->AddSlot(FSlot{.Widget=Input});
+    }
+    Column->AddSlot(FSlot{.Widget=Button("Save settings",[this] { Notify(PersistSettings() ? "Settings saved" : "Could not save settings"); })});
+    return Scroll(Column);
+}
+FWidget FEditorShell::FImpl::ShortcutsPanel() {
+    auto Column=std::make_shared<SVerticalBox>(); Column->AddSlot(FSlot{.Widget=Text("Type Ctrl+Z, Ctrl+Shift+S, F1 or None; Enter applies.")});
+    for (const auto& C : Commands->GetCommands()) {
+        Column->AddSlot(FSlot{.Widget=Text(C.Label)}); auto Input=std::make_shared<SEditableTextBox>(); Input->SetText(FormatChord(C.Chord));
+        Input->OnCommitted=[this,Id=C.Name](const std::string& Value) { FInputChord Chord; if (!ParseChord(Value,Chord) || !Commands->Rebind(Id,Chord)) { Notify("Invalid or conflicting shortcut"); return; } Notify(Directory.empty() || SaveShortcuts(Directory+"/Shortcuts.ini",*Commands) ? "Shortcut updated" : "Shortcut save failed"); };
+        Column->AddSlot(FSlot{.Widget=Input});
+    }
+    return Scroll(Column);
+}
+FWidget FEditorShell::FImpl::Panel(const std::string& Id) {
+    if (Id=="Viewport") return std::make_shared<SEmptyViewport>();
+    if (Id=="ModeToolkit") return ModeHost;
+    if (Id=="OutputLog") return LogPanel();
+    if (Id=="Preferences") return SettingsPanel(ESettingScope::Editor);
+    if (Id=="ProjectSettings") return SettingsPanel(ESettingScope::Project);
+    if (Id=="Shortcuts") return ShortcutsPanel();
+    if (Id=="UndoHistory") return Scroll(Bound([this] {
+        std::string Value="Undo History\n"; const auto History=Transactions.GetHistory();
+        for (std::size_t I=0; I<History.size(); ++I) Value+=(I<Transactions.GetCursor() ? "  " : "(undone) ")+History[I]+"\n";
+        return Value;
+    }));
+    if (Id=="Outliner") { auto Column=std::make_shared<SVerticalBox>(); Column->AddSlot(FSlot{.Widget=std::make_shared<SSearchBox>()}); Column->AddSlot(FSlot{.Widget=Text("Item Label               Type\n\nEmpty Level\n\n0 actors (0 selected)")}); return Column; }
+    if (Id=="Details") {
+        auto Column=std::make_shared<SVerticalBox>(); Column->AddSlot(FSlot{.Widget=Text("Framework test property")});
+        auto ValueRow=std::make_shared<SHorizontalBox>();
+        ValueRow->AddSlot(FSlot{.Widget=Bound([this] { return "Value: "+std::to_string(Document->TestValue); })});
+        auto Input=std::make_shared<SEditableTextBox>(); Input->SetText(std::to_string(Document->TestValue));
+        Input->OnCommitted=[this](const std::string& Value) { int64 Parsed=0; if (LSG::ReflectionText::ParseInt(Value,Parsed) && Parsed>=-1000000 && Parsed<=1000000) Edit(static_cast<int32>(Parsed)); else Notify("Enter a whole number between -1000000 and 1000000"); };
+        ValueRow->AddSlot(FSlot{.Widget=Input,.Fill=1}); Column->AddSlot(FSlot{.Widget=ValueRow}); Controls["TestProperty"]=Input;
+        auto Actions=std::make_shared<SHorizontalBox>();
+        for (const auto* Name : {"Decrement","Increment","Undo","Redo"}) Actions->AddSlot(FSlot{.Widget=CommandButton(Name)});
+        Column->AddSlot(FSlot{.Widget=Actions});
+        return Scroll(Column);
+    }
+    return Text("Content Drawer\nNo assets in this project.");
+}
+bool FEditorShell::FImpl::Edit(int32 Value) {
+    if (Value<-1000000 || Value>1000000) return false;
+    FScopedTransaction Transaction(Transactions,"Edit TestValue");
+    if (!Document->Modify()) return false;
+    Document->TestValue=Value; return true;
+}
+bool FEditorShell::FImpl::Save() {
+    if (Directory.empty()) { Notify("No project storage configured"); return false; }
+    LString Error;
+    if (!FBinaryObjectArchive::SaveFile((Directory+"/EditorDocument.lasset").c_str(),Registry,Error)) { Notify("Save failed: "+std::string(*Error)); return false; }
+    Transactions.MarkSaved(); Recovery.Discard(); Notify("All changes saved"); return true;
+}
+bool FEditorShell::FImpl::Recover() {
+    FObjectRegistry Staged;
+    if (!Recovery.Restore(Staged)) { Notify("Recovery file could not be loaded"); return false; }
+    auto* Object=Staged.FindObject("EditorDocument");
+    if (!Object || Object->GetClass()!=Document->GetClass() || !Edit(static_cast<LEditorDocument*>(Object)->TestValue)) return false;
+    Notify("Unsaved document recovered"); return true;
+}
+bool FEditorShell::FImpl::PersistSettings() {
+    double Scale=1; LSG::ReflectionText::ParseDouble(Settings.Get("UiScale"),Scale);
+    FSlateStyleSet::Get().SetScale(static_cast<float>(Scale));
+    FSlateStyleSet::Get().SetDensity(Settings.Get("Density")=="Touch" ? ESlateDensity::Touch : ESlateDensity::Compact);
+    return Directory.empty() || (Settings.Save(Directory+"/EditorPreferences.ini",ESettingScope::Editor) && Settings.Save(Directory+"/ProjectSettings.ini",ESettingScope::Project));
+}
+FEditorShell::FEditorShell() : Impl(std::make_unique<FImpl>()) {}
+FEditorShell::~FEditorShell() = default;
+FSlateApplication& FEditorShell::GetApplication() { return Impl->Application; }
+std::shared_ptr<SDockingWorkspace> FEditorShell::GetWorkspace() const { return Impl->Workspace; }
+std::shared_ptr<FTabManager> FEditorShell::GetTabs() const { return Impl->Tabs; }
+std::shared_ptr<FUICommandList> FEditorShell::GetCommands() const { return Impl->Commands; }
+FTransactionManager& FEditorShell::GetTransactions() { return Impl->Transactions; }
+FEditorConsole& FEditorShell::GetConsole() { return Impl->Console; }
+FEditorSettings& FEditorShell::GetSettings() { return Impl->Settings; }
+FEditorModeManager& FEditorShell::GetModes() { return Impl->Modes; }
+bool FEditorShell::SetTestValue(int32 Value) { return Impl->Edit(Value); }
+int32 FEditorShell::GetTestValue() const { return Impl->Document->TestValue; }
+bool FEditorShell::Save() { return Impl->Save(); }
+bool FEditorShell::Recover() { return Impl->Recover(); }
+void FEditorShell::SetStoragePath(std::string Directory) {
+    auto& I=*Impl; I.Directory=std::move(Directory); if (I.Directory.empty()) return;
+    I.Recovery.SetDirectory(I.Directory);
+    FObjectRegistry Staged; LString Error;
+    if (FBinaryObjectArchive::LoadFile((I.Directory+"/EditorDocument.lasset").c_str(),Staged,Error)) {
+        if (auto* Object=Staged.FindObject("EditorDocument"); Object && Object->GetClass()==I.Document->GetClass()) I.Document->TestValue=static_cast<LEditorDocument*>(Object)->TestValue;
+    }
+    I.Settings.Load(I.Directory+"/EditorPreferences.ini",ESettingScope::Editor); I.Settings.Load(I.Directory+"/ProjectSettings.ini",ESettingScope::Project);
+    I.PersistSettings(); LoadShortcuts(I.Directory+"/Shortcuts.ini",*I.Commands); I.Console.Load(I.Directory+"/Console.ini");
+    I.Tabs->RestoreFile(I.Directory+"/EditorShellLayout.json");
+    if (I.Recovery.HasRecovery()) {
+        I.Workspace->ShowModal("Recover unsaved changes?",Text("A recovery snapshot is available. Accept restores it; Cancel discards it."),[this](bool bAccept) { if (bAccept) Impl->Recover(); else Impl->Recovery.Discard(); });
+    }
+}
+void FEditorShell::Frame(FVector2 Size,double Delta,FDrawList& Out) {
+    auto& I=*Impl;
+    double Interval=60; LSG::ReflectionText::ParseDouble(I.Settings.Get("AutosaveSeconds"),Interval);
+    if (I.Recovery.Tick(Delta,Interval,I.Transactions.IsDirty(),I.Registry)) I.Notify("Autosaved recovery snapshot");
+    I.Application.Frame(Size,Delta,Out);
+    if (!I.Directory.empty() && I.SavedLayout!=I.Tabs->GetRevision() && !I.Application.GetCapture()) {
+        if (I.Tabs->SaveFile(I.Directory+"/EditorShellLayout.json")) I.SavedLayout=I.Tabs->GetRevision();
+    }
+}
+bool FEditorShell::ExtendMenu(const std::string& Menu,const std::string& Command) {
+    auto& I=*Impl; const auto It=I.Menus.find(Menu);
+    if (It==I.Menus.end() || !I.Commands->Find(Command) || std::find(It->second.begin(),It->second.end(),Command)!=It->second.end()) return false;
+    It->second.push_back(Command); I.BuildFrame(); return true;
+}
+bool FEditorShell::ExtendToolbar(const std::string& Command) {
+    auto& I=*Impl;
+    if (!I.Commands->Find(Command) || std::find(I.Toolbar.begin(),I.Toolbar.end(),Command)!=I.Toolbar.end()) return false;
+    I.Toolbar.push_back(Command); I.BuildFrame(); return true;
+}
+FRect FEditorShell::GetControlBounds(const std::string& Id) const {
+    const auto It=Impl->Controls.find(Id); if (It!=Impl->Controls.end()) if (auto W=It->second.lock()) return W->GetGeometry().Bounds;
+    return {};
+}
+} // namespace LSG::Editor
