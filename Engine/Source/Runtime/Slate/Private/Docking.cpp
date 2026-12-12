@@ -242,6 +242,13 @@ void SDockingWorkspace::TogglePanel(const std::string& Id) {
     CheckThread(); if (!Manager || !Manager->GetLayout().Tabs.contains(Id)) return;
     OpenPanel = OpenPanel == Id ? "" : Id; Invalidate();
 }
+void SDockingWorkspace::ShowPanel(const std::string& Id) {
+    CheckThread(); if (!Manager || !Manager->GetLayout().Tabs.contains(Id)) return;
+    const auto P=Manager->GetLayout().Tabs.at(Id).Placement;
+    if (P==ETabPlacement::LeftSide || P==ETabPlacement::RightSide || P==ETabPlacement::Drawer) {
+        if (OpenPanel!=Id) { OpenPanel=Id; Invalidate(); }
+    } else Manager->OpenTab(Id);
+}
 bool SDockingWorkspace::ShowModal(std::string Title, FWidget Content, std::function<void(bool)> Result) {
     CheckThread(); if (Title.empty() || ModalContent || !Adopt(Content)) return false;
     ModalTitle = std::move(Title); ModalContent = std::move(Content); ModalResult = std::move(Result);

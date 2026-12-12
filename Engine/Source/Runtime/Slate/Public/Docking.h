@@ -90,6 +90,8 @@ public:
     FRect GetContentBounds(const std::string& Id) const;
     FRect GetWindowMenuBounds() const { return WindowButton; }
     void TogglePanel(const std::string& Id);
+    /** Opens a side/drawer panel without toggling an already open one closed. */
+    void ShowPanel(const std::string& Id);
 protected:
     FVector2 ComputeDesiredSize() override { return {640, 360}; }
     void OnArrange() override { ArrangeWorkspace(); }

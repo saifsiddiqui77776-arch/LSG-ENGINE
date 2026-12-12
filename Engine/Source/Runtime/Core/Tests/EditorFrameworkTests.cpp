@@ -33,7 +33,7 @@ void Edit(FTransactionManager& History,LHistoryNode& Object,int32 Value) {
     FScopedTransaction Scope(History,"Edit value"); ASSERT_TRUE(Object.Modify()); Object.Value=Value;
 }
 void Tap(FEditorShell& Shell,const std::string& Control) {
-    const auto B=Shell.GetControlBounds(Control); ASSERT_GT(B.W,0);
+    const auto B=Shell.GetControlBounds(Control); ASSERT_GT(B.W,0) << Control;
     FUIEvent E; E.Type=EEventType::PointerDown; E.Position={B.X+B.W/2,B.Y+B.H/2};
     Shell.GetApplication().RouteEvent(E); E.Type=EEventType::PointerUp; Shell.GetApplication().RouteEvent(E);
 }
@@ -103,8 +103,10 @@ TEST(EditorFrameworkTests, HistoryLimitsEvictOldEntriesAndOversizedCaptureReject
 }
 TEST(EditorFrameworkTests, PostEditBudgetFailureRollsBackAllRecordedObjects) {
     FObjectRegistry R; auto* O=R.NewObject<LHistoryNode>(nullptr,LName("Node"),EObjectFlags::Transactional); FTransactionManager H(R,2,512);
-    { FScopedTransaction S(H,"Large edit"); ASSERT_TRUE(O->Modify()); O->Label=LString(std::string(1024,'x').c_str()); O->Value=42; }
+    auto* Other=R.NewObject<LHistoryNode>(nullptr,LName("Other"),EObjectFlags::Transactional);
+    { FScopedTransaction S(H,"Large edit"); ASSERT_TRUE(O->Modify()); ASSERT_TRUE(Other->Modify()); Other->Value=52; O->Label=LString(std::string(1024,'x').c_str()); O->Value=42; }
     EXPECT_EQ(O->Label,LString("Original")); EXPECT_EQ(O->Value,7); EXPECT_FALSE(H.CanUndo());
+    EXPECT_EQ(Other->Value,7);
 }
 TEST(EditorFrameworkTests, ShortcutEditorConflictsAndPersistenceAreTransactional) {
     FUICommandList Commands;
@@ -192,4 +194,27 @@ TEST(EditorFrameworkTests, ShellShortcutsRespectModalIsolationAndLifecycleCancel
     Shell.GetWorkspace()->DismissModal(false); Shell.GetApplication().CancelInput(); EXPECT_TRUE(Shell.GetApplication().RouteEvent(Undo)); EXPECT_EQ(Shell.GetTestValue(),10);
     for (int I=0; I<20; ++I) { Shell.GetApplication().CancelInput(); Shell.Frame({I%2 ? 640.0f : 800.0f,320},.016,Draw); }
     EXPECT_FALSE(Draw.empty());
+}
+TEST(EditorFrameworkTests, NarrowEditorKeepsMenuToolbarOverflowAndSettingsInsideViewport) {
+    FEditorShell Shell; FDrawList Draw;
+    for (const float Width : {320.0f,480.0f,800.0f}) {
+        Shell.Frame({Width,300},.016,Draw); Shell.Frame({Width,300},.016,Draw);
+        for (const auto* Id : {"Toolbar.More","Toolbar.Settings"}) {
+            const auto B=Shell.GetControlBounds(Id); EXPECT_GT(B.W,0); EXPECT_GE(B.X,0); EXPECT_LE(B.X+B.W,Width);
+        }
+        if (Width<720) { const auto B=Shell.GetControlBounds("Menu.Compact"); EXPECT_GT(B.W,0); EXPECT_LE(B.X+B.W,Width); }
+    }
+}
+TEST(EditorFrameworkTests, PendingKillRetentionIsReleasedWithoutLeavingAnUndestroyableObject) {
+    FObjectRegistry R; auto* O=R.NewObject<LHistoryNode>(nullptr,LName("Node"),EObjectFlags::Transactional); FTransactionManager H(R);
+    Edit(H,*O,8); O->SetFlags(EObjectFlags::PendingKill); EXPECT_FALSE(H.Undo()); H.Clear();
+    EXPECT_TRUE(R.DestroyObject("Node"));
+}
+TEST(EditorFrameworkTests, OutputLogPaintsSeverityColorsAfterOpeningAndAfterNewCategoriesArrive) {
+    FEditorShell Shell; FDrawList Draw; Shell.GetTabs()->OpenTab("OutputLog"); Shell.Frame({960,540},.016,Draw);
+    FEditorLog::Get().Add("NewCategory",ELogVerbosity::Error,"Unique severity marker");
+    Shell.Frame({960,540},.016,Draw);
+    bool bFound=false;
+    for (const auto& E : Draw) if (E.Text.find("Unique severity marker")!=std::string::npos) { bFound=true; EXPECT_NEAR(E.Color.R,.95f,.001f); EXPECT_NEAR(E.Color.G,.25f,.001f); }
+    EXPECT_TRUE(bFound);
 }

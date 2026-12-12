@@ -11,6 +11,15 @@ autosave/recovery, notifications, mode toolkit registry and asset editor base.
 No actors, asset database, working Play session or concrete landscape/modeling tools
 are claimed in Phase 11. Their chrome entries are disabled or expose mode hosts.
 
+Initial implementation `e1a8077`: Android workflow `48976967590` succeeds. Host
+`48976967570` compiles and reports one failing UI acceptance case in both normal
+and sanitizer runs: the diagnostic control map selected a closed menu's Undo/Redo
+instead of the visible Details buttons. Replace single control pointers with visible
+candidate selection; retain actual input assertions. No sanitizer memory error was
+reported. The final follow-up also adds compact chrome, idempotent mode panels,
+dynamic log categories/severity colors and Vulkan/GLES editor-frame images. Fresh
+exact-head CI remains required.
+
 Host regression cases are manually registered in `EditorFrameworkTests.cpp` and
 included in the existing ASan/LSan job. They exercise composite snapshots, nested
 cancel, deduplication/no-op, dirty state across save, redo branching, retained GC
