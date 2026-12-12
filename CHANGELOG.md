@@ -1,4 +1,6 @@
 # Changelog
+- Phase 34 device validation: wait for a focused landscape window matching native surface dimensions after resume, reject mismatched compositor screenshots, and export screenshot/state before the unchanged pixel assertion. Preserve the original failed report; fresh CI and phone verification pending.
+- Phase 34 implementation `7c7d5e8` passes Host and Android workflows: 1,027 host cases, one ASTC capability skip, two stress/three overlay, 156 ASan/LSan and 37 Android unit cases; real menu/HUD/Designer Vulkan/GLES comparisons and drag/preview input pass. Record downloaded APK hashes; physical-phone acceptance remains pending.
 - Phase 34 verification fix: correct CI YAML indentation, select both legacy and deb822 Ubuntu feeds with a shared package helper, and use current canvas geometry in the drag/preview test after toolbar wrap settles.
 - Phase 34 CI reliability: package installation now updates only official Ubuntu sources, avoiding a hosted Microsoft feed that returned HTTP 403 before compilation.
 - Phase 34 phone-test review: give the Preview toolbar control separate snapshot coordinates so it cannot overwrite the preview canvas origin in JSON diagnostics.

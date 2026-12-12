@@ -2,7 +2,8 @@
 
 **Current phase: 34 — UI Designer, explicitly prioritized by the user before Phase
 10. Standalone runtime/editor implementation is in progress on
-`feature/phase-34-ui-designer`; exact-commit CI and phone acceptance pending.
+`feature/phase-34-ui-designer`; implementation Host and Android workflows pass for
+`7c7d5e8`. Physical-phone acceptance remains pending; PR #18 is draft and unmerged.
 Phase 9 is accepted. PR #17 merged into the Phase 8 branch and #16 merged into main;
 this branch integrates both accepted histories. Phase 10 has not started.**
 Phase 1, 2, 3 and 4 are complete. Phase 5 hardware checks remain pending.
@@ -11,6 +12,8 @@ acceptance evidence is in [Phase 9 validation](Docs/Phase9Validation.md).
 Build only on GitHub Actions.
 
 ## CONTINUE FROM
+- Phase 34 phone continuation: `7c7d5e8` device test reaches all interaction/five lifecycle assertions but fails compositor pixels (zero). Diagnostic screenshots show transient portrait test-host windows during resume while native coordinates are landscape. Wait for focused decor/native surface agreement and matching screenshot dimensions; retain >100 bright-pixel threshold and save evidence before asserting. Exact-commit CI and phone retest pending.
+- Phase 34 `7c7d5e8`: Host `48910406877` and Android `48910406900` succeed (1,027 host cases, one ASTC capability skip, two stress/three overlay, 156 sanitizer and 37 Android unit tests). All three menu/HUD/Designer Vulkan/GLES image comparisons pass with zero bad channels; current-geometry drag/preview regression passes. Downloaded debug/device-test/release APK hashes are recorded. Preserve draft PR #18 and phone/PIE/packaging limits. See `Docs/Phase34Validation.md`, `Docs/Evidence/Phase34-7c7d5e8.txt`. Earlier failed CI notes are historical.
 - Phase 34 CI follow-up: Android `48909560820` was blocked by Microsoft feed HTTP 403; Host `48909560878` compiled and GPU parity passed but the preview interaction test failed with stale pre-wrap canvas coordinates. Recompute current geometry before preview input. Correct workflow YAML indentation and select Ubuntu sources including modern ubuntu.sources through `Scripts/InstallCIDependencies.sh`. Final verification pending.
 - Phase 34 latest review separates `previewToolX/Y` from canvas `previewX/Y` in phone diagnostics, preserving correct compositor crop and toolbar tap coordinates. Final exact-commit CI and device acceptance remain pending.
 - Phase 34 initial Host build fails only in new tests: GCC rejects implicit `{}` conversion to explicit `FMargin` under `-Werror`; runtime/editor targets compile. Replace test call arguments with `FMargin{}` and rerun both workflows. No acceptance claim.

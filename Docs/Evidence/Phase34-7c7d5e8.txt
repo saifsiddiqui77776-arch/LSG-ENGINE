@@ -1,0 +1,50 @@
+Phase 34 implementation verification — 2026-12-12
+Source: 7c7d5e88b827548427833bc58d60f2063d1b6d58
+Branch: feature/phase-34-ui-designer
+Draft PR: 18
+
+Host tests run 48910406877: SUCCESS
+LSGCoreTests: 1027 passed; 1 existing ASTC capability skip.
+LSGObjectModelStress: 2 passed.
+LSGInputOverlayTests: 3 passed.
+ASan/LSan: 156 tests; failures=0, errors=0, disabled=0.
+UIDesignerInteraction.CanvasDragRecordsOneUndoAndPreviewRoutesGameButton: PASS.
+
+Vulkan/GLES actual rendered image comparisons (1280 x 720):
+Main menu: mean channel difference=0/255; bad channels=0; bright pixels=2784.
+HUD: mean channel difference=0.0000824653/255; bad channels=0; bright pixels=992.
+Designer: mean channel difference=0/255; bad channels=0; bright pixels=7615.
+Thresholds: mean <1/255; fewer than 1% channels differing by >16/255.
+Original test thresholds unchanged.
+
+Android APK run 48910406900: SUCCESS.
+Debug, signed release, device-test APKs and standalone arm64 Core tools built.
+Android unit XML: 37 tests; failures=0, errors=0, skipped=0.
+Downloaded APK SHA-256:
+Debug: d59cff9cfea687003fcd0d1bd88e81ceb92f6db99e31e44eccf990ec02dd919e
+Device tests: 42356dbe7700a4c83e915cc63b742b10b289e3e0b25fe45671e98d3cedb0f767
+Release: 5174437f49e8bd19e58a18b8d928fbf2dc33172a353c3f70ceef62e9394a703e
+GitHub artifact ZIP digests reported by API (separate from APK hashes above):
+lsg-debug-apk: 5770a29afdb56b89704b3208b835cf3eaeff6cb0e6596960c10955f9b76b01a8
+lsg-input-device-tests-apk: b351d0537af72497b96c9960ff7c27efd324573a34eb6a930b0761fe846e8e92
+lsg-release-apk: 409b8feeb2adc52738324a326fd8ff8c806d2f77208dfb04e1cb8221da1ab85a
+android-input-unit-tests: 297c981dc93857485d041065b75813595a9c81aee13728a25ea0b1b2ce276759
+Physical-phone acceptance: FAIL, original run 13.508 s; repeated run 12.93 s.
+Drag/save/open/undo/action/five resume assertions pass; final screenshot has zero bright pixels.
+Diagnostic screenshots show portrait test-host transitions with landscape native coordinates.
+Reports: /sdcard/Download/lsg-phase34-7c7d5e8/Phase34DesignerDeviceTest.txt and Phase34OriginalRetest.txt.
+Follow-up window/compositor synchronization requires fresh CI and phone verification.
+PIE and packaged-game gates: deferred to Phases 23/36, with Coming Soon controls.
+
+Raw downloaded artifacts:
+/data/user/0/ai.antigem/files/usr/tmp/opencode/Phase34-7c7d5e8-host/
+  host-test-log/LastTest.log
+  object-sanitizers/object-sanitizers.xml
+  slate-render-images/UIDesigner{0,1,2}{Vulkan,Gles}.ppm
+Android downloads:
+/data/user/0/ai.antigem/files/usr/tmp/opencode/Phase34-7c7d5e8-android/
+/data/user/0/ai.antigem/files/usr/tmp/opencode/Phase34-7c7d5e8-release/
+
+Host visual review: palette, hierarchy, properties, canvas, Arabic menu and HUD
+appear in actual GPU readbacks. This does not establish phone input or compositor
+acceptance. PR remains draft and unmerged.

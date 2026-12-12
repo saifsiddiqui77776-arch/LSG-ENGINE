@@ -52,7 +52,22 @@ class Phase34DesignerDeviceTest {
         ActivityScenario.launch<MainActivity>(Intent(instrumentation.targetContext, MainActivity::class.java)
             .putExtra("lsg.renderer", "designer").putExtra("lsg.designer-acceptance", true)).use { scenario ->
             scenario.onActivity { activity = it }
+            fun awaitWindow() {
+                await("Focused landscape window matches native surface") {
+                    var ready = false
+                    val s = state()
+                    scenario.onActivity {
+                        val decor = it.window.decorView
+                        ready = it.hasWindowFocus() && decor.width > decor.height &&
+                            decor.width == s.optInt("surfaceW") && decor.height == s.optInt("surfaceH")
+                    }
+                    ready
+                }
+                val frame = state().getLong("frame")
+                await("Fresh frames in settled window") { state().optLong("frame") > frame + 10 }
+            }
             await("Designer presents") { state().optLong("frame") > 30 && state().optInt("nodes") == 5 }
+            awaitWindow()
             val initial = state()
             assertEquals(0, initial.getInt("errors"))
             assertEquals(4, initial.getInt("fonts"))
@@ -88,13 +103,21 @@ class Phase34DesignerDeviceTest {
                 val frame = state().getLong("frame")
                 scenario.moveToState(Lifecycle.State.CREATED)
                 scenario.moveToState(Lifecycle.State.RESUMED)
+                awaitWindow()
                 await("Fresh frames after resume") { state().optLong("frame") > frame + 5 }
                 assertEquals(0, state().getInt("errors"))
                 assertEquals(1, state().getInt("actions"))
             }
             instrumentation.waitForIdleSync()
             SystemClock.sleep(250)
-            val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+            var captured: Bitmap? = null
+            await("Compositor screenshot matches landscape surface") {
+                captured?.recycle()
+                captured = instrumentation.uiAutomation.takeScreenshot()
+                val current = state()
+                captured?.let { it.width == current.optInt("surfaceW") && it.height == current.optInt("surfaceH") } == true
+            }
+            val bitmap = checkNotNull(captured)
             val s = state()
             val left = s.getDouble("previewX").toInt().coerceIn(0, bitmap.width - 1)
             val top = s.getDouble("previewY").toInt().coerceIn(0, bitmap.height - 1)
@@ -105,11 +128,11 @@ class Phase34DesignerDeviceTest {
                 val color = bitmap.getPixel(px, py)
                 if (((color shr 16) and 255) > 150 && ((color shr 8) and 255) > 150 && (color and 255) > 150) bright++
             }
-            assertTrue("Preview has actual text pixels: $bright", bright > 100)
             File(evidence, "Designer.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
-            File(evidence, "Designer.txt").writeText("initial=$initial\nsaved=$saved\nfinal=${state()}\nbright=$bright\n")
+            File(evidence, "Designer.txt").writeText("initial=$initial\nsaved=$saved\nfinal=$s\nbright=$bright\n")
             File(evidence, "Menu.lui.json").writeText(file.readText())
+            assertTrue("Preview has actual text pixels: $bright state=$s", bright > 100)
         }
     }
 }

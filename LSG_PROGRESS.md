@@ -25,7 +25,7 @@
 
 - Speed — memory aur async file read dheeme hain, baad me theek karna.
 - Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
-- Phase 34 — Designer ka kaam aur jaanch chal rahi hai.
+- Phase 34 — Phone par kaam chal raha hai, screen ki aakhri jaanch baaki hai.
 
 ## 🔜 RELEASE SE PEHLE
 

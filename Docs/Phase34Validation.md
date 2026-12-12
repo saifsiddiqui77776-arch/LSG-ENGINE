@@ -14,6 +14,19 @@ PIE/packaged-game completion gate is deferred to Phases 23/36, not declared pass
 
 ## Verification record
 
+Implementation `7c7d5e88b827548427833bc58d60f2063d1b6d58` passes Host workflow
+`48910406877`: 1,027 host tests with one existing ASTC capability skip, two stress
+and three overlay cases, plus 156 ASan/LSan tests with zero failures/errors.
+The drag/undo/preview interaction case passes using current canvas geometry.
+All three Vulkan/GLES image comparisons pass: menu/editor mean error zero,
+HUD 0.0000824653/255, and zero channels above 16/255 in every scene. Actual GPU
+images were visually reviewed. Matching Android workflow `48910406900` succeeds:
+debug, signed release and instrumentation APKs build, with 37 Android unit tests,
+zero failures/errors/skips. Downloaded APK hashes are recorded in
+`Docs/Evidence/Phase34-7c7d5e8.txt`. Phone acceptance remains pending.
+
+Earlier failures below are historical and superseded by the Host result above.
+
 Draft PR #18 contains the implementation. Initial exact-commit workflows for
 `c3a0127` are Host `48908749507` and Android `48908749496`. Host failed during new
 test compilation because GCC rejects implicit `{}` conversion to explicit FMargin
@@ -27,8 +40,9 @@ geometry and assert actual button capture. The first infrastructure patch had
 invalid YAML indentation; correct it and select official Ubuntu feeds, including
 modern deb822 ubuntu.sources, through `Scripts/InstallCIDependencies.sh`.
 The corrected exact-commit run is required before claiming verification.
-Implementation review and workflow execution are in progress. No new CI success,
-device pass, packaged-game pass or Phase 34 acceptance is claimed yet.
+Both implementation workflows pass. No device pass, packaged-game pass or complete
+Phase 34 acceptance is claimed yet. A signed release editor APK is not the future
+game-packaging workflow.
 
 Host `UIDesignerTests.cpp` covers bounded transactional parsing, invalid graphs,
 UTF-8/numbers/budgets, disk round trips, anchors/DPI/safe zones, real routed input,
@@ -46,6 +60,14 @@ Run `com.lsg.engine.Phase34DesignerDeviceTest` through instrumentation. It opens
 the actual Designer, edits/drags and saves a widget, reopens it, presses a game
 button in preview, checks compositor pixels and repeats surface recreation.
 Review the exported screenshot for overlapping controls or missing text.
+
+The original `7c7d5e8` phone case fails at the final text-pixel assertion (zero)
+after passing drag, save/open, undo, game action and five resume assertions.
+Diagnostic compositor captures show transient portrait test-host windows while
+native coordinates remain landscape. The follow-up waits for focused landscape
+decor/native surface agreement and matching screenshot dimensions, and exports
+the image/state before the unchanged >100 bright-pixel assertion. Original reports
+remain in `/sdcard/Download/lsg-phase34-7c7d5e8/`. Fresh CI/device verification pending.
 
 Phone interaction/visual acceptance is pending. Tablet/physical external-device
 checks require hardware and are not implied by resolution simulation.

@@ -160,7 +160,8 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
                 static_cast<double>(Left + (Tool.X + Tool.W / 2) * Scale), Pair.first, static_cast<double>(Top + (Tool.Y + Tool.H / 2) * Scale));
             Result += Coordinates;
         }
-        Result += '}'; std::lock_guard Lock(SnapshotMutex); Snapshot = std::move(Result); return;
+        Result += ",\"surfaceW\":" + std::to_string(W.Width) + ",\"surfaceH\":" + std::to_string(W.Height) + '}';
+        std::lock_guard Lock(SnapshotMutex); Snapshot = std::move(Result); return;
     }
     const auto Tree = Gallery.GetTree();
     const auto B = Tree->GetGeometry().Bounds;
