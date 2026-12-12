@@ -184,9 +184,10 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
         Published = "{\"editor\":true,\"workspace\":" + std::to_string(WorkspaceGeneration) + ",\"frame\":" + std::to_string(FrameNumber) +
             ",\"errors\":" + std::to_string(Device->GetValidationErrorCount()) + ",\"testValue\":" + std::to_string(Editor->GetTestValue()) +
             ",\"dirty\":" + (Editor->GetTransactions().IsDirty() ? "true" : "false") + ",\"history\":" + std::to_string(Editor->GetConsole().GetHistory().size()) +
+            ",\"consoleLines\":" + std::to_string(LSG::Editor::FEditorLog::Get().Filter("", "Cmd").size()) +
             ",\"modal\":" + (Editor->GetWorkspace()->IsModalOpen() ? "true" : "false") + ",\"controls\":{";
         bool bFirst = true;
-        for (const auto* Id : {"Increment","Decrement","Undo","Redo","Save","Console","TestProperty","Menu.File","Menu.Edit","Menu.Window","ContentDrawer","Mode","Cmd","Run"}) {
+        for (const auto* Id : {"Increment","Decrement","Undo","Redo","Save","Console","TestProperty","Menu.File","Menu.Edit","Menu.Window","Menu.Compact","ContentDrawer","Mode","Cmd","Run"}) {
             if (!bFirst) Published += ",";
             bFirst = false; const auto B = Editor->GetControlBounds(Id);
             Published += "\"" + std::string(Id) + "\":[" + std::to_string(Left+B.X*Scale) + "," + std::to_string(Top+B.Y*Scale) + "," + std::to_string(B.W*Scale) + "," + std::to_string(B.H*Scale) + "]";

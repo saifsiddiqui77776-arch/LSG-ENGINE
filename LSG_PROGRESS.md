@@ -9,7 +9,7 @@
 - Phase 9 poora hai, phone ki jaanch bhi pass hai.
 - Galti se shuru hua Phase 34 hata diya hai, apni baari par karenge.
 - Phase 10 aapki pushti par poora maana hai.
-- Phase 11 ki pehli jaanch pass hai, aakhri aur phone ki jaanch baaki hai.
+- Phase 11 ka kaam tayyar hai, phone ki aakhri jaanch baaki hai.
 
 ## ✅ HO GAYA
 
@@ -25,6 +25,7 @@
 
 ## 🟡 KAAM BAAKI
 
+- Phase 11 — Editor ko phone par chala kar dekhna.
 - Speed — memory aur async file read dheeme hain, baad me theek karna.
 - Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
 - Phone — Daaye kinare ka swipe theek karna aur bachi hui jaanch.

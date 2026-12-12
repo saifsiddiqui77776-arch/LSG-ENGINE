@@ -1,8 +1,23 @@
 # Phase 11 validation
 
-Implementation is on `feature/phase-11-editor`. CI and physical-phone acceptance
-are pending; this document does not claim completion. Phase 12 remains unstarted.
+Implementation is on `feature/phase-11-editor`. Baseline `e606c87` passes CI;
+the final phone-test changes need fresh CI and physical-phone acceptance remains
+pending. This document does not claim completion. Phase 12 remains unstarted.
 PR #20 was merged externally before this branch; Phase 11 is based on current main.
+
+Baseline implementation `e606c8720f543bab0c209c01ea967ecac1cee0f4` succeeds in
+[Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48979036433)
+and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48979036414).
+Downloaded Host logs confirm 1,050 passes and one ASTC capability skip, two stress
+and three overlay cases. The sanitizer XML confirms 178 passes including 23 editor
+cases, with zero failures/errors. Editor Vulkan/GLES comparison has mean channel
+difference 0.000630787/255 and zero channels over the test threshold.
+
+The phone acceptance follow-up records the initial editor frame, checks actual
+native-menu text pixels separately from the whole display, requires console output
+alongside persisted command history and records each fresh-frame lifecycle cycle.
+The report is written even on failure; original editor files are restored in an
+inner `finally`. These changes require their own CI APKs before execution.
 
 The new `LSGEditorFramework` module supplies the empty frame, menu/toolbar extension
 points, shortcuts editor, reflected property transactions and history, Output Log

@@ -59,6 +59,9 @@ class Phase11EditorDeviceTest {
                 assertEquals(0, state().getInt("errors"))
                 assertEquals(10, state().getInt("testValue"))
                 report.append("initial=${state()}\n")
+                val initial = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+                File(evidence, "EditorFrame.png").outputStream().use { initial.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                initial.recycle()
                 tap("Increment")
                 await("reflected value changes") { state().getInt("testValue") == 11 && state().getBoolean("dirty") }
                 tap("Undo")
@@ -75,12 +78,16 @@ class Phase11EditorDeviceTest {
                 }
                 tap("Cmd")
                 await("console is arranged") { state().getJSONObject("controls").getJSONArray("Console").getDouble(2) > 0 }
+                val consoleLines = state().getInt("consoleLines")
                 tap("Console")
                 SystemClock.sleep(500)
                 instrumentation.sendStringSync("help")
                 SystemClock.sleep(500)
                 tap("Run")
-                await("console executes help") { state().optInt("history") > 0 && File(files, "Console.ini").readText().contains("help") }
+                await("console executes help and emits output") {
+                    state().optInt("history") > 0 && state().optInt("consoleLines") > consoleLines + 1 &&
+                        File(files, "Console.ini").readText().contains("help")
+                }
                 repeat(20) { cycle ->
                     val frame = state().getLong("frame")
                     scenario.moveToState(Lifecycle.State.CREATED)
@@ -88,6 +95,7 @@ class Phase11EditorDeviceTest {
                     await("fresh frame after surface $cycle") { state().optLong("frame") > frame + 3 }
                     assertEquals(0, state().getInt("errors"))
                     assertEquals(11, state().getInt("testValue"))
+                    report.append("cycle=$cycle before=$frame after=${state().getLong("frame")} errors=0 value=11\n")
                 }
                 instrumentation.waitForIdleSync()
                 val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
@@ -97,15 +105,33 @@ class Phase11EditorDeviceTest {
                     if (((pixel shr 16) and 255) > 150 && ((pixel shr 8) and 255) > 150 && (pixel and 255) > 150) bright++
                 }
                 assertTrue("editor compositor contains text: $bright", bright > 500)
+                val controls = state().getJSONObject("controls")
+                val fullMenu = controls.getJSONArray("Menu.File")
+                val menu = if (fullMenu.getDouble(2) > 0) fullMenu else controls.getJSONArray("Menu.Compact")
+                assertTrue("native menu is visible", menu.getDouble(2) > 0)
+                val left = menu.getDouble(0).toInt().coerceIn(0, bitmap.width - 1)
+                val top = menu.getDouble(1).toInt().coerceIn(0, bitmap.height - 1)
+                val right = (menu.getDouble(0) + menu.getDouble(2)).toInt().coerceIn(left, bitmap.width)
+                val bottom = (menu.getDouble(1) + menu.getDouble(3)).toInt().coerceIn(top, bitmap.height)
+                var menuText = 0
+                for (y in top until bottom) for (x in left until right) {
+                    val pixel = bitmap.getPixel(x, y)
+                    if (((pixel shr 16) and 255) > 150 && ((pixel shr 8) and 255) > 150 && (pixel and 255) > 150) menuText++
+                }
+                assertTrue("native editor menu has compositor text: $menuText", menuText > 100)
                 File(evidence, "Editor.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 bitmap.recycle()
-                report.append("final=${state()}\nbrightTextSamples=$bright\n")
-                File(evidence, "Editor.txt").writeText(report.toString())
+                report.append("final=${state()}\nbrightTextSamples=$bright\nmenuTextPixels=$menuText\n")
             }
         } finally {
-            names.forEach { name ->
-                val data = previous[name]
-                if (data == null) File(files, name).delete() else File(files, name).writeBytes(data)
+            try {
+                report.append("lastSnapshot=${runCatching { state().toString() }.getOrDefault("unavailable")}\n")
+                File(evidence, "Editor.txt").writeText(report.toString())
+            } finally {
+                names.forEach { name ->
+                    val data = previous[name]
+                    if (data == null) File(files, name).delete() else File(files, name).writeBytes(data)
+                }
             }
         }
     }

@@ -3,6 +3,7 @@
 Entries are newest first. Pending checks in older entries describe the status
 at that time; the latest acceptance entry defines current phase status.
 
+- Phase 11 acceptance preparation: verify `e606c87` Host/Android success (1,050 host passes, one ASTC capability skip, 178 sanitizer passes including 23 editor cases). Strengthen phone acceptance with native-menu compositor pixels, initial-frame capture, console output and twenty-cycle diagnostics; retain reports on failure and restore user files. Final changed-commit CI and authorized physical-phone execution remain required.
 - Phase 11 CI dependency fix: Host passes for `7a21b05`; Android's Robolectric initialization fails on repo1 HTTP 429. Configure its SDK downloader to use Maven Central's canonical endpoint, verified serving the same checksum. Keep all tests enabled and require fresh exact-head verification.
 - Phase 11 visual/IME review: intermediate Host/Android CI passes, including 175 sanitizer cases and real editor-frame GPU images. Embed docking below the shell's own chrome, use original icons/readable titles and keep console input/Run visible when IME reduces height. Standalone docking behavior is preserved; verify the final changed commit before accepting the phase.
 - Phase 11 startup review: refresh panels after persistent settings/shortcut load, synchronize property inputs after restart/undo, validate all settings form fields on Save and use aligned unique snapshot ownership. Add the corresponding restart/input regression; final CI and phone verification remain pending.

@@ -1,7 +1,8 @@
 # LSG ENGINE — Project state
 
 **Current checkpoint: Phase 11 requested on 2026-12-12 and implemented on
-`feature/phase-11-editor`; exact-commit CI and physical-phone acceptance pending.
+`feature/phase-11-editor`; implementation `e606c87` passes Host/Android CI.
+Stronger phone evidence checks need fresh CI; physical-phone acceptance is pending.
 Phase 10 is accepted by the user; PR #20 is now merged into main.
 Phase 9 remains accepted. Phase 10 adds a retained docking workspace, versioned
 layout persistence and Android demo. Exact implementation Host/Android CI passes;
@@ -22,6 +23,7 @@ Build only on GitHub Actions.
 The latest checkpoint below is current. Earlier entries are historical;
 their pending/stop/merge instructions are superseded by later checkpoints.
 
+- Phase 11 continuation (2026-12-12): `e606c8720f543bab0c209c01ea967ecac1cee0f4` passes Host `48979036433` and Android `48979036414`. Verified 1,050 host passes/one ASTC capability skip, two stress/three overlay and 178 sanitizer passes including 23 editor cases; editor Vulkan/GLES mean channel difference 0.000630787/255, zero bad channels. Final phone-test follow-up checks native menu pixels and console output, saves the initial frame and per-cycle evidence, and retains diagnostics on failure while restoring user files. Recheck both workflows for the changed commit, then obtain current-chat user authorization for Shizuku/ADB/root phone acceptance. PR #21 remains draft/unmerged; Phase 12 unstarted.
 - Phase 11 `7a21b05`: Host `48978330885` passes; Android `48978330906` fails fetching Robolectric SDK artifacts from repo1 (HTTP 429 in XML). Use Maven Central's canonical endpoint, with all assertions retained. Embedded editor/IME visual fixes and this dependency correction need fresh exact-head Host/Android CI before phone acceptance. PR #21 remains draft/unmerged.
 - Phase 11 intermediate `42ae9b6`: Host `48977914874` and Android `48977914839` succeed; 175 sanitizer cases pass. Actual editor GPU image reviewed against the numbered reference. Remove redundant standalone docking chrome only for the embedded shell, add original toolbar icons/readable titles and preserve console input/Run in IME-sized viewports. Final changed-head CI and phone acceptance remain pending.
 - Phase 11 startup review: recreate panel editors after loading saved settings/shortcuts, synchronize reflected inputs after restart/undo and apply settings forms atomically on Save. Snapshot storage uses aligned unique ownership. Session workspace is now `/data/user/0/ai.antigem/files/home/projects/LSG-ENGINE-phase11`; original dirty Phase 10 worktree is untouched. Fresh exact-head CI and phone acceptance remain required.
