@@ -1,4 +1,5 @@
 # Changelog
+- Phase 34 CI reliability: package installation now updates only official Ubuntu sources, avoiding a hosted Microsoft feed that returned HTTP 403 before compilation.
 - Phase 34 phone-test review: give the Preview toolbar control separate snapshot coordinates so it cannot overwrite the preview canvas origin in JSON diagnostics.
 - Phase 34 CI correction: use explicit `FMargin{}` arguments in new host/GPU tests; GCC treats the implicit empty-list conversion warning as an error. Runtime/editor targets compiled; fresh test execution pending.
 - Phase 34 review: searchable palette, property-panel scroll retention across edits, animation key insertion/removal and bounded empty-document rejection. Initial CI is running in draft PR #18; final verification remains pending.

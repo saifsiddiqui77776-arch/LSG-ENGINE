@@ -11,6 +11,7 @@ acceptance evidence is in [Phase 9 validation](Docs/Phase9Validation.md).
 Build only on GitHub Actions.
 
 ## CONTINUE FROM
+- CI infrastructure fix: Android `48909560820` and Host `48909560878` were blocked by the hosted runner's Microsoft Ubuntu repository returning HTTP 403 during `apt-get update`; no source compile/test result was reached. Workflow package steps now update only official Ubuntu `sources.list`; rerun exact latest commit.
 - Phase 34 latest review separates `previewToolX/Y` from canvas `previewX/Y` in phone diagnostics, preserving correct compositor crop and toolbar tap coordinates. Final exact-commit CI and device acceptance remain pending.
 - Phase 34 initial Host build fails only in new tests: GCC rejects implicit `{}` conversion to explicit `FMargin` under `-Werror`; runtime/editor targets compile. Replace test call arguments with `FMargin{}` and rerun both workflows. No acceptance claim.
 - Phase 34 initial implementation `c3a0127` is pushed in draft PR #18; Host `48908749507` and Android `48908749496` running. Follow-up review retains properties scroll across edits, adds palette search/key insertion/removal and rejects empty disk documents. Exact final verification and phone acceptance remain pending.
