@@ -13,7 +13,7 @@ jobs:
       - name: Shader preprocessor tests
         run: python3 Engine/Source/Programs/ShaderCompiler/ShaderCompilerTests.py
       - name: Install offscreen GLES, Vulkan (Lavapipe) and shader compiler dependencies
-        run: sudo apt-get update -qq && sudo apt-get install -y libegl1-mesa-dev libgles2-mesa-dev libvulkan-dev mesa-vulkan-drivers vulkan-validationlayers glslang-tools spirv-cross libxcb1-dev xvfb
+        run: bash Scripts/InstallCIDependencies.sh libegl1-mesa-dev libgles2-mesa-dev libvulkan-dev mesa-vulkan-drivers vulkan-validationlayers glslang-tools spirv-cross libxcb1-dev xvfb
       - name: Select Lavapipe and require its Vulkan loader
         shell: bash
         run: |
@@ -60,7 +60,7 @@ jobs:
       - name: Fetch pinned OFL gallery fonts
         run: python3 Scripts/FetchSlateFonts.py
       - name: Install Vulkan and shader compiler build dependencies
-        run: sudo apt-get update -qq && sudo apt-get install -y libvulkan-dev libegl1-mesa-dev libgles2-mesa-dev glslang-tools spirv-cross libxcb1-dev
+        run: bash Scripts/InstallCIDependencies.sh libvulkan-dev libegl1-mesa-dev libgles2-mesa-dev glslang-tools spirv-cross libxcb1-dev
       - name: Configure instrumented host tests
         run: cmake -S Engine -B build-asan -DCMAKE_BUILD_TYPE=Debug -DLSG_ENABLE_ASAN=ON -DLSG_BUILD_BENCHMARKS=OFF
       - name: Build instrumented host tests

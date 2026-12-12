@@ -6,9 +6,9 @@
 
 ## ABHI KAHAN HO
 
-- Phase 9 poora ho gaya hai, phone ki jaanch bhi pass hai.
-- Gallery ki scrolling 60 FPS par chal rahi hai.
-- Phase 8 aur 9 ko main mein jodna baaki hai.
+- Phase 9 poora hai, phone ki jaanch bhi pass hai.
+- Galti se shuru hua Phase 34 hata diya hai, apni baari par karenge.
+- Agla kaam Phase 10 hai, abhi shuru nahi hua.
 
 ## ✅ HO GAYA
 
