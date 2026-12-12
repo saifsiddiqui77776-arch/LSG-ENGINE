@@ -29,6 +29,7 @@ void Focusables(const FWidget& Widget, std::vector<FWidget>& Out) {
 }
 void PopupOwners(const FWidget& Widget, std::vector<FWidget>& Out) {
     if (Widget->GetVisibility() == EVisibility::Collapsed || Widget->GetVisibility() == EVisibility::Hidden) return;
+    if (auto Modal = Widget->GetModalRoot()) { PopupOwners(Modal, Out); return; }
     if (auto P = Widget->GetPopup(); P && P->GetVisibility() == EVisibility::Visible && Widget->GetGeometry().Clip.W > 0 && Widget->GetGeometry().Clip.H > 0) Out.push_back(Widget);
     for (const auto& Child : Widget->GetChildren()) PopupOwners(Child, Out);
 }

@@ -125,6 +125,7 @@ private:
     FReply HandleEvent(const FUIEvent& Event);
     void TickNotifications(double Delta);
     void OpenContext(const std::string& Id);
+    bool IsChromeExposed(const FChrome& Item, FVector2 Position) const;
 };
 
 /** Phase 10 acceptance workspace; content is deliberately limited to layout sample panels. */

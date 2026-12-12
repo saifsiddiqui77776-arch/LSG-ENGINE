@@ -6,8 +6,8 @@ namespace {
 FWidget Panel(const std::string& Id) {
     auto Column = std::make_shared<SVerticalBox>();
     auto Text = std::make_shared<STextBlock>();
-    Text->SetText(Id == "Viewport" ? "Layout preview | drag panel tabs\nPhase 10 workspace" : Id == "Outliner" ? "Scene\n  Camera\n  Light\n  Cube" :
-        Id == "Details" ? "Selected: Cube\nLocation  0, 0, 0\nRotation  0, 0, 0\nScale       1, 1, 1" : Id == "ContentDrawer" ? "Content Drawer | layout sample\nAssets arrive in Phase 14" : "Nomad panel | available in every mode");
+    Text->SetText(std::string(Id == "Viewport" ? "Layout preview | drag panel tabs\nPhase 10 workspace" : Id == "Outliner" ? "Scene\n  Camera\n  Light\n  Cube" :
+        Id == "Details" ? "Selected: Cube\nLocation  0, 0, 0\nRotation  0, 0, 0\nScale       1, 1, 1" : Id == "ContentDrawer" ? "Content Drawer | layout sample\nAssets arrive in Phase 14" : "Nomad panel | available in every mode"));
     Column->AddSlot(FSlot{.Widget = Text});
     return Column;
 }
@@ -31,13 +31,25 @@ FEditorLayout Preset(ELayoutPreset Kind, const std::string& Mode) {
 }
 FDockingDemo::FDockingDemo() {
     Manager = std::make_shared<FTabManager>();
+    auto Surface = std::make_shared<std::weak_ptr<SDockingWorkspace>>();
     for (const auto* Name : {"Viewport", "Outliner", "Details", "ContentDrawer", "LayoutHelp"}) {
         const std::string Id = Name;
-        check(Manager->RegisterTab({Id, Id == "ContentDrawer" ? "Content Drawer" : Id == "LayoutHelp" ? "Layout Help" : Id, [Id] { return Panel(Id); }, Id == "LayoutHelp"}));
+        check(Manager->RegisterTab({Id, Id == "ContentDrawer" ? "Content Drawer" : Id == "LayoutHelp" ? "Layout Help" : Id, [Id, Surface]() -> FWidget {
+            if (Id != "LayoutHelp") return Panel(Id);
+            auto Help = std::make_shared<SVerticalBox>();
+            auto Tip = std::make_shared<STextBlock>(); Tip->SetText(std::string("Drag tabs to dock; drop outside a dock area to float.")); Help->AddSlot(FSlot{.Widget = Tip});
+            auto Confirm = std::make_shared<SButton>(); Confirm->SetText(std::string("Show modal dialog"));
+            Confirm->SetOnClicked([Surface] {
+                if (auto W = Surface->lock()) {
+                    auto Message = std::make_shared<STextBlock>(); Message->SetText(std::string("Layouts save automatically. Accept to show a toast."));
+                    W->ShowModal("Layout confirmation", Message, [Surface](bool bAccepted) { if (auto Window = Surface->lock()) Window->Notify(bAccepted ? "Accepted" : "Canceled"); });
+                }
+            }); Help->AddSlot(FSlot{.Widget = Confirm}); return Help;
+        }, Id == "LayoutHelp"}));
     }
     for (const auto* Mode : {"Level", "Asset"}) for (auto Kind : {ELayoutPreset::Phone, ELayoutPreset::Tablet}) Manager->SetDefaultLayout(Mode, Kind, Preset(Kind, Mode));
     check(Manager->ResetLayout("Level", ELayoutPreset::Tablet));
-    Workspace = std::make_shared<SDockingWorkspace>(); Workspace->Initialize(Manager); Application.SetRoot(Workspace);
+    Workspace = std::make_shared<SDockingWorkspace>(); *Surface = Workspace; Workspace->Initialize(Manager); Application.SetRoot(Workspace);
     Workspace->Notify("Drag tabs to dock; ... opens tab actions. Window restores closed tabs.", 6);
 }
 void FDockingDemo::SetStoragePath(std::string Path) {

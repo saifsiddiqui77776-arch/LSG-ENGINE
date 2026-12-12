@@ -150,3 +150,27 @@ TEST(SlateDocking, FloatingWindowsClampAfterResizeAndFactoryIsReused) {
     for (unsigned I = 0; I < 20; ++I) { ASSERT_TRUE(M->CloseTab("Details")); ASSERT_TRUE(M->OpenTab("Details")); Demo.Frame({320, 180}, .016, Draw); }
     EXPECT_EQ(W->GetChildren().size(), Before);
 }
+TEST(SlateDocking, ActualSplitAndFloatingResizeSurviveRoundTrip) {
+    FDockingDemo Demo; auto M = Demo.GetManager(); auto W = Demo.GetWorkspace(); auto& App = Demo.GetApplication(); FDrawList Draw;
+    Demo.Frame({800, 420}, .016, Draw);
+    const auto View = W->GetContentBounds("Viewport"), Outliner = W->GetTabBounds("Outliner");
+    const float Before = M->GetLayout().Root.Ratio;
+    Drag(App, {View.X + View.W + 3, Outliner.Y + 90}, {View.X + View.W - 60, Outliner.Y + 90});
+    EXPECT_LT(M->GetLayout().Root.Ratio, Before);
+    ASSERT_TRUE(M->FloatTab("Details", {100, 70, 260, 180})); Demo.Frame({800, 420}, .016, Draw);
+    const auto Content = W->GetContentBounds("Details");
+    Drag(App, {Content.X + Content.W - 4, Content.Y + Content.H - 4}, {Content.X + Content.W + 30, Content.Y + Content.H + 20});
+    EXPECT_GT(M->GetLayout().Tabs.at("Details").Bounds.W, 260);
+    EXPECT_GT(M->GetLayout().Tabs.at("Details").Bounds.H, 180);
+    EXPECT_TRUE(M->RestoreJson(M->SaveJson()));
+}
+TEST(SlateDocking, FloatingContentOccludesUnderlyingTabInput) {
+    FDockingDemo Demo; auto M = Demo.GetManager(); auto W = Demo.GetWorkspace(); auto& App = Demo.GetApplication(); FDrawList Draw;
+    Demo.Frame({800, 420}, .016, Draw); const auto Header = W->GetTabBounds("Outliner");
+    ASSERT_TRUE(M->FloatTab("Details", {Header.X - 10, 28, 260, 200})); Demo.Frame({800, 420}, .016, Draw);
+    // Move the floating window's body over the underlying root split handle.
+    const auto View = W->GetContentBounds("Viewport");
+    const auto Before = M->SaveJson();
+    Click(App, {View.X + View.W + 3, 110});
+    EXPECT_FALSE(App.GetCapture()); EXPECT_EQ(Before, M->SaveJson());
+}

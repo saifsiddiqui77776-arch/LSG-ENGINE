@@ -120,7 +120,7 @@ void SDockingWorkspace::ArrangeWorkspace() {
         Chrome.push_back({{Bounds.X + Bounds.W - 18, Bounds.Y + Bounds.H - 18, 18, 18}, Id, "/", 0, ResizeCorner});
         PlaceContent(Id, {Bounds.X, Bounds.Y + HeaderHeight, Bounds.W, std::max(0.0f, Bounds.H - HeaderHeight)});
     }
-    Layer->Arrange(Geometry); Layer->Invalidate();
+    Layer->Arrange(Geometry);
     if (bWindowMenu || !ContextTab.empty()) {
         const auto Count = bWindowMenu ? Manager->GetDefinitions().size() + 3 : 6;
         const auto Anchor = bWindowMenu ? WindowButton : GetTabBounds(ContextTab);
@@ -140,8 +140,30 @@ void SDockingWorkspace::PaintLayer(FDrawList& Out) const {
     AddRect(Out, WindowButton, Style.Color("header")); AddText(Out, WindowButton.Inset(FMargin(6)), "Window");
     AddText(Out, {WindowButton.X + WindowButton.W + 8, WindowButton.Y + 6, std::max(0.0f, Geometry.Bounds.W - WindowButton.W - 8), Bar}, "LSG | Docking layout");
     for (const auto& Item : Chrome) {
+        // Split draw fragments around higher floating windows, preserving painter order.
+        std::vector<FRect> Clips{Item.Bounds.Intersect(Geometry.Clip)};
+        bool bAboveItem = Item.Tab.empty() || Manager->GetLayout().Tabs.at(Item.Tab).Placement != ETabPlacement::Floating;
+        for (const auto& Id : Manager->GetLayout().FloatingOrder) {
+            if (Id == Item.Tab) { bAboveItem = true; continue; }
+            if (!bAboveItem) continue;
+            const auto Header = GetTabBounds(Id), Content = GetContentBounds(Id);
+            const FRect Window{Header.X, Header.Y, Header.W, Header.H + Content.H};
+            std::vector<FRect> Next;
+            for (const auto& Clip : Clips) {
+                const auto Overlap = Clip.Intersect(Window);
+                if (Overlap.W <= 0 || Overlap.H <= 0) { Next.push_back(Clip); continue; }
+                Next.push_back({Clip.X, Clip.Y, Clip.W, std::max(0.0f, Overlap.Y - Clip.Y)});
+                Next.push_back({Clip.X, Overlap.Y + Overlap.H, Clip.W, std::max(0.0f, Clip.Y + Clip.H - Overlap.Y - Overlap.H)});
+                Next.push_back({Clip.X, Overlap.Y, std::max(0.0f, Overlap.X - Clip.X), Overlap.H});
+                Next.push_back({Overlap.X + Overlap.W, Overlap.Y, std::max(0.0f, Clip.X + Clip.W - Overlap.X - Overlap.W), Overlap.H});
+            }
+            Clips = std::move(Next);
+        }
+        const auto First = Out.size();
         AddRect(Out, Item.Bounds, Item.Tab == DragTab || Item.Tab == OpenPanel ? Style.Color("accent") : Style.Color("header"));
         if (!Item.Text.empty()) AddText(Out, Item.Bounds.Inset(FMargin(3, 5, 2, 1)), Item.Text);
+        const FDrawList Elements(Out.begin() + static_cast<std::ptrdiff_t>(First), Out.end()); Out.resize(First);
+        for (const auto& Clip : Clips) if (Clip.W > 0 && Clip.H > 0) for (auto Element : Elements) { Element.Clip = Clip; Out.push_back(std::move(Element)); }
     }
     if (bDragging && !DragTab.empty()) {
         for (const auto& [Id, B] : Areas) { (void)Id; if (B.Contains(LastPointer)) {
@@ -173,6 +195,16 @@ void SDockingWorkspace::PaintLayer(FDrawList& Out) const {
 FRect SDockingWorkspace::GetTabBounds(const std::string& Id) const { const auto It = TabBounds.find(Id); return It == TabBounds.end() ? FRect{} : It->second; }
 FRect SDockingWorkspace::GetContentBounds(const std::string& Id) const { const auto It = ContentBounds.find(Id); return It == ContentBounds.end() ? FRect{} : It->second; }
 void SDockingWorkspace::OpenContext(const std::string& Id) { ContextTab = Id; bWindowMenu = false; Invalidate(); }
+bool SDockingWorkspace::IsChromeExposed(const FChrome& Item, FVector2 Position) const {
+    bool bAboveItem = Item.Tab.empty() || Manager->GetLayout().Tabs.at(Item.Tab).Placement != ETabPlacement::Floating;
+    for (const auto& Id : Manager->GetLayout().FloatingOrder) {
+        if (Id == Item.Tab) { bAboveItem = true; continue; }
+        if (bAboveItem && (GetTabBounds(Id).Contains(Position) || GetContentBounds(Id).Contains(Position))) return false;
+    }
+    if (!OpenPanel.empty() && Item.Tab != OpenPanel && GetContentBounds(OpenPanel).Contains(Position) &&
+        (Item.Tab.empty() || Manager->GetLayout().Tabs.at(Item.Tab).Placement != ETabPlacement::Floating)) return false;
+    return true;
+}
 void SDockingWorkspace::TogglePanel(const std::string& Id) {
     CheckThread(); if (!Manager || !Manager->GetLayout().Tabs.contains(Id)) return;
     OpenPanel = OpenPanel == Id ? "" : Id; Invalidate();
@@ -245,7 +277,7 @@ FReply SDockingWorkspace::HandleEvent(const FUIEvent& E) {
             bWindowMenu = false; ContextTab.clear(); Invalidate(); return FReply::Handled().SetFocus();
         }
         if (WindowButton.Contains(E.Position)) { bWindowMenu = true; Invalidate(); return FReply::Handled().SetFocus(); }
-        for (auto It = Chrome.rbegin(); It != Chrome.rend(); ++It) if (It->Bounds.Contains(E.Position)) {
+        for (auto It = Chrome.rbegin(); It != Chrome.rend(); ++It) if (It->Bounds.Contains(E.Position) && IsChromeExposed(*It, E.Position)) {
             const auto Item = *It;
             if (Item.Kind == SideButton || Item.Kind == DrawerButton) TogglePanel(Item.Tab);
             else if (Item.Kind == ContextButton || E.bSecondary) OpenContext(Item.Tab);

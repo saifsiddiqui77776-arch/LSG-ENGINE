@@ -13,7 +13,8 @@ for Level and Asset modes; nomad factories share the workspace registry.
 
 Build only on GitHub Actions. `SlateDocking.*` cases are registered manually in
 Core/Tests/CMakeLists.txt and included by the existing `Slate*` sanitizer filter.
-They cover tab docking in every direction, the Outliner-bottom/Details-floating
+They cover tab docking in every direction, routed splitter/window resizing and
+floating-window input occlusion, the Outliner-bottom/Details-floating
 restart round-trip, corrupt/oversize/deep/unknown/duplicate JSON rejection without
 mutation, atomic files, close/reopen/empty-tree normalization, presets, cancellation,
 edge swipes, drawers, Window/context menus, modal focus/command isolation, toast
@@ -24,6 +25,11 @@ The Android adapter exposes `lsg.renderer=docking` and a JSON snapshot through
 presented-frame count and RHI error count. Device tests must use the exact green CI
 debug/test APKs and real MotionEvent injection; model-only round-trips do not satisfy
 physical acceptance.
+
+Run the matching installed test APK with instrumentation class
+`com.lsg.engine.Phase10DockingDeviceTest`. It writes `phase10-acceptance/Docking.txt`,
+`DockedAndFloating.png` and a copy of `EditorLayout.json` below app-private files.
+The test preserves any existing layout and restores it after closing its scenario.
 
 ## Physical acceptance
 
