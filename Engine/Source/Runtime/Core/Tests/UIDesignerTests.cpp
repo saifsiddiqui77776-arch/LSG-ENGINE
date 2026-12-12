@@ -394,6 +394,7 @@ TEST(UIDesignerInteraction, CanvasDragRecordsOneUndoAndPreviewRoutesGameButton) 
     FUIDesigner Editor;
     FDrawList Draw;
     Editor.Frame({1000, 600}, 0, Draw);
+    Editor.Frame({1000, 600}, 0, Draw); // Resolve the toolbar's viewport-dependent wrap.
     const auto P = Editor.GetPreviewBounds(),
                B = Editor.GetPreview().GetWidget(3)->GetGeometry().Bounds;
     const auto S = Editor.GetPreview().GetLogicalSize();
@@ -413,8 +414,14 @@ TEST(UIDesignerInteraction, CanvasDragRecordsOneUndoAndPreviewRoutesGameButton) 
     Editor.Frame({1000, 600}, 0, Draw);
     Editor.SetInteractive(true);
     Editor.Frame({1000, 600}, 0, Draw);
-    App.RouteEvent(Pointer(EEventType::PointerDown, X, Y));
-    App.RouteEvent(Pointer(EEventType::PointerUp, X, Y));
+    const auto PreviewBounds = Editor.GetPreviewBounds();
+    const auto ButtonBounds = Editor.GetPreview().GetWidget(3)->GetGeometry().Bounds;
+    const float PreviewZoom = PreviewBounds.W / Editor.GetPreview().GetLogicalSize().X;
+    const float PreviewX = PreviewBounds.X + (ButtonBounds.X + ButtonBounds.W / 2) * PreviewZoom;
+    const float PreviewY = PreviewBounds.Y + (ButtonBounds.Y + ButtonBounds.H / 2) * PreviewZoom;
+    App.RouteEvent(Pointer(EEventType::PointerDown, PreviewX, PreviewY));
+    ASSERT_TRUE(Editor.GetPreview().GetApplication().GetCapture());
+    App.RouteEvent(Pointer(EEventType::PointerUp, PreviewX, PreviewY));
     EXPECT_EQ(Editor.GetActionCount(), 1u);
 }
 TEST(UIDesignerLayout, PhonePortraitAndLargeScreensKeepCanvasVisibleAndToolsLabelPhases) {

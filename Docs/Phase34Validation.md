@@ -20,9 +20,13 @@ test compilation because GCC rejects implicit `{}` conversion to explicit FMargi
 under `-Werror`; runtime/editor targets compiled. Use `FMargin{}` and rerun.
 Follow-up review adds palette search, retained property scroll and key insertion/removal.
 Phone diagnostics keep toolbar Preview coordinates separate from the canvas origin.
-The `0c21836` workflow attempt was blocked before compilation by a hosted Microsoft
-Ubuntu feed returning HTTP 403. CI package steps were made independent of that feed;
-the corrected exact-commit run is required before claiming verification.
+For `0c21836`, Android was blocked before compilation by a hosted Microsoft feed
+returning HTTP 403; Host compiled and GPU parity passed but the interaction test
+used stale canvas coordinates after toolbar wrapping. Recompute current preview
+geometry and assert actual button capture. The first infrastructure patch had
+invalid YAML indentation; correct it and select official Ubuntu feeds, including
+modern deb822 ubuntu.sources, through `Scripts/InstallCIDependencies.sh`.
+The corrected exact-commit run is required before claiming verification.
 Implementation review and workflow execution are in progress. No new CI success,
 device pass, packaged-game pass or Phase 34 acceptance is claimed yet.
 

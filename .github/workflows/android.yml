@@ -73,12 +73,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch pinned OFL gallery fonts
         run: python3 Scripts/FetchSlateFonts.py
-       - name: Install shared shader cross compiler
-         run: |
-           # The hosted image can contain an unavailable Microsoft feed. Engine
-           # dependencies come from Ubuntu, so update only the official source.
-           sudo apt-get update -qq -o Dir::Etc::sourcelist="sources.list" -o Dir::Etc::sourceparts="-"
-           sudo apt-get install -y spirv-cross
+      - name: Install shared shader cross compiler
+        run: bash Scripts/InstallCIDependencies.sh spirv-cross
       - name: Validate signing secrets and decode keystore
         shell: bash
         run: |

@@ -1,4 +1,5 @@
 # Changelog
+- Phase 34 verification fix: correct CI YAML indentation, select both legacy and deb822 Ubuntu feeds with a shared package helper, and use current canvas geometry in the drag/preview test after toolbar wrap settles.
 - Phase 34 CI reliability: package installation now updates only official Ubuntu sources, avoiding a hosted Microsoft feed that returned HTTP 403 before compilation.
 - Phase 34 phone-test review: give the Preview toolbar control separate snapshot coordinates so it cannot overwrite the preview canvas origin in JSON diagnostics.
 - Phase 34 CI correction: use explicit `FMargin{}` arguments in new host/GPU tests; GCC treats the implicit empty-list conversion warning as an error. Runtime/editor targets compiled; fresh test execution pending.
