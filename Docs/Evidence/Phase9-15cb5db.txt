@@ -1,0 +1,67 @@
+LSG Phase 9 acceptance: PASS
+Implementation: 15cb5dbbe20d3127410a57e5b503e9da8ea65156
+Branch: feature/phase-9-slate-rendering
+PR: https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/pull/17 (stacked on unmerged #16)
+Device: RMX3785, Android 15, Mali-G57 MC2, GLES 3.2 v1.r38p1
+Access: previously user-authorized Shizuku shell uid=2000
+Original phone evidence: /sdcard/Download/lsg-phase9-15cb5db/
+Full downloaded artifacts/analysis: /data/user/0/ai.antigem/files/usr/tmp/opencode/lsg-phase9-15cb5db/
+
+Exact implementation workflows: both completed/success
+Host: https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48890551601
+Android: https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48890551520
+Host: 1007 pass, one Lavapipe Vulkan ASTC capability skip, 2 stress/3 overlay pass.
+ASan/LSan: 137 pass, including 37 Slate; zero reported memory errors/leaks.
+Android unit XML: tests=37 failures=0 errors=0 skipped=0.
+Debug, device-test and signed release packaging/license/debug-validation checks pass.
+Shared 512x256 UI parity: mean RGBA error=0.0000038147/255; channels above 16/255=0.
+Independent RGB comparison: mean=0.000005086263020833333/255; bad channels=0.
+Window pixel=(26,26,26); panel pixel=(36,36,36).
+
+Artifact ZIP SHA-256 values verified against GitHub artifact metadata:
+host-test-log (16577081983): ddef2b38fcf7a5aed1e702872b5ec00a56497f05ffc2559e75d7b86589852d6b
+object-sanitizers (16577286999): 92e3b7e37715fc146558d9ffc977ecedff8b78aa58a5177fe8acb9bbfeddfa36
+slate-render-images (16576422332): 1c4288a1f5acba2d122fb6abf6353b0bd1189f76d981257bee4d72c28a96ebef
+android-input-unit-tests (16579685004): af3212e51cfee09d8da5385f54e5ae04890dabc9b19a5ca13ee15528b3932522
+lsg-debug-apk (16579150281): 24253e44fdf136fd6f3826142c85dea88e41d2c4803a8c92e9f4377b54ce272d
+lsg-input-device-tests-apk (16578360529): 03ed1b53a94816991e66e182dafe02ce039e63a7113cfa24d21fcd80f766a473
+
+Extracted and independently installed APK SHA-256 values:
+com.lsg.engine: 02f486b4b902d6c6dd55b7e151003b93fe715cf6f8f73fdb61e6ed266ad55bb8
+com.lsg.engine.test: 4504af0b9250e928adb2f7a5c0edbb6864423e1164d966f75defb3cc199a6274
+The test APK is byte-identical to the preceding green commit's test APK.
+
+Phase9RenderingDeviceTest: OK (1 test), 34.364 seconds.
+Four loaded fonts; one atlas page; 20 surface cycles with fresh frames and zero RHI errors.
+Actual density button taps verify Compact then Touch; actual scale button taps verify 150%, 200%, 100%.
+Each scale has a visible bounded tree, 5000 rows and zero errors; screenshots exported.
+English/Chinese/Arabic/Hindi compositor pixel checks pass; screenshots visually inspected.
+
+Phase8GalleryDeviceTest: OK (1 test), 41.495 seconds.
+12 actual touch swipes; 5000 expanded rows; 8 live and 8 total-created row widgets throughout scrolling.
+FPS samples: 62,60,61,61,61,61,61,61,61,61,61,60.
+Mean=60.916666666666664, minimum=60; unchanged required mean>=59 and every sample>=55.
+First visible row=45; offset=1445.60 logical pixels.
+Per-slot fence wait samples=0.012..0.035 ms; total cpuMs includes blocking presentation/vsync.
+After resume: frame=2113, fps=60, first=45, offset=1445.60, live=8, created=11, errors=0.
+Actual compositor tree text check passes after >90 fresh frames.
+FPS is the swap-paced render-loop counter, not independent compositor timestamp measurement.
+
+Base64 exports were independently hashed against app-private originals:
+Multilingual.png (186760 bytes): 210871e548e5bfecbdb056c62c8305e614a6564010e0c932aff8a55afb0d4fb3
+Rendering.txt (11721 bytes): 8a0d5181d2248d495ccc16c4b3197bdf4f0123d833c599fd225f932ffc9d74da
+Scale100.png (187203 bytes): 243fe2804ec5952f87eba185083b6f1cd6294157694b65cfdb2139d08018b9b7
+Scale150.png (180546 bytes): 2a738e6285b650dcc1176989d83498d316a5fb024d883567b3bc7b5e892a9c7d
+Scale200.png (173908 bytes): dcab4dc5ae0cd9ea9acb0d5d2cd8ca020a7b4bebb88e79dc324e6bb9cba6a4f4
+Gallery.png (191550 bytes): 5f56eec8496335851ea35e29a53266124df94f41dd7954f73b14abc2539a095d
+Scroll.txt (5390 bytes): 0340e4514e3aa204549fae4b7d52f8b8fd5f6be1c40a37aba67649b656a8e729
+Resume.txt (446 bytes): a4a2580a16507075abe39dbcd3453584e1fcb2c5aa8fb0d1c5d7bc85253dc11b
+
+Visual review: Latin intersections solid; Chinese normal weight; Arabic joining/mixed digits and Hindi marks present.
+Dark controls, focus outline, rounded brushes, gradients, shadow, rotation and clipping visible.
+Original icon/nine-slice/spline samples and real stencil/painter-order pixels verified on both host backends.
+Supplied JPEG references contain exact #242424/#1A1A1A pixels, matching independent GPU samples.
+Reference comparison covers Phase 9 typography/color/control styling; no copied editor assets/fonts/icons.
+Whole editor layouts remain later phases; JPEG/scene differences preclude whole-image identity.
+Phone gallery uses GLES; Vulkan UI is host-driver tested, not a new phone Vulkan UI acceptance.
+Tablet/peripherals remain separate Phase 5 release checks. Phase 10 remains unstarted.

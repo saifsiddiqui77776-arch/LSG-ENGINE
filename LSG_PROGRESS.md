@@ -6,20 +6,9 @@
 
 ## ABHI KAHAN HO
 
-- UI ki gallery aur phone ke tests jod diye hain.
-- UI ke computer wale tests pass hain.
-- Phone par gallery khulne ki galti mili, use theek kar diya hai.
-- Naye app ki phone par jaanch baaki hai.
-- Phase 7 ka cube phone par sahi chal raha hai.
-- Shader ki zaroori license soochna app mein jod di hai.
-- Phone par shader badalna aur dono tasveeron ka milaan pass hai.
-- Laal galti ki tasveer aur dono graphics ki rotation ki jaanch pass hai.
-- Galti theek karne par purani tasveer bilkul wapas aati hai.
-- Naye effects ko asli scene par laga diya hai.
-- Naye effects wale scene ki poori jaanch pass hai.
-- App se bahar jaakar lautna aur graphics badalna pass hai.
-- Phone par touch aur text tests pass hain.
-- Core ke phone tests pass hain aur speed ke natije likh diye hain.
+- Phase 9 poora hai, phone ki jaanch bhi pass hai.
+- Galti se shuru hua Phase 34 hata diya hai, apni baari par karenge.
+- Agla kaam Phase 10 hai, abhi shuru nahi hua.
 
 ## ✅ HO GAYA
 
@@ -29,10 +18,11 @@
 - Phase 4 — Objects aur save/load ✅
 - Phase 6 — Phone par graphics ✅
 - Phase 7 — Shader aur naye effects ki poori jaanch ✅
+- Phase 8 — UI ki buniyad, gallery aur phone ki jaanch ✅
+- Phase 9 — UI ka look, text aur phone ki poori jaanch ✅
 
 ## 🟡 KAAM BAAKI
 
-- Phase 8 — UI ki buniyad aur gallery ki jaanch chal rahi hai.
 - Speed — memory aur async file read dheeme hain, baad me theek karna.
 - Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
 
@@ -42,7 +32,6 @@
 
 ## ⬜ ABHI SHURU NAHI HUA
 
-- Phase 9 — UI ka look aur text
 - Phase 10 — Tabs aur windows
 - Phase 11 — Editor ka main frame
 - Phase 12 — Duniya aur uske objects

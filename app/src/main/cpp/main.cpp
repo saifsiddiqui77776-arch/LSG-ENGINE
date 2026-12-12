@@ -78,6 +78,7 @@ void termEgl(Engine& e) {
     e.capturedRevision = UINT64_MAX;
     e.input.Cancel();
     if (e.gallery) e.gallery->Cancel();
+    if (e.gallery) e.gallery->Release();
     e.window.Detach();
     e.overlay.Release();
     if (e.glesDevice) e.glesDevice->WaitIdle();
@@ -285,14 +286,15 @@ void renderFrame(Engine& e, android_app* app) {
         return;
     }
 
+    if (e.gallery) { e.gallery->Draw(e.window, e.fps, e.overlay, app); return; }
+
     glViewport(0, 0, w, h);
     glDisable(GL_SCISSOR_TEST);
     glClearColor(0.05f + 0.05f * std::sin(t), 0.25f + 0.10f * std::sin(t * 0.7f),
                  0.60f + 0.20f * std::sin(t * 0.5f), 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    if (e.gallery) e.gallery->Draw(e.window, e.fps, e.overlay, app);
-    else e.input.Draw(e.window, e.fps, e.overlay);
+    e.input.Draw(e.window, e.fps, e.overlay);
 
     if (!eglSwapBuffers(e.display, e.surface)) {
         LSG_LOGE("EGL swap failed: 0x%x", eglGetError());
@@ -479,7 +481,7 @@ extern "C" void android_main(android_app* app) {
                 event.Kind == EInputKind::Device)
             {
                 engine.input.ProcessDevice(event);
-                if (engine.gallery && active) engine.gallery->Device(event);
+                if (engine.gallery && active) engine.gallery->OnDevice(event);
             }
         }
         for (const auto& storage : DrainAndroidStorageEvents()) {

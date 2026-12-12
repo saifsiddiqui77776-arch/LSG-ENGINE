@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Widget.h"
+#include "SlateStyle.h"
 
 namespace LSG::Slate {
 enum class EAlignment { Fill, Start, Center, End };
@@ -41,7 +42,7 @@ public:
     void SetColor(FColor Value) { CheckThread(); Color = Value; Invalidate(); }
     std::string GetTypeName() const override { return "SBorder"; }
 protected:
-    FColor Color;
+    FColor Color = FSlateStyleSet::Get().Color("panel");
     void OnPaint(FDrawList& Out) const override { AddRect(Out, Geometry.Bounds, Color); }
 };
 class SLinearBox : public SPanel {

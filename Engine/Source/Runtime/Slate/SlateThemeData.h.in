@@ -1,0 +1,2 @@
+#pragma once
+inline constexpr const char* kSlateTheme = R"LSGTHEME(@LSG_THEME_JSON@)LSGTHEME";

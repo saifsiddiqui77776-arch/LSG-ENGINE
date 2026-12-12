@@ -12,11 +12,17 @@ public:
     FSlateApplication& GetApplication() { return Application; }
     std::shared_ptr<STreeView> GetTree() const { return Tree; }
     std::size_t GetClickCount() const { return ClickCount; }
+    FRect GetLanguageBounds() const {
+        return (Languages->GetVisibility() == EVisibility::Collapsed ? SmallLanguages : Languages)->GetGeometry().Bounds;
+    }
+    FRect GetDensityButtonBounds() const { return DensityButton->GetGeometry().Bounds; }
+    FRect GetScaleButtonBounds() const { return ScaleButton->GetGeometry().Bounds; }
 private:
     FSlateApplication Application;
     std::shared_ptr<STreeView> Tree;
     std::shared_ptr<SProgressBar> Progress;
     std::shared_ptr<STextBlock> Status;
+    FWidget Languages, SmallLanguages, IconRow, CommandBar, DensityButton, ScaleButton;
     std::size_t ClickCount = 0;
     FCurveSequence Animation;
     FCurveHandle Curve;

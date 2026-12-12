@@ -1,0 +1,9 @@
+{
+  "name": "LSGDark",
+  "window": "#1A1A1A", "panel": "#242424", "header": "#2B2B2B",
+  "widget": "#333333", "text": "#E0E0E0", "dimText": "#8C8C8C",
+  "accent": "#0070E0", "warning": "#E87D0D",
+  "axisX": "#E04040", "axisY": "#40C040", "axisZ": "#4060E0",
+  "hover": "#444444", "pressed": "#0059B3", "disabled": "#292929",
+  "border": "#151515", "fontSize": 12, "radius": 3, "separator": 1
+}
