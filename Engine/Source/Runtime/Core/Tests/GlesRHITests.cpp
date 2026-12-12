@@ -15,6 +15,7 @@
 #include "Files/PlatformFile.h"
 #include "SlateRenderer.h"
 #include "SlateStyle.h"
+#include "UIDesigner.h"
 #include <fstream>
 
 namespace {
@@ -192,6 +193,57 @@ TEST(SlateGpu, VulkanAndGlesMatchMultilingualTextRoundedClipsAndPainterOrder) {
         std::ofstream Image(Pair.first, std::ios::binary); Image << "P6\n512 256\n255\n";
         for (std::size_t I = 0; I < Pair.second->size(); I += 4) Image.write(reinterpret_cast<const char*>(Pair.second->data() + I), 3);
     }
+}
+
+TEST(UIDesignerGpu, MenuHudAndEditorRenderWithMatchingVulkanGlesPixels) {
+    using namespace LSG::Slate;
+    FSlateText Text;
+    for (const auto* Name : {"Inter", "NotoSansSC", "NotoSansArabic", "NotoSansDevanagari"})
+        ASSERT_TRUE(Text.LoadFont(std::string(LSG_SLATE_CONTENT) + "/Fonts/" + Name + ".ttf"));
+    FSlateText::Set(&Text);
+    struct FTextReset { ~FTextReset() { FSlateText::Set(nullptr); } } Reset;
+    std::vector<FDrawList> Scenes(3);
+    LSG::GameUI::FGameUI Player; std::string Error;
+    ASSERT_TRUE(Player.SetBlueprint(LSG::GameUI::FWidgetBlueprint::MainMenu(), Error)); Player.SetLocale("ar");
+    Player.GetData()->Fields["Status"] = std::string("Menu preview"); Player.Frame({1280, 720}, {}, 0, Scenes[0]);
+    ASSERT_TRUE(Player.SetBlueprint(LSG::GameUI::FWidgetBlueprint::HUD(), Error)); Player.GetData()->Fields["Health"] = .6f;
+    Player.Frame({1280, 720}, FMargin(40), 0, Scenes[1]);
+    LSG::UIDesigner::FUIDesigner Editor; Editor.Frame({1280, 720}, 0, Scenes[2]);
+    auto Render = [&](IRHIDevice& Device, const FDrawList& Draw, std::vector<uint8>& Pixels) {
+        FSlateRenderer Renderer;
+        if (!Renderer.Initialize(Device, EPixelFormat::R8G8B8A8_UNORM)) return false;
+        auto Target = Device.CreateTexture({1280, 720, 1, EPixelFormat::R8G8B8A8_UNORM, ETextureUsage::ColorAttachment | ETextureUsage::TransferSrc, "UIDesignerGolden"});
+        auto Readback = Device.CreateBuffer({1280 * 720 * 4, EBufferUsage::TransferDst, true, "UIDesignerReadback"});
+        auto Commands = Device.CreateCommandList(); auto Fence = Device.CreateFence();
+        FSlateBatcher Batcher; const auto Data = Batcher.Build(Draw, Text);
+        if (!Target || !Readback || !Commands || !Fence || !Commands->Begin() || !Renderer.Prepare(Device, *Commands, Data, Text)) return false;
+        FRHIBarrier Barrier{Target.get(), nullptr, EResourceState::Undefined, EResourceState::ColorAttachment}; Commands->ResourceBarrier(&Barrier, 1);
+        Renderer.Draw(*Commands, Target.get(), Data); Barrier.Before = EResourceState::ColorAttachment; Barrier.After = EResourceState::TransferSrc; Commands->ResourceBarrier(&Barrier, 1);
+        Commands->CopyTextureToBuffer(Target.get(), Readback.get());
+        if (!Commands->End() || !Device.Submit(Commands.get(), Fence.get()) || !Fence->Wait()) return false;
+        const auto* Bytes = static_cast<const uint8*>(Readback->Map()); if (!Bytes) return false;
+        Pixels.resize(1280 * 720 * 4);
+        for (unsigned Y = 0; Y < 720; ++Y) std::memcpy(Pixels.data() + Y * 1280 * 4, Bytes + (Device.GetBackend() == ERHIBackend::GLES ? 719 - Y : Y) * 1280 * 4, 1280 * 4);
+        Readback->Unmap(); return Device.GetValidationErrorCount() == 0;
+    };
+    std::vector<std::vector<uint8>> Vk(3), Gl(3);
+    FVulkanRHICreateInfo Info; Info.bEnableValidation = true; Info.bRequireSurfaceSupport = false;
+    auto Vulkan = CreateVulkanRHIDevice(Info); ASSERT_TRUE(Vulkan);
+    for (std::size_t I = 0; I < Scenes.size(); ++I) ASSERT_TRUE(Render(*Vulkan, Scenes[I], Vk[I]));
+    Vulkan.reset(); FContext Context; ASSERT_TRUE(Context.Initialize()); auto Gles = CreateGlesRHIDevice(); ASSERT_TRUE(Gles);
+    for (std::size_t I = 0; I < Scenes.size(); ++I) {
+        ASSERT_TRUE(Render(*Gles, Scenes[I], Gl[I])); unsigned Bad = 0, Bright = 0; double Difference = 0;
+        for (std::size_t P = 0; P < Vk[I].size(); ++P) { const auto D = std::abs(static_cast<int>(Vk[I][P]) - Gl[I][P]); Difference += D; Bad += D > 16; }
+        for (std::size_t P = 0; P < Vk[I].size(); P += 4) Bright += Vk[I][P] > 150 && Vk[I][P + 1] > 150 && Vk[I][P + 2] > 150;
+        std::cout << "UI Designer scene=" << I << " meanChannelError=" << Difference / Vk[I].size() << " badChannels=" << Bad << " brightPixels=" << Bright << '\n';
+        EXPECT_LT(Difference / Vk[I].size(), 1.0); EXPECT_LT(Bad, Vk[I].size() / 100); EXPECT_GT(Bright, 100u);
+        for (const auto& Pair : {std::pair{"Vulkan", &Vk[I]}, {"Gles", &Gl[I]}}) {
+            std::ofstream Image("UIDesigner" + std::to_string(I) + Pair.first + ".ppm", std::ios::binary); Image << "P6\n1280 720\n255\n";
+            for (std::size_t P = 0; P < Pair.second->size(); P += 4) Image.write(reinterpret_cast<const char*>(Pair.second->data() + P), 3);
+        }
+    }
+    // A known HUD bar interior must contain its foreground, not just a clear-screen match.
+    const auto P = (90 * 1280 + 100) * 4; EXPECT_GT(Vk[1][P + 2], Vk[1][P]);
 }
 
 TEST(GlesRHITests, PushSnapshotsPreservePartialWritesAcrossDrawsAndCommandReuse) {

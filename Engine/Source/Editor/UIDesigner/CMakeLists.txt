@@ -1,0 +1,6 @@
+add_library(LSGUIDesigner STATIC Private/UIDesigner.cpp)
+target_include_directories(LSGUIDesigner PUBLIC Public)
+target_link_libraries(LSGUIDesigner PUBLIC LSGGameUI)
+target_compile_features(LSGUIDesigner PUBLIC cxx_std_20)
+target_compile_options(LSGUIDesigner PRIVATE -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
+set_target_properties(LSGUIDesigner PROPERTIES POSITION_INDEPENDENT_CODE ON)

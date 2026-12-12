@@ -1,0 +1,7 @@
+add_library(LSGGameUI STATIC Private/WidgetBlueprint.cpp Private/GameUI.cpp)
+target_include_directories(LSGGameUI PUBLIC Public)
+target_link_libraries(LSGGameUI PUBLIC LSGSlate PRIVATE nlohmann_json::nlohmann_json)
+target_compile_definitions(LSGGameUI PRIVATE JSON_NOEXCEPTION)
+target_compile_features(LSGGameUI PUBLIC cxx_std_20)
+target_compile_options(LSGGameUI PRIVATE -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
+set_target_properties(LSGGameUI PROPERTIES POSITION_INDEPENDENT_CODE ON)

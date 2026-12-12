@@ -3,6 +3,7 @@
 #include "Gallery.h"
 #include "AndroidInput.h"
 #include "SlateRenderer.h"
+#include "UIDesigner.h"
 
 #include <chrono>
 #include <array>
@@ -10,15 +11,20 @@
 /** Phone adapter for Phase 8's platform-independent retained UI. */
 class FSlateGalleryRenderer {
 public:
-    FSlateGalleryRenderer();
+    explicit FSlateGalleryRenderer(bool bDesigner = false, const std::string& StoragePath = {}, bool bAcceptance = false);
     void Draw(const FPlatformWindow& Window, int Fps, FInputDebugOverlay& Overlay, android_app* App);
     void Motion(const GameActivityMotionEvent& Event, const FPlatformWindow& Window);
     void OnDevice(const FDeviceEvent& Event);
-    void Cancel() { Gallery.GetApplication().CancelInput(); }
+    void Cancel() {
+        GetApplication().CancelInput();
+        if (Designer) Designer->GetPreview().GetApplication().CancelInput();
+    }
     void Release();
 private:
     LSG::Slate::FSlateText Text;
     LSG::Slate::FWidgetGallery Gallery;
+    std::unique_ptr<LSG::UIDesigner::FUIDesigner> Designer;
+    LSG::Slate::FSlateApplication& GetApplication() { return Designer ? Designer->GetApplication() : Gallery.GetApplication(); }
     LSG::Slate::FDrawList DrawList;
     TUniquePtr<IRHIDevice> Device;
     TUniquePtr<IRHITexture> Target;

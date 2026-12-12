@@ -426,8 +426,14 @@ extern "C" void android_main(android_app* app) {
         if (Method != nullptr)
             engine.bGlesDiagnostics = Env->CallBooleanMethod(app->activity->javaGameActivity, Method) == JNI_TRUE;
         const auto GalleryMethod = Env->GetMethodID(ActivityClass, "useSlateGallery", "()Z");
-        if (GalleryMethod && Env->CallBooleanMethod(app->activity->javaGameActivity, GalleryMethod) == JNI_TRUE)
-            engine.gallery = std::make_unique<FSlateGalleryRenderer>();
+        const auto DesignerMethod = Env->GetMethodID(ActivityClass, "useUIDesigner", "()Z");
+        const bool bDesigner = DesignerMethod && Env->CallBooleanMethod(app->activity->javaGameActivity, DesignerMethod) == JNI_TRUE;
+        if (bDesigner || (GalleryMethod && Env->CallBooleanMethod(app->activity->javaGameActivity, GalleryMethod) == JNI_TRUE)) {
+            const auto TestMethod = Env->GetMethodID(ActivityClass, "useDesignerAcceptance", "()Z");
+            const bool bAcceptance = TestMethod && Env->CallBooleanMethod(app->activity->javaGameActivity, TestMethod) == JNI_TRUE;
+            const auto Path = app->activity->internalDataPath ? std::string(app->activity->internalDataPath) + (bAcceptance ? "/ui/Acceptance.lui.json" : "/ui/Designer.lui.json") : std::string{};
+            engine.gallery = std::make_unique<FSlateGalleryRenderer>(bDesigner, Path, bAcceptance);
+        }
         const jmethodID CubeMethod = Env->GetMethodID(ActivityClass, "useGlesCube", "()Z");
         if (CubeMethod != nullptr)
             engine.bForceGlesCube = Env->CallBooleanMethod(app->activity->javaGameActivity, CubeMethod) == JNI_TRUE;

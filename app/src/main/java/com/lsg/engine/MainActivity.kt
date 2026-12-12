@@ -34,7 +34,15 @@ import java.io.File
 class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     /** Read once by the native loop; also used to keep Phase 5 device tests on their GLES overlay. */
     @androidx.annotation.Keep
-    fun useGlesDiagnostics(): Boolean = intent.getStringExtra("lsg.renderer") == "gles" || useSlateGallery()
+    fun useGlesDiagnostics(): Boolean = intent.getStringExtra("lsg.renderer") == "gles" || useSlateUI()
+
+    @androidx.annotation.Keep
+    fun useUIDesigner(): Boolean = intent.getStringExtra("lsg.renderer") in listOf(null, "designer")
+
+    @androidx.annotation.Keep
+    fun useDesignerAcceptance(): Boolean = BuildConfig.DEBUG && intent.getBooleanExtra("lsg.designer-acceptance", false)
+
+    private fun useSlateUI(): Boolean = useSlateGallery() || useUIDesigner()
 
     @androidx.annotation.Keep
     fun useSlateGallery(): Boolean = intent.getStringExtra("lsg.renderer") == "gallery"
@@ -42,11 +50,14 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     @androidx.annotation.Keep
     external fun nativeGallerySnapshot(): String
 
+    @androidx.annotation.Keep
+    external fun nativeDesignerSnapshot(): String
+
     /** The platform editable is an IME bridge; native widgets keep the UI state. */
     @androidx.annotation.Keep
     fun beginSlateTextInput(bytes: ByteArray) {
         runOnUiThread {
-            if (!useSlateGallery() || isFinishing || isDestroyed) return@runOnUiThread
+            if (!useSlateUI() || isFinishing || isDestroyed) return@runOnUiThread
             textEditor.setText(bytes.toString(Charsets.UTF_8))
             textEditor.setSelection(textEditor.length())
             service(0)
@@ -154,7 +165,7 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
         storage = StorageBridge(this) { result -> deliverStorageResult(result) }
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         textEditor = InputDiagnosticEditText(this)
-        textEditor.configureEditor(useSlateGallery(), { publishText() }, {
+        textEditor.configureEditor(useSlateUI(), { publishText() }, {
             publishText()
             emit(0, code = KeyEvent.KEYCODE_ENTER, value = 1f)
             hideEditor()
@@ -222,6 +233,18 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
             addContentView(galleryButton, FrameLayout.LayoutParams(
                 (108 * resources.displayMetrics.density).toInt(),
                 (40 * resources.displayMetrics.density).toInt(), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+            val designerButton = Button(this).apply {
+                text = if (useUIDesigner()) "CUBE" else "DESIGNER"
+                contentDescription = "Open UI Designer"
+                setOnClickListener {
+                    intent.putExtra("lsg.renderer", if (useUIDesigner()) "vulkan" else "designer")
+                    recreate()
+                }
+            }
+            addContentView(designerButton, FrameLayout.LayoutParams(
+                (112 * resources.displayMetrics.density).toInt(),
+                (40 * resources.displayMetrics.density).toInt(), Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply { leftMargin = (220 * resources.displayMetrics.density).toInt() })
         }
         window.decorView.viewTreeObserver.addOnGlobalLayoutListener {
             updateEditorLayout()
@@ -376,7 +399,7 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         // Temporary native diagnostic footer, five equal cells. Respect system
         // gesture/cutout insets; no Android UI toolkit is used for engine UI.
-        if (!useSlateGallery() && event.actionMasked == MotionEvent.ACTION_DOWN) {
+        if (!useSlateUI() && event.actionMasked == MotionEvent.ACTION_DOWN) {
             val insets = stableInsets()
                 .getInsets(WindowInsetsCompat.Type.systemBars() or
                     WindowInsetsCompat.Type.displayCutout() or
@@ -401,7 +424,7 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
              event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
-        if (useSlateGallery() && textEditor.hasFocus()) return textEditor.dispatchKeyEvent(event)
+        if (useSlateUI() && textEditor.hasFocus()) return textEditor.dispatchKeyEvent(event)
         emit(if (event.isFromSource(InputDevice.SOURCE_GAMEPAD)) 1 else 0, event.deviceId,
             event.keyCode, if (event.action == KeyEvent.ACTION_UP) 0f else 1f,
             event.metaState.toFloat(), event.repeatCount.toFloat())

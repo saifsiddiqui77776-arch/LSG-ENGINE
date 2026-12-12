@@ -5,6 +5,7 @@
 #include <android/asset_manager.h>
 #include "GlesRHI.h"
 #include "SlateStyle.h"
+#include "Files/PlatformFile.h"
 
 #include <cctype>
 #include <cstdio>
@@ -45,7 +46,15 @@ std::size_t Utf16Offset(const std::string& Text, int Offset) {
 extern "C" JNIEXPORT jstring JNICALL Java_com_lsg_engine_MainActivity_nativeGallerySnapshot(JNIEnv* Env, jobject) {
     std::lock_guard Lock(SnapshotMutex); return Env->NewStringUTF(Snapshot.c_str());
 }
-FSlateGalleryRenderer::FSlateGalleryRenderer() {
+extern "C" JNIEXPORT jstring JNICALL Java_com_lsg_engine_MainActivity_nativeDesignerSnapshot(JNIEnv* Env, jobject) {
+    std::lock_guard Lock(SnapshotMutex); return Env->NewStringUTF(Snapshot.c_str());
+}
+FSlateGalleryRenderer::FSlateGalleryRenderer(bool bDesigner, const std::string& StoragePath, bool bAcceptance) {
+    if (bDesigner) {
+        Designer = std::make_unique<LSG::UIDesigner::FUIDesigner>();
+        Designer->SetStoragePath(StoragePath);
+        if (!bAcceptance && !StoragePath.empty() && FPlatformFile::FileExists(LString(StoragePath.c_str()))) Designer->Open();
+    }
     std::lock_guard Lock(SnapshotMutex); Snapshot = "{}";
 }
 void FSlateGalleryRenderer::Release() {
@@ -73,9 +82,11 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
     const auto Start = std::chrono::steady_clock::now();
     const double Delta = std::chrono::duration<double>(Start - LastFrame).count(); LastFrame = Start;
     Scale = std::max(1.0f, W.Density) * FSlateStyleSet::Get().GetScale(); Left = static_cast<float>(W.SafeArea.Left); Top = static_cast<float>(W.SafeArea.Top) + 44 * Scale;
-    Gallery.Frame({std::max(0.0f, (static_cast<float>(W.Width - W.SafeArea.Right) - Left) / Scale),
-                   std::max(0.0f, (static_cast<float>(W.Height - W.SafeArea.Bottom) - Top) / Scale)}, Delta, DrawList);
-    const auto Focus = Gallery.GetApplication().GetFocus();
+    const FVector2 ViewSize{std::max(0.0f, (static_cast<float>(W.Width - W.SafeArea.Right) - Left) / Scale),
+                           std::max(0.0f, (static_cast<float>(W.Height - W.SafeArea.Bottom) - Top) / Scale)};
+    if (Designer) Designer->Frame(ViewSize, Delta, DrawList);
+    else Gallery.Frame(ViewSize, Delta, DrawList);
+    const auto Focus = GetApplication().GetFocus();
     if (Focus && Focus->SupportsTextInput() && (bRequestText || EditingWidget.lock() != Focus)) {
         JNIEnv* Env = nullptr;
         if (App->activity->vm->AttachCurrentThread(&Env, nullptr) == JNI_OK) {
@@ -129,6 +140,28 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
     if (Swapchain->Present(Image) != ERHISwapchainStatus::Ok) { Release(); return; }
     NextFrame = (NextFrame + 1) % Frames.size();
     const auto PresentEnd = std::chrono::steady_clock::now();
+    if (Designer) {
+        const auto B = Designer->GetPreviewBounds();
+        const auto& Player = Designer->GetPreview(); const auto Logical = Player.GetLogicalSize();
+        const auto Play = Player.GetWidget(3);
+        const auto P = Play ? Play->GetGeometry().Bounds : FRect{};
+        char Buffer[1536];
+        std::snprintf(Buffer, sizeof(Buffer), "{\"frame\":%llu,\"fps\":%d,\"errors\":%u,\"nodes\":%zu,\"selected\":%u,\"interactive\":%d,\"actions\":%zu,\"dirty\":%d,\"fonts\":%zu,\"quads\":%zu,\"previewX\":%.2f,\"previewY\":%.2f,\"previewW\":%.2f,\"previewH\":%.2f,\"buttonX\":%.2f,\"buttonY\":%.2f}",
+            static_cast<unsigned long long>(++FrameNumber), Fps, Device->GetValidationErrorCount(), Designer->GetDocument().Nodes.size(), Designer->GetSelected(), Designer->IsInteractive() ? 1 : 0,
+            Designer->GetActionCount(), Designer->IsDirty() ? 1 : 0, Text.GetFontCount(), Batches.Instances.size(),
+            static_cast<double>(Left + B.X * Scale), static_cast<double>(Top + B.Y * Scale), static_cast<double>(B.W * Scale), static_cast<double>(B.H * Scale),
+            static_cast<double>(Left + (B.X + (P.X + P.W / 2) / std::max(1.0f, Logical.X) * B.W) * Scale),
+            static_cast<double>(Top + (B.Y + (P.Y + P.H / 2) / std::max(1.0f, Logical.Y) * B.H) * Scale));
+        std::string Result = Buffer; Result.pop_back();
+        for (const auto& Pair : {std::pair{"save", "Save"}, {"open", "Open"}, {"undo", "Undo"}, {"preview", "Preview"}}) {
+            const auto Tool = Designer->GetToolBounds(Pair.second);
+            char Coordinates[128];
+            std::snprintf(Coordinates, sizeof(Coordinates), ",\"%sX\":%.2f,\"%sY\":%.2f", Pair.first,
+                static_cast<double>(Left + (Tool.X + Tool.W / 2) * Scale), Pair.first, static_cast<double>(Top + (Tool.Y + Tool.H / 2) * Scale));
+            Result += Coordinates;
+        }
+        Result += '}'; std::lock_guard Lock(SnapshotMutex); Snapshot = std::move(Result); return;
+    }
     const auto Tree = Gallery.GetTree();
     const auto B = Tree->GetGeometry().Bounds;
     const auto Language = Gallery.GetLanguageBounds();
@@ -163,7 +196,7 @@ void FSlateGalleryRenderer::Motion(const GameActivityMotionEvent& E, const FPlat
     else return;
     Event.Position = {(GameActivityPointerAxes_getX(&E.pointers[Index]) - Left) / Scale,
                       (GameActivityPointerAxes_getY(&E.pointers[Index]) - Top) / Scale};
-    Gallery.GetApplication().RouteEvent(std::move(Event));
+    GetApplication().RouteEvent(std::move(Event));
 }
 void FSlateGalleryRenderer::OnDevice(const FDeviceEvent& E) {
     FUIEvent Event;
@@ -178,7 +211,7 @@ void FSlateGalleryRenderer::OnDevice(const FDeviceEvent& E) {
         if (Event.Key == EKey::None) return;
     } else if (E.Kind == EInputKind::Scroll && E.Code == AMOTION_EVENT_AXIS_VSCROLL) { Event.Type = EEventType::Wheel; Event.WheelDelta = E.Value; Event.Position = {(E.X - Left) / Scale, (E.Y - Top) / Scale}; }
     else if (E.Kind == EInputKind::Hover) {
-        if (E.Code == AMOTION_EVENT_ACTION_HOVER_EXIT) { Gallery.GetApplication().CancelInput(); return; }
+        if (E.Code == AMOTION_EVENT_ACTION_HOVER_EXIT) { Cancel(); return; }
         Event.Type = EEventType::PointerMove; Event.Position = {(E.X - Left) / Scale, (E.Y - Top) / Scale};
     }
     else if (E.Kind == EInputKind::Pointer) {
@@ -191,5 +224,5 @@ void FSlateGalleryRenderer::OnDevice(const FDeviceEvent& E) {
     }
     else if (E.Kind == EInputKind::Back) { Event.Type = EEventType::KeyDown; Event.Key = EKey::Escape; }
     else return;
-    Gallery.GetApplication().RouteEvent(std::move(Event));
+    GetApplication().RouteEvent(std::move(Event));
 }

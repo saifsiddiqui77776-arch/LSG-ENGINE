@@ -6,9 +6,9 @@
 
 ## ABHI KAHAN HO
 
-- Phase 9 poora ho gaya hai, phone ki jaanch bhi pass hai.
-- Gallery ki scrolling 60 FPS par chal rahi hai.
-- Phase 8 aur 9 ko main mein jodna baaki hai.
+- Ab Phase 34 ka UI Designer ban raha hai.
+- Phase 10 baad mein karna hai.
+- Jo tools baaki hain, un par unke phase ke saath Coming Soon dikhega.
 
 ## ✅ HO GAYA
 
@@ -25,6 +25,7 @@
 
 - Speed — memory aur async file read dheeme hain, baad me theek karna.
 - Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
+- Phase 34 — Designer ban gaya hai, ab jaanch baaki hai.
 
 ## 🔜 RELEASE SE PEHLE
 
@@ -56,7 +57,6 @@
 - Phase 31 — AI
 - Phase 32 — Cutscenes
 - Phase 33 — Modeling
-- Phase 34 — UI Designer
 - Phase 35 — Plugins aur scripting
 - Phase 36 — App package banana
 - Phase 37 — Speed aur stability

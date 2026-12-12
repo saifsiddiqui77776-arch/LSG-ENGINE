@@ -1,14 +1,17 @@
 # LSG ENGINE — Project state
 
-**Current phase: 9 — LSlate rendering/theme/text complete and phone-accepted for
-`15cb5db` on `feature/phase-9-slate-rendering`, based on the accepted Phase 8 branch.
-PR #17 and base PR #16 remain unmerged. Phase 10 has not started.**
+**Current phase: 34 — UI Designer, explicitly prioritized by the user before Phase
+10. Standalone runtime/editor implementation is in progress on
+`feature/phase-34-ui-designer`; exact-commit CI and phone acceptance pending.
+Phase 9 is accepted. PR #17 merged into the Phase 8 branch and #16 merged into main;
+this branch integrates both accepted histories. Phase 10 has not started.**
 Phase 1, 2, 3 and 4 are complete. Phase 5 hardware checks remain pending.
 Phase 9 scope is in the [master prompt](Docs/LSG_ENGINE_MASTER_PROMPT.md);
 acceptance evidence is in [Phase 9 validation](Docs/Phase9Validation.md).
 Build only on GitHub Actions.
 
 ## CONTINUE FROM
+- Phase 34: implement portable `LSGGameUI` and standalone `LSGUIDesigner`, fourteen widgets, hierarchy/palette/canvas editing, anchors, properties, local history, JSON save/open, Main Menu/HUD interactive preview, data bindings, game text translations, DPI/safe-zone/resolution previews and linear animations. Absent integration controls say Coming Soon with their planned phases (10, 11, 13/14, 21/22, 23, 36, 38). User explicitly authorized this reordered scope; do not implement those other phases. Build only in Actions, verify exact-commit Host/Android before claims, retain phone/PIE/packaging gates honestly in `Docs/Phase34Validation.md`. Earlier unmerged-PR/next-phase notes below are historical.
 - Phase 9 accepted for `15cb5dbbe20d3127410a57e5b503e9da8ea65156`: exact Host `48890551601` and Android `48890551520` succeed, 1,007 host passes plus one ASTC capability skip, two stress/three overlay, 137 sanitizer (37 Slate) and 37 Android unit passes. Verified installed APKs pass multilingual/twenty-surface/density/100–200% phone case in 34.364 s and twelve real tree swipes/resume in 41.495 s: mean 60.9167 FPS, minimum 60, eight reused live rows, retained offset 1445.6 and zero RHI errors. Original thresholds unchanged. See `Docs/Phase9Validation.md`, `Docs/Evidence/Phase9-15cb5db.txt`; evidence is `/sdcard/Download/lsg-phase9-15cb5db/`. Keep PR #17 and #16 unmerged; Phase 10 remains unstarted. Earlier checkpoint/pending notes below are historical and superseded by this acceptance.
 - Phase 9 `afe91e7` Host/Android pass (1,007 host cases, 137 sanitizers, 37 Android unit cases). Rendering/density/scale phone case passes in 34.18 s; scrolling reaches all twelve swipes but fails at mean 58.75/min 55. Stage timings identify 9–12 ms serialized fence waits. Rotate two independently fenced renderer/command/atlas/instance slots and retest unchanged criteria. Failed reports remain under `/sdcard/Download/lsg-phase9-afe91e7/`.
 - Phase 9 `5ef4f4a` passes both workflows and phone multilingual/twenty-surface/density/100–200% checks (33.351 s), but scrolling startup fails at 41 FPS/19.872 ms. Replace per-draw GLES push UBO overwrites with aligned immutable snapshots uploaded once per submission; remove the redundant pre-gallery default clear and record layout/wait/batch/submit/present timings. Retest unchanged thresholds; preserve failed evidence at `/sdcard/Download/lsg-phase9-5ef4f4a/` (old Phase 8 exports there are stale, not a new pass).
@@ -148,6 +151,8 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 
 ## Modules
 - `LSGSlate`: retained game-thread widgets, layout/cache/input/focus, popups, virtual views, commands and animation; shared instanced RHI brushes/clipping, SDF shaping/bidi/fallback, dark style/original icons and density/scale. Android's gallery uses two fenced GLES renderer slots; Vulkan/GLES GPU parity and phone acceptance pass. API: `Engine/Source/Runtime/Slate/README.md`.
+- `LSGGameUI`: portable bounded widget documents, runtime LSlate player, anchors, game DPI/safe zone, typed field/action bindings, translation tables and linear animations. No Editor dependency; see `Engine/Source/Runtime/GameUI/README.md`.
+- `LSGUIDesigner`: standalone palette/hierarchy/canvas/properties editor, local document history/save/open and interactive menu/HUD preview. Future integration controls use phase-labeled Coming Soon states; see `Engine/Source/Editor/UIDesigner/README.md`.
 - `app`: Kotlin Android shell; `app/src/main/cpp/main.cpp` provides the native entry point. Storage, crash and splash details are in [Android shell](Docs/AndroidShell.md).
 - `LSGCore`: core runtime, jobs, I/O, config and console; `Objects` and `Reflection` implement Phase 4.
 - `LSGPlatform`: platform-independent surface metrics and touch gestures; Android adapter/debug drawing in `app/src/main/cpp/AndroidInput.*`.
@@ -160,7 +165,7 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 
 ## Build and verification
 Build only on GitHub Actions. Pushes to any branch trigger both workflows;
-Phase 9 work stays on `feature/phase-9-slate-rendering`; finish with a PR and verify both workflows.
+Phase 34 work stays on `feature/phase-34-ui-designer`; finish with a PR and verify both workflows.
 Commands below describe the runners; do not run them on the phone.
 
 - [Android APK](.github/workflows/android.yml): `gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease` → `lsg-debug-apk`, `lsg-release-apk`, `lsg-input-device-tests-apk` and unit-test XML.
