@@ -40,8 +40,15 @@ bool Number(const FJson& J, float& Out) {
     return true;
 }
 bool Id(const FJson& J, std::uint32_t& Out) {
-    if (!J.is_number_unsigned() || J.get<std::uint64_t>() > 65535) return false;
-    Out = J.get<std::uint32_t>();
+    if (J.is_number_unsigned()) {
+        if (J.get<std::uint64_t>() > 65535) return false;
+        Out = J.get<std::uint32_t>();
+        return true;
+    }
+    if (!J.is_number_integer()) return false;
+    const auto Value = J.get<std::int64_t>();
+    if (Value < 0 || Value > 65535) return false;
+    Out = static_cast<std::uint32_t>(Value);
     return true;
 }
 bool String(const FJson& J, std::string& Out) {
