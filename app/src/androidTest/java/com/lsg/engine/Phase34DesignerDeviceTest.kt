@@ -79,7 +79,7 @@ class Phase34DesignerDeviceTest {
             tapToolbar("open")
             await("Open restores saved layout") { state().optInt("dirty") == 0 }
             assertEquals(saved.getDouble("buttonX"), state().getDouble("buttonX"), 1.0)
-            tapToolbar("preview")
+            tapToolbar("previewTool")
             await("Interactive preview") { state().optInt("interactive") == 1 }
             val preview = state()
             tap(preview.getDouble("buttonX").toFloat(), preview.getDouble("buttonY").toFloat())

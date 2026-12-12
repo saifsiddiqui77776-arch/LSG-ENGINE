@@ -153,7 +153,7 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
             static_cast<double>(Left + (B.X + (P.X + P.W / 2) / std::max(1.0f, Logical.X) * B.W) * Scale),
             static_cast<double>(Top + (B.Y + (P.Y + P.H / 2) / std::max(1.0f, Logical.Y) * B.H) * Scale));
         std::string Result = Buffer; Result.pop_back();
-        for (const auto& Pair : {std::pair{"save", "Save"}, {"open", "Open"}, {"undo", "Undo"}, {"preview", "Preview"}}) {
+        for (const auto& Pair : {std::pair{"save", "Save"}, {"open", "Open"}, {"undo", "Undo"}, {"previewTool", "Preview"}}) {
             const auto Tool = Designer->GetToolBounds(Pair.second);
             char Coordinates[128];
             std::snprintf(Coordinates, sizeof(Coordinates), ",\"%sX\":%.2f,\"%sY\":%.2f", Pair.first,

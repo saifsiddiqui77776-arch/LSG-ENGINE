@@ -19,6 +19,7 @@ Draft PR #18 contains the implementation. Initial exact-commit workflows for
 test compilation because GCC rejects implicit `{}` conversion to explicit FMargin
 under `-Werror`; runtime/editor targets compiled. Use `FMargin{}` and rerun.
 Follow-up review adds palette search, retained property scroll and key insertion/removal.
+Phone diagnostics keep toolbar Preview coordinates separate from the canvas origin.
 Implementation review and workflow execution are in progress. No new CI success,
 device pass, packaged-game pass or Phase 34 acceptance is claimed yet.
 
