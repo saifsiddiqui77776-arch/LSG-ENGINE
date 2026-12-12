@@ -29,14 +29,20 @@ FWidget Scroll(FWidget Content) {
 class SCompactButton final : public SButton {
 public:
     float Width = 54;
+    std::string Icon;
     std::function<bool()> Enabled;
     void Tick(double) override { CheckThread(); if (Enabled) { const bool bValue=Enabled(); if (bValue!=IsEnabled()) SetEnabled(bValue); } }
 protected:
     FVector2 ComputeDesiredSize() override { SButton::ComputeDesiredSize(); return {Width, 26}; }
-    void OnArrange() override { if (Content) { const auto B=Geometry.Bounds.Inset(FMargin(4,2,4,2)); Content->Arrange({B,Geometry.Clip,Geometry.Scale}); } }
+    void OnArrange() override { if (Content) { const auto B=Geometry.Bounds.Inset(FMargin(Icon.empty() ? 4 : 24,2,4,2)); Content->Arrange({B,Geometry.Clip,Geometry.Scale}); } }
+    void OnPaint(FDrawList& Out) const override {
+        SButton::OnPaint(Out);
+        if (!Icon.empty()) Out.push_back({EDrawType::Image,{Geometry.Bounds.X+4,Geometry.Bounds.Y+(Geometry.Bounds.H-16)/2,16,16},Geometry.Clip,
+            FSlateStyleSet::Get().Color(IsEnabled() ? "text" : "dimText"),{},Icon});
+    }
 };
 std::shared_ptr<SButton> Button(std::string Label, std::function<void()> Action) {
-    auto W = std::make_shared<SCompactButton>(); W->Width = std::max(32.0f, static_cast<float>(Label.size()) * 6 + 14);
+    auto W = std::make_shared<SCompactButton>(); W->Width = std::max(32.0f, static_cast<float>(Label.size()) * 7 + 14);
     W->SetText(std::move(Label)); W->SetOnClicked(std::move(Action)); return W;
 }
 FDockNode Well(unsigned Id, std::vector<std::string> Tabs) {
@@ -108,6 +114,26 @@ protected:
 private:
     uint64 Seen=~uint64(0);
     std::vector<FEditorLogLine> Lines;
+};
+class SOutputLogPanel final : public SPanel {
+public:
+    FWidget Filters, Rows, Console;
+    void Initialize(FWidget F,FWidget R,FWidget C) {
+        Filters=std::move(F); Rows=std::move(R); Console=std::move(C);
+        for (const auto& W : {Filters,Rows,Console}) AddSlot(FSlot{.Widget=W});
+    }
+protected:
+    FVector2 ComputeDesiredSize() override { return {400,300}; }
+    void OnArrange() override {
+        const auto B=Geometry.Bounds;
+        const float FilterHeight=B.H>=160 ? 40.0f : 0;
+        const float ConsoleHeight=std::min(B.H,B.H>=120 ? 68.0f : 40.0f);
+        const auto V=FilterHeight>0 ? EVisibility::Visible : EVisibility::Collapsed;
+        if (Filters->GetVisibility()!=V) Filters->SetVisibility(V);
+        ArrangeSlot(FSlot{.Widget=Filters},{B.X,B.Y,B.W,FilterHeight});
+        ArrangeSlot(FSlot{.Widget=Rows},{B.X,B.Y+FilterHeight,B.W,std::max(0.0f,B.H-FilterHeight-ConsoleHeight)});
+        ArrangeSlot(FSlot{.Widget=Console},{B.X,B.Y+B.H-ConsoleHeight,B.W,ConsoleHeight});
+    }
 };
 class SLogScroll final : public SScrollBox {
 protected:
@@ -237,7 +263,8 @@ FEditorShell::FImpl::FImpl() {
     RegisterCommands();
     for (const auto* Id : {"Viewport","Outliner","Details","ModeToolkit","ContentDrawer","OutputLog","UndoHistory","Shortcuts","Preferences","ProjectSettings"}) {
         const std::string Name=Id;
-        check(Tabs->RegisterTab({Name,Name=="OutputLog" ? "Output Log" : Name=="UndoHistory" ? "Undo History" : Name,
+        const std::map<std::string,std::string> Titles{{"Viewport","Untitled"},{"OutputLog","Output Log"},{"UndoHistory","Undo History"},{"ModeToolkit","Mode Toolkit"},{"ContentDrawer","Content Drawer"},{"ProjectSettings","Project Settings"}};
+        check(Tabs->RegisterTab({Name,Titles.contains(Name) ? Titles.at(Name) : Name,
             [this,Name] { return Panel(Name); },Name!="Viewport"}));
     }
     for (auto Preset : {ELayoutPreset::Phone,ELayoutPreset::Tablet}) {
@@ -255,7 +282,7 @@ FEditorShell::FImpl::FImpl() {
         }
         Tabs->SetDefaultLayout("Level",Preset,Layout);
     }
-    check(Tabs->ResetLayout("Level",ELayoutPreset::Tablet)); Workspace->Initialize(Tabs);
+    check(Tabs->ResetLayout("Level",ELayoutPreset::Tablet)); Workspace->Initialize(Tabs); Workspace->SetEmbedded(true);
     BuildFrame(); Application.SetRoot(Root); Application.SetCommands(Commands);
     Notify("Editor ready");
 }
@@ -284,6 +311,8 @@ void FEditorShell::FImpl::RegisterCommands() {
 }
 FWidget FEditorShell::FImpl::CommandButton(const std::string& Name) {
     auto W=Button(Commands->Find(Name)->Label,[this,Name] { Commands->Execute(Name); });
+    const std::map<std::string,std::string> Icons{{"Save","Save"},{"SaveAll","Save"},{"Quick Add","Add"},{"Play","Play"},{"Stop","Stop"},{"Preferences","Settings"}};
+    if (const auto It=Icons.find(Name); It!=Icons.end()) { auto Compact=std::static_pointer_cast<SCompactButton>(W); Compact->Icon=It->second; Compact->Width+=20; }
     // Enabled state is polled without binding mutable pointers into the command vector.
     std::static_pointer_cast<SCompactButton>(W)->Enabled=[this,Name] { const auto* C=Commands->Find(Name); return C && (!C->CanExecute || C->CanExecute()); };
     std::erase_if(Controls[Name],[](const auto& Weak) { return Weak.expired(); });
@@ -350,7 +379,7 @@ FWidget FEditorShell::FImpl::ConsoleRow() {
     return Column;
 }
 FWidget FEditorShell::FImpl::LogPanel() {
-    auto Column=std::make_shared<SVerticalBox>(); auto Row=std::make_shared<SHorizontalBox>();
+    auto Column=std::make_shared<SOutputLogPanel>(); auto Row=std::make_shared<SHorizontalBox>();
     auto Lines=std::make_shared<SLogRows>(); const std::weak_ptr<SLogRows> Weak=Lines;
     auto Search=std::make_shared<SSearchBox>(); Search->OnChanged=[Weak](const auto& S) { if (auto W=Weak.lock()) { W->Search=S; W->Refresh(); } };
     Row->AddSlot(FSlot{.Widget=Search,.Fill=1});
@@ -358,9 +387,9 @@ FWidget FEditorShell::FImpl::LogPanel() {
     Row->AddSlot(FSlot{.Widget=Category});
     auto Level=std::make_shared<SComboBox>(); Level->SetOptions({"All levels","Warnings + Errors","Errors"});
     Level->OnSelectionChanged=[Weak](std::size_t I) { if (auto W=Weak.lock()) { W->Maximum=I==0 ? ELogVerbosity::Verbose : I==1 ? ELogVerbosity::Warning : ELogVerbosity::Error; W->Refresh(); } };
-    Row->AddSlot(FSlot{.Widget=Level}); Column->AddSlot(FSlot{.Widget=Row});
+    Row->AddSlot(FSlot{.Widget=Level});
     auto LogScroll=std::make_shared<SLogScroll>(); LogScroll->SetContent(Lines);
-    Column->AddSlot(FSlot{.Widget=LogScroll,.Fill=1}); Column->AddSlot(FSlot{.Widget=ConsoleRow()}); return Column;
+    Column->Initialize(Row,LogScroll,ConsoleRow()); return Column;
 }
 FWidget FEditorShell::FImpl::SettingsPanel(ESettingScope Scope) {
     auto Column=std::make_shared<SVerticalBox>();

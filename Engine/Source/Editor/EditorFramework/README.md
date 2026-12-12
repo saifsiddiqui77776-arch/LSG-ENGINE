@@ -7,6 +7,9 @@ never include Editor. Host and Android compile the same implementation.
 workspace. `ExtendMenu` and `ExtendToolbar` accept registered command IDs, reject
 duplicates and rebuild the chrome. Entries go in the overflow menu on phones.
 Commands for later world/gameplay tools remain disabled until their owning phase.
+Embedded docking uses the frame's Window menu and Content Drawer control, without
+the standalone docking demo's header/footer. Toolbar glyphs use the original Slate
+icon atlas. The console keeps its input and Run control visible in IME-sized views.
 The central grid is an empty viewport; Outliner has zero actors. Details contains
 one reflected test property to exercise transactions, without introducing actors.
 

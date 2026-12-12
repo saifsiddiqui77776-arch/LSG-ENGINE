@@ -25,6 +25,20 @@ shortcuts, synchronizes the property input after undo/redo, applies settings for
 fields together on Save, and uses aligned unique ownership for snapshot values.
 The original worktree remains intact; this session now uses the Phase 11 worktree.
 
+Intermediate `42ae9b6` passes Host `48977914874` (including 175 sanitizer cases)
+and Android `48977914839`. Review of its actual GPU image against the user's
+numbered editor reference exposed the extra standalone docking header/drawer.
+The editor now embeds the workspace under its own chrome, uses original toolbar
+icons and readable tab titles, and reserves the console row when the IME shrinks
+the viewport. Default Phase 10 standalone chrome is preserved. Final changed-head
+verification and physical-phone acceptance remain required.
+
+`7a21b05` Host `48978330885` passes. Android `48978330906` fails before its
+Robolectric tests can initialize: dependency downloads from `repo1.maven.org`
+return HTTP 429 (confirmed in the uploaded XML). Point Robolectric at Maven
+Central's canonical `repo.maven.apache.org/maven2` endpoint; keep all tests and
+assertions enabled. The same failing checksum URL returns HTTP 200 there.
+
 Host regression cases are manually registered in `EditorFrameworkTests.cpp` and
 included in the existing ASan/LSan job. They exercise composite snapshots, nested
 cancel, deduplication/no-op, dirty state across save, redo branching, retained GC

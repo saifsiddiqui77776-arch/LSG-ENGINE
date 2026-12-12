@@ -9,7 +9,7 @@
 - Phase 9 poora hai, phone ki jaanch bhi pass hai.
 - Galti se shuru hua Phase 34 hata diya hai, apni baari par karenge.
 - Phase 10 aapki pushti par poora maana hai.
-- Phase 11 ka editor ban gaya hai, jaanch abhi baaki hai.
+- Phase 11 ki pehli jaanch pass hai, aakhri aur phone ki jaanch baaki hai.
 
 ## ✅ HO GAYA
 

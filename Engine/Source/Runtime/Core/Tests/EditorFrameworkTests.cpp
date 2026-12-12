@@ -227,3 +227,21 @@ TEST(EditorFrameworkTests, RestartedPropertyInputAndUndoStaySynchronizedWithTheD
     ASSERT_TRUE(Shell.SetTestValue(56)); Shell.Frame({960,540},.016,Draw); EXPECT_EQ(Shell.GetApplication().GetFocus()->GetEditableText(),"56");
     ASSERT_TRUE(Shell.GetTransactions().Undo()); Shell.Frame({960,540},.016,Draw); EXPECT_EQ(Shell.GetApplication().GetFocus()->GetEditableText(),"23");
 }
+TEST(EditorFrameworkTests, EmbeddedEditorHasOneDrawerAndNoDockingDemoHeader) {
+    FEditorShell Shell; FDrawList Draw; Shell.Frame({960,540},10,Draw);
+    EXPECT_EQ(Shell.GetWorkspace()->GetWindowMenuBounds().W,0);
+    EXPECT_EQ(Shell.GetWorkspace()->GetTabBounds("ContentDrawer").W,0);
+    EXPECT_GT(Shell.GetControlBounds("ContentDrawer").W,0);
+    for (const auto& E : Draw) EXPECT_EQ(E.Text.find("Docking layout"),std::string::npos);
+    Shell.GetWorkspace()->ShowPanel("ModeToolkit"); Shell.Frame({960,540},.016,Draw);
+    const auto Open=Shell.GetWorkspace()->GetContentBounds("ModeToolkit"); EXPECT_GT(Open.W,0);
+    Shell.GetWorkspace()->ShowPanel("ModeToolkit"); Shell.Frame({960,540},.016,Draw);
+    EXPECT_EQ(Open,Shell.GetWorkspace()->GetContentBounds("ModeToolkit"));
+}
+TEST(EditorFrameworkTests, ConsoleInputAndRunStayVisibleInAnImeSizedEditorViewport) {
+    FEditorShell Shell; FDrawList Draw; Shell.GetTabs()->OpenTab("OutputLog");
+    Shell.Frame({800,180},.016,Draw); Shell.Frame({800,180},.016,Draw);
+    for (const auto* Id : {"Console","Run"}) {
+        const auto B=Shell.GetControlBounds(Id); EXPECT_GT(B.W,0); EXPECT_GT(B.H,0); EXPECT_GE(B.Y,0); EXPECT_LE(B.Y+B.H,180);
+    }
+}
