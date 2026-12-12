@@ -355,12 +355,12 @@ bool FWidgetBlueprint::Save(const std::string& Path, std::string& Error) const {
 }
 bool FWidgetBlueprint::Load(const std::string& Path, FWidgetBlueprint& Out, std::string& Error) {
     const auto Size = FPlatformFile::FileSize(LString(Path.c_str()));
-    if (Size < 0 || Size > static_cast<int64>(MaxBytes)) {
+    if (Size <= 0 || Size > static_cast<int64>(MaxBytes)) {
         Error = "UI document is missing or exceeds 2 MiB";
         return false;
     }
     TArray<uint8> Bytes;
-    if (!FPlatformFile::ReadFile(LString(Path.c_str()), Bytes)) {
+    if (!FPlatformFile::ReadFile(LString(Path.c_str()), Bytes) || Bytes.IsEmpty()) {
         Error = "Cannot read UI document";
         return false;
     }

@@ -338,6 +338,7 @@ bool FUIDesigner::SetDocument(const FWidgetBlueprint& Value) {
     if (!Commit(Value, true)) return false;
     for (const auto& N : Document.Nodes)
         if (!N.Parent) Selected = N.Id;
+    bPanelsDirty = true;
     SetInteractive(false);
     Status = "Opened " + Document.Name;
     return true;
@@ -549,6 +550,25 @@ void FUIDesigner::BuildPanels() {
     Palette->OnSelectionChanged = [this](std::uint64_t Id) {
         if (Id >= 1 && Id <= 14) AddWidget(static_cast<EWidgetKind>(Id - 1));
     };
+    auto Search = std::make_shared<SSearchBox>();
+    std::weak_ptr<SListView> WeakPalette = Palette;
+    Search->OnChanged = [WeakPalette](const std::string& Query) {
+        if (auto List = WeakPalette.lock()) {
+            auto Lower = [](std::string S) {
+                for (auto& C : S)
+                    if (C >= 'A' && C <= 'Z') C = static_cast<char>(C + ('a' - 'A'));
+                return S;
+            };
+            std::vector<FListItem> Filtered;
+            for (unsigned I = 0; I < 14; ++I) {
+                const std::string Name = WidgetKindName(static_cast<EWidgetKind>(I));
+                if (Lower(Name).find(Lower(Query)) != std::string::npos)
+                    Filtered.push_back({I + 1, Name, 0, false, false});
+            }
+            List->SetItems(std::move(Filtered));
+        }
+    };
+    Add(Widgets, Search);
     auto PaletteBox = std::make_shared<SBox>();
     PaletteBox->SetSize({-1, 160});
     PaletteBox->SetContent(Palette);
@@ -574,7 +594,10 @@ void FUIDesigner::BuildPanels() {
     Add(Widgets, TreeBox);
     Add(Widgets, Button("Duplicate selected", [this] { DuplicateSelected(); }));
     Add(Widgets, Button("Delete selected", [this] { DeleteSelected(); }));
-    Left->SetContent(Scroll(Widgets));
+    if (auto Existing = Left->GetContent())
+        std::static_pointer_cast<SScrollBox>(Existing)->SetContent(Widgets);
+    else
+        Left->SetContent(Scroll(Widgets));
     auto Details = std::make_shared<SVerticalBox>();
     Add(Details, Label("WIDGET PROPERTIES"));
     const auto* Node = Document.Find(Selected);
@@ -623,6 +646,28 @@ void FUIDesigner::BuildPanels() {
         };
         Add(Details, Label("Anchor preset"));
         Add(Details, Anchors);
+        const auto AnchorField = [&](const char* Name, float V, int Index) {
+            NumberField(
+                Details, Name, V, 0, 1,
+                [Edit, Index](float Value) {
+                    Edit([&](auto& N) {
+                        auto& L = N.Layout;
+                        if (Index == 0) L.AnchorMin.X = Value;
+                        if (Index == 1) L.AnchorMin.Y = Value;
+                        if (Index == 2) L.AnchorMax.X = Value;
+                        if (Index == 3) L.AnchorMax.Y = Value;
+                        if (Index == 4) L.Alignment.X = Value;
+                        if (Index == 5) L.Alignment.Y = Value;
+                    });
+                },
+                .05f);
+        };
+        AnchorField("Anchor minimum X", Node->Layout.AnchorMin.X, 0);
+        AnchorField("Anchor minimum Y", Node->Layout.AnchorMin.Y, 1);
+        AnchorField("Anchor maximum X", Node->Layout.AnchorMax.X, 2);
+        AnchorField("Anchor maximum Y", Node->Layout.AnchorMax.Y, 3);
+        AnchorField("Alignment X", Node->Layout.Alignment.X, 4);
+        AnchorField("Alignment Y", Node->Layout.Alignment.Y, 5);
         const auto Offset = [&](const char* Name, float V, int Index, float Min) {
             NumberField(Details, Name, V, Min, 16384, [Edit, Index](float Value) {
                 Edit([&](auto& N) {
@@ -756,6 +801,19 @@ void FUIDesigner::BuildPanels() {
             Commit(std::move(New), true);
         };
         Add(Details, Property);
+        Add(Details, Button("Add key at end", [this] {
+                auto New = Document;
+                auto& Keys = New.Animations[AnimationIndex].Keys;
+                if (Keys.size() < 256 && Keys.back().Time < 600)
+                    Keys.push_back({std::min(600.0f, Keys.back().Time + 1), Keys.back().Value});
+                Commit(std::move(New), true);
+            }));
+        Add(Details, Button("Remove last key", [this] {
+                auto New = Document;
+                auto& Keys = New.Animations[AnimationIndex].Keys;
+                if (Keys.size() > 1) Keys.pop_back();
+                Commit(std::move(New), true);
+            }));
         auto Loop = std::make_shared<SCheckBox>();
         Loop->SetText(std::string("Loop animation"));
         Loop->SetChecked(A.bLoop);
@@ -806,7 +864,10 @@ void FUIDesigner::BuildPanels() {
                 Commit(std::move(New), true);
             }));
     }
-    Right->SetContent(Scroll(Details));
+    if (auto Existing = Right->GetContent())
+        std::static_pointer_cast<SScrollBox>(Existing)->SetContent(Details);
+    else
+        Right->SetContent(Scroll(Details));
     bPanelsDirty = false;
 }
 void FUIDesigner::Frame(FVector2 Size, double Delta, FDrawList& Out) {
@@ -822,7 +883,7 @@ void FUIDesigner::Frame(FVector2 Size, double Delta, FDrawList& Out) {
     Surface->bInteractive = bInteractive;
     Surface->bGraph = bGraph;
     Surface->Invalidate();
-    StatusLabel->SetText(Status);
+    StatusLabel->SetText((bDirty ? "* " : "") + Status);
     Application.Frame(Size, Delta, Out);
 }
 }  // namespace LSG::UIDesigner

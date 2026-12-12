@@ -278,6 +278,65 @@ TEST(GameUIAnimation, InterpolationLoopSeekPauseAndStopRestoreBinding) {
     Player.Frame({1280, 720}, {}, 0, Draw);
     EXPECT_FLOAT_EQ(std::static_pointer_cast<SProgressBar>(Player.GetWidget(2))->GetValue(), .6f);
 }
+TEST(GameUILayout, NestedLinearGridAndScrollSlotsUseTheDocumentHierarchy) {
+    auto D = FWidgetBlueprint::MainMenu();
+    D.Nodes.resize(1);
+    FWidgetNode Panel;
+    Panel.Id = 2;
+    Panel.Parent = 1;
+    Panel.Name = "Panel";
+    Panel.Kind = EWidgetKind::VerticalBox;
+    Panel.Layout.Offsets = {20, 30, 300, 200};
+    D.Nodes.push_back(Panel);
+    for (unsigned I = 0; I < 2; ++I) {
+        FWidgetNode N;
+        N.Id = I + 3;
+        N.Parent = 2;
+        N.Name = std::to_string(I);
+        N.Layout.Offsets = {0, 0, 100, 60};
+        N.Layout.Column = static_cast<int>(I);
+        D.Nodes.push_back(N);
+    }
+    FGameUI Player;
+    std::string Error;
+    FDrawList Draw;
+    ASSERT_TRUE(Player.SetBlueprint(D, Error));
+    Player.Frame({1280, 720}, {}, 0, Draw);
+    EXPECT_EQ(Player.GetWidget(3)->GetGeometry().Bounds, (FRect{20, 30, 300, 60}));
+    EXPECT_EQ(Player.GetWidget(4)->GetGeometry().Bounds, (FRect{20, 90, 300, 60}));
+    D.Nodes[1].Kind = EWidgetKind::Grid;
+    ASSERT_TRUE(Player.SetBlueprint(D, Error));
+    Player.Frame({1280, 720}, {}, 0, Draw);
+    EXPECT_EQ(Player.GetWidget(4)->GetGeometry().Bounds, (FRect{170, 30, 150, 200}));
+    D.Nodes[1].Kind = EWidgetKind::ScrollBox;
+    D.Nodes.resize(3);
+    D.Nodes[2].Layout.Offsets.H = 1000;
+    ASSERT_TRUE(Player.SetBlueprint(D, Error));
+    Player.Frame({1280, 720}, {}, 0, Draw);
+    const auto Scroll = std::static_pointer_cast<SScrollBox>(Player.GetWidget(2));
+    Scroll->SetScrollOffset(400);
+    Player.Frame({1280, 720}, {}, 0, Draw);
+    EXPECT_EQ(Player.GetWidget(3)->GetGeometry().Bounds.Y, -370);
+    EXPECT_EQ(Player.GetWidget(3)->GetGeometry().Clip, (FRect{20, 30, 300, 200}));
+}
+TEST(GameUIAnimation, PositionAnimationMovesActualGeometryAndStopRestoresAnchorOffset) {
+    auto D = FWidgetBlueprint::MainMenu();
+    D.Animations.push_back({"Move", 3, EAnimatedProperty::X, false, {{0, 0}, {1, 200}}});
+    FGameUI Player;
+    std::string Error;
+    FDrawList Draw;
+    ASSERT_TRUE(Player.SetBlueprint(D, Error));
+    Player.Frame({1280, 720}, {}, 0, Draw);
+    const auto Original = Player.GetWidget(3)->GetGeometry().Bounds;
+    ASSERT_TRUE(Player.PlayAnimation("Move"));
+    Player.PauseAnimation();
+    Player.SeekAnimation(.5f);
+    Player.Frame({1280, 720}, {}, 0, Draw);
+    EXPECT_FLOAT_EQ(Player.GetWidget(3)->GetGeometry().Bounds.X, Original.X + 100);
+    Player.StopAnimation();
+    Player.Frame({1280, 720}, {}, 0, Draw);
+    EXPECT_EQ(Player.GetWidget(3)->GetGeometry().Bounds, Original);
+}
 TEST(UIDesignerEditing, AddDuplicateDeleteAndUndoRedoAreDocumentTransactions) {
     FUIDesigner Editor;
     const auto Initial = Editor.GetDocument().ToJson();

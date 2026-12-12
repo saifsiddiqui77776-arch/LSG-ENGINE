@@ -14,6 +14,9 @@ PIE/packaged-game completion gate is deferred to Phases 23/36, not declared pass
 
 ## Verification record
 
+Draft PR #18 contains the implementation. Initial exact-commit workflows for
+`c3a0127` are Host `48908749507` and Android `48908749496`; both are running.
+Follow-up review adds palette search, retained property scroll and key insertion/removal.
 Implementation review and workflow execution are in progress. No new CI success,
 device pass, packaged-game pass or Phase 34 acceptance is claimed yet.
 

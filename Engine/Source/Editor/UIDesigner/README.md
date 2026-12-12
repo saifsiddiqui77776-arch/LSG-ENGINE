@@ -5,7 +5,7 @@ LSlate theme, renderer and IME bridge. It runs on the game thread. Android opens
 by default; explicit `lsg.renderer=designer` selects it, and the debug shell retains
 the cube, gallery, shader and input screens.
 
-Use the searchable-in-future, scrollable palette to add any of the fourteen widget
+Use the searchable, scrollable palette to add any of the fourteen widget
 types to the selected container. Select hierarchy rows or tap the canvas. Canvas
 children can be dragged and resized from their lower-right corner. Properties
 include name/text, parent, anchor preset, offsets, font/value, visibility/enabled,
