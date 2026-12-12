@@ -1,9 +1,11 @@
 # LSG ENGINE — Project state
 
-**Current checkpoint: Phase 11 requested on 2026-12-12 and implemented on
-`feature/phase-11-editor`; implementation `e606c87` passes Host/Android CI.
-Phone acceptance on `161fea1` exposed clipped Details actions at phone height;
-adaptive Details layout and a real-input regression require fresh CI/retest.
+**Current checkpoint: Phase 11 implementation and core acceptance complete on
+2026-12-12, `feature/phase-11-editor`, implementation `9ae73e3`.
+Exact Host/Android CI and matching physical-phone acceptance pass, including the
+short-height Details fix, property undo/redo, console, restart and twenty cycles.
+PR #21 remains unmerged. Phase 12 is next and unstarted. Broader manual phone and
+unavailable hardware checks are recorded separately; no extra passes are implied.
 Phase 10 is accepted by the user; PR #20 is now merged into main.
 Phase 9 remains accepted. Phase 10 adds a retained docking workspace, versioned
 layout persistence and Android demo. Exact implementation Host/Android CI passes;
@@ -24,6 +26,7 @@ Build only on GitHub Actions.
 The latest checkpoint below is current. Earlier entries are historical;
 their pending/stop/merge instructions are superseded by later checkpoints.
 
+- Phase 11 acceptance (2026-12-12), implementation `9ae73e326e4ade8a413053d9f74c6e34348c6079`: Host `48982445908` and Android `48982445934` succeed. Verified 1,051 host passes/one ASTC capability skip, two stress/three overlay, 179 ASan/LSan including 24 editor cases and 37 Android unit passes. Matching installed APK hashes verified. RMX3785 / Android 15 `Phase11EditorDeviceTest` passes in 33.892 s: actual edit/undo/redo, save, native workspace generation 1→2 restore, console `help` plus output/history, twenty fresh-frame lifecycle cycles, zero RHI errors and 288 native menu text pixels. Original eight editor files restored and verified. See `Docs/Phase11Validation.md`, `Docs/Evidence/Phase11-9ae73e3.txt` and `Docs/Evidence/Phase11EditorPhone.png`. Core Phase 11 done-when checks pass; wider manual phone matrix and unavailable tablet/peripherals remain follow-ups. PR #21 unmerged; Phase 12 unstarted. Documentation closure requires both pushed-head workflows before final status.
 - Phase 11 phone `161fea1` (2026-12-12): both workflows pass and installed hashes match CI; instrumentation fails `Increment is arranged` before editing because the Details heading/value consume the short phone panel and clip its action row. Preserve failure evidence at `/data/user/0/ai.antigem/files/usr/tmp/opencode/phase11-161fea1-phone/`. Reserve a visible value row/action row, collapse the optional heading on short panels and add a 760×245 actual-input regression. User authorized Shizuku phone testing in this chat; permission persists for final matching APK retest. Original editor files are confirmed restored. No completion claim or merge.
 - Phase 11 continuation (2026-12-12): `e606c8720f543bab0c209c01ea967ecac1cee0f4` passes Host `48979036433` and Android `48979036414`. Verified 1,050 host passes/one ASTC capability skip, two stress/three overlay and 178 sanitizer passes including 23 editor cases; editor Vulkan/GLES mean channel difference 0.000630787/255, zero bad channels. Final phone-test follow-up checks native menu pixels and console output, saves the initial frame and per-cycle evidence, and retains diagnostics on failure while restoring user files. Recheck both workflows for the changed commit, then obtain current-chat user authorization for Shizuku/ADB/root phone acceptance. PR #21 remains draft/unmerged; Phase 12 unstarted.
 - Phase 11 `7a21b05`: Host `48978330885` passes; Android `48978330906` fails fetching Robolectric SDK artifacts from repo1 (HTTP 429 in XML). Use Maven Central's canonical endpoint, with all assertions retained. Embedded editor/IME visual fixes and this dependency correction need fresh exact-head Host/Android CI before phone acceptance. PR #21 remains draft/unmerged.
@@ -161,6 +164,7 @@ the phone. Core startup log observation passed on 2026-12-10. Fixed signing secr
 are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md).
 
 ## Completed milestones
+- 11: editor shell/framework, extensible chrome, shortcuts, reflected transactions/history, log/console, settings/recovery, modes/toolkit base; exact implementation CI and core phone acceptance pass. See `Docs/Phase11Validation.md` for scope and follow-ups.
 - 10: docking, tabs, floating windows and saved layouts; exact implementation CI and core phone acceptance pass. User accepts the phase as complete with documented swipe/manual-matrix follow-ups. See `Docs/Phase10Validation.md`.
 - 9: instanced mobile-compatible Vulkan/GLES UI, brushes/clipping, SDF shaping/bidi/fallback, dark theme/original icons and density/scale; exact CI plus physical-phone visual/lifecycle/60 FPS acceptance complete. See `Docs/Phase9Validation.md`.
 - 1: repository, tooling and docs, including the risk register and optional clang-tidy config.

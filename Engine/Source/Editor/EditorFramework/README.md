@@ -68,4 +68,8 @@ Android: select EDITOR after DOCKING, or launch with `lsg.renderer=editor`.
 Storage uses app-private files: `EditorShellLayout.json`, `EditorDocument.lasset`,
 `EditorPreferences.ini`, `ProjectSettings.ini`, `Shortcuts.ini`, `Console.ini`,
 `Autosave.lasset`, and `Recovery.pending`. Build and run tests only in GitHub Actions.
-See `Docs/Phase11Validation.md` for current evidence and device steps.
+Phase 11 core acceptance passes on RMX3785 / Android 15 using matching green CI
+APKs: property edit/undo/redo, saved-document restart, console execution/output and
+twenty fresh-frame lifecycle cycles with zero RHI errors. Short Details panels
+reserve their value/action rows and hide the optional heading. See
+`Docs/Phase11Validation.md` for exact evidence, device steps and wider manual limits.

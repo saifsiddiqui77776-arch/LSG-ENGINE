@@ -1,9 +1,60 @@
 # Phase 11 validation
 
-Implementation is on `feature/phase-11-editor`. Baseline `e606c87` passes CI;
-the final phone-test changes need fresh CI and physical-phone acceptance remains
-pending. This document does not claim completion. Phase 12 remains unstarted.
+Phase 11 implementation and core done-when acceptance are complete for
+`9ae73e326e4ade8a413053d9f74c6e34348c6079` on `feature/phase-11-editor`.
+Matching Host/Android CI and physical-phone acceptance pass. Phase 12 remains
+unstarted and PR #21 remains unmerged. Earlier pending notes below are historical.
 PR #20 was merged externally before this branch; Phase 11 is based on current main.
+
+## Final verification (2026-12-12)
+
+[Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48982445908)
+and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48982445934)
+succeed for the exact implementation above. Downloaded logs/XML confirm 1,051 main
+host passes and one Lavapipe ASTC capability skip, two stress/three overlay passes,
+179 ASan/LSan passes including 24 editor cases and 37 Android unit passes with
+zero failures/errors/skips. The short-height Details regression routes real taps
+through edit, undo and redo at 760×245. Editor Vulkan/GLES comparison has mean channel
+difference 0.000630787/255, with zero channels above the 16/255 threshold.
+
+The downloaded ZIP SHA-256 values match GitHub artifact metadata. Installed debug
+and test APK SHA-256 values independently match the extracted artifacts:
+
+| Artifact | ZIP SHA-256 | Extracted and installed APK SHA-256 |
+| --- | --- | --- |
+| Debug | `db5534c78d1134c3ba83bdd7e94992c0bc24b8fb3a96974dbdf78b5b0e20ed42` | `8afa489d0d1b85fe58ccfaf8bc9cf296c651d3abe7d963feea6a31a577c9390f` |
+| Device test | `e7cf38f6dbe8452aa84f241f93fc0cb51021e20229dff6c430757a34dfdc2232` | `55d19302691ac6b5bebc8dfe9cce02dc4cce2300917e51119432b3b1ddafd0bb` |
+
+User-authorized Shizuku testing on RMX3785 / Android 15 passes
+`Phase11EditorDeviceTest.propertyUndoConsoleSaveRestartAndLifecycle`: **OK (1 test)**,
+33.892 seconds. Actual touch events change TestValue 10→11, Undo returns 10/clean,
+Redo returns 11/dirty, Save persists it, and recreation changes native workspace
+generation 1→2 before reading value 11. The Android text bridge enters `help` into
+the native console; persisted history contains it and two Cmd lines confirm echo
+plus command output. Twenty pause/resume cycles each present fresh frames, retain
+value 11 and report zero RHI errors. Actual native menu has 288 bright text pixels.
+The eight editor storage files are restored to their original absent state and
+independently checked after the scenario.
+
+![Phase 11 empty editor on the phone](Evidence/Phase11EditorPhone.png)
+
+The initial landscape compositor image was reviewed against the numbered reference:
+eight menus/project name, toolbar/mode selector, level tab, empty grid viewport,
+Outliner/Details and bottom status are present. Debug Android scene-switch buttons
+remain above the native frame. The final instrumentation screenshot is rotated and
+includes a white IME region; its whole-screen bright count is not treated as native
+text evidence. The native-menu pixel assertion and initial landscape frame provide
+the scoped rendering evidence. Raw screenshots/reports remain at
+`/data/user/0/ai.antigem/files/usr/tmp/opencode/phase11-9ae73e3-phone/`.
+Hashes and lifecycle snapshots are preserved in `Evidence/Phase11-9ae73e3.txt`.
+
+Host tests cover settings/rebinding, log filtering/colors, recovery/corrupt load,
+modal isolation, modes/extensions and compact layouts. The wider manual phone matrix
+listed below is not claimed as executed, nor is physical tablet/peripheral testing.
+These remain follow-ups beyond the passing core done-when checks. Phase 10's known
+right-edge swipe issue is unchanged.
+
+## Implementation history
 
 Phone attempt `161fea1` on RMX3785 / Android 15 fails before editing: the
 `Increment` control has zero visible bounds. The compositor shows the editor,
@@ -12,7 +63,8 @@ Installed hashes match CI; original editor files were restored and verified.
 Failure report/image: `/data/user/0/ai.antigem/files/usr/tmp/opencode/phase11-161fea1-phone/`.
 The fix reserves visible value/action rows and hides the optional heading when
 height is short. A 760×245 actual edit/undo/redo regression protects this case.
-Fresh matching CI and phone retest remain required; this attempt is not a pass.
+The final verification above supersedes this failed attempt; the original failure
+is retained and is not counted as a pass.
 
 Baseline implementation `e606c8720f543bab0c209c01ea967ecac1cee0f4` succeeds in
 [Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48979036433)
