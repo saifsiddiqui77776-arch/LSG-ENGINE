@@ -16,7 +16,8 @@ class SWidget;
 using FWidget = std::shared_ptr<SWidget>;
 enum class EVisibility { Visible, Hidden, Collapsed, HitTestInvisible };
 enum class EEventType { PointerDown, PointerMove, PointerUp, PointerCancel, Wheel, KeyDown, KeyUp, Text, DragEnter, DragOver, DragLeave, Drop };
-enum class EKey { None, Tab, Enter, Space, Escape, Left, Right, Up, Down, Home, End, Backspace, Delete };
+enum class EKey { None, Tab, Enter, Space, Escape, Left, Right, Up, Down, Home, End, Backspace, Delete,
+                  A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z, F1, F2, F5, F9 };
 struct FDragDropOperation {
     std::string Type;
     std::string Payload;

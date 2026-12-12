@@ -431,6 +431,9 @@ extern "C" void android_main(android_app* app) {
         const auto DockingMethod = Env->GetMethodID(ActivityClass, "useDockingWorkspace", "()Z");
         if (engine.gallery && DockingMethod && Env->CallBooleanMethod(app->activity->javaGameActivity, DockingMethod) == JNI_TRUE)
             engine.gallery->EnableDocking(app->activity->internalDataPath ? app->activity->internalDataPath : "");
+        const auto EditorMethod = Env->GetMethodID(ActivityClass, "useEditorShell", "()Z");
+        if (engine.gallery && EditorMethod && Env->CallBooleanMethod(app->activity->javaGameActivity, EditorMethod) == JNI_TRUE)
+            engine.gallery->EnableEditor(app->activity->internalDataPath ? app->activity->internalDataPath : "");
         const jmethodID CubeMethod = Env->GetMethodID(ActivityClass, "useGlesCube", "()Z");
         if (CubeMethod != nullptr)
             engine.bForceGlesCube = Env->CallBooleanMethod(app->activity->javaGameActivity, CubeMethod) == JNI_TRUE;

@@ -90,6 +90,10 @@ public:
     FRect GetContentBounds(const std::string& Id) const;
     FRect GetWindowMenuBounds() const { return WindowButton; }
     void TogglePanel(const std::string& Id);
+    /** Opens a side/drawer panel without toggling an already open one closed. */
+    void ShowPanel(const std::string& Id);
+    /** Embedded editor chrome supplies its own Window menu and Content Drawer button. */
+    void SetEmbedded(bool bValue) { CheckThread(); bEmbedded=bValue; bWindowMenu=false; Invalidate(); }
 protected:
     FVector2 ComputeDesiredSize() override { return {640, 360}; }
     void OnArrange() override { ArrangeWorkspace(); }
@@ -118,6 +122,7 @@ private:
     FVector2 DragStart{}, LastPointer{};
     FRect WindowButton{}, MenuBounds{}, ModalBounds{}, DragBounds{}, SplitBounds{};
     bool bWindowMenu = false, bDragging = false;
+    bool bEmbedded = false;
     float MenuOffset = 0, MenuStartOffset = 0;
     int MenuPressedRow = -1;
     bool bMenuPointer = false;

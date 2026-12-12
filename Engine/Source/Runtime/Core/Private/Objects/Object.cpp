@@ -101,6 +101,12 @@ bool FObjectRegistry::DestroyObject(const LString& Path) {
     if (It == Objects.end()) {
         return false;
     }
+    for (const auto& [Object, Count] : RetainedObjects) {
+        (void)Count;
+        for (const LObject* Ancestor = Object; Ancestor; Ancestor = Ancestor->GetOuter()) {
+            if (Ancestor == It->second.get()) return false;
+        }
+    }
     CancelCollectionLocked();
     for (auto Child = Objects.begin(); Child != Objects.end();) {
         if (Child->first.compare(0, Prefix.size(), Prefix) == 0) {
@@ -121,6 +127,7 @@ std::size_t FObjectRegistry::Num() const {
 void FObjectRegistry::Clear() {
     std::lock_guard<std::mutex> Lock(Mutex);
     CancelCollectionLocked();
+    RetainedObjects.clear();
     // Map destruction order is unspecified; erase explicitly to keep outers alive for their children.
     while (!Objects.empty()) {
         Objects.erase(Objects.begin());
@@ -137,6 +144,23 @@ void FObjectRegistry::CancelCollectionLocked() {
 void FObjectRegistry::CancelGarbageCollection() {
     std::lock_guard<std::mutex> Lock(Mutex);
     CancelCollectionLocked();
+}
+
+bool FObjectRegistry::RetainObject(LObject& Object) {
+    std::lock_guard<std::mutex> Lock(Mutex);
+    const auto It = Objects.find(*Object.GetPathName());
+    if (It == Objects.end() || It->second.get() != &Object || Object.HasAnyFlags(EObjectFlags::PendingKill)) return false;
+    CancelCollectionLocked();
+    ++RetainedObjects[&Object];
+    return true;
+}
+
+void FObjectRegistry::ReleaseObject(LObject& Object) {
+    std::lock_guard<std::mutex> Lock(Mutex);
+    const auto It = RetainedObjects.find(&Object);
+    if (It == RetainedObjects.end()) return;
+    CancelCollectionLocked();
+    if (--It->second == 0) RetainedObjects.erase(It);
 }
 
 bool FObjectRegistry::CollectGarbageStep(std::size_t ObjectBudget) {
@@ -157,7 +181,7 @@ bool FObjectRegistry::CollectGarbageStep(std::size_t ObjectBudget) {
     while (ObjectBudget > 0) {
         if (CollectionPhase == ECollectionPhase::Roots) {
             LObject* Object = Cursor->second.get();
-            if (Object->HasAnyFlags(EObjectFlags::Rooted)) {
+            if (Object->HasAnyFlags(EObjectFlags::Rooted) || RetainedObjects.contains(Object)) {
                 MarkStack.push_back(Object);
             } else {
                 Unmarked.insert(Object);

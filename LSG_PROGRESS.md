@@ -6,10 +6,8 @@
 
 ## ABHI KAHAN HO
 
-- Phase 9 poora hai, phone ki jaanch bhi pass hai.
-- Galti se shuru hua Phase 34 hata diya hai, apni baari par karenge.
-- Phase 10 mein tabs aur windows ka kaam chal raha hai.
-- Naye layout ki build aur phone par jaanch baaki hai.
+- Phase 11 poora hai, phone ki zaroori jaanch bhi pass hai.
+- Agla kaam Phase 12 hai, abhi shuru nahi hua.
 
 ## ✅ HO GAYA
 
@@ -21,12 +19,15 @@
 - Phase 7 — Shader aur naye effects ki poori jaanch ✅
 - Phase 8 — UI ki buniyad, gallery aur phone ki jaanch ✅
 - Phase 9 — UI ka look, text aur phone ki poori jaanch ✅
+- Phase 10 — Tabs, windows aur layout yaad rakhna ✅
+- Phase 11 — Editor ka main frame aur badlav wapas laana ✅
 
 ## 🟡 KAAM BAAKI
 
+- Editor — Bachi hui phone jaanch baad mein karni hai.
 - Speed — memory aur async file read dheeme hain, baad me theek karna.
 - Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
-- Phase 10 — Tabs, windows aur layout yaad rakhne ki jaanch.
+- Phone — Daaye kinare ka swipe theek karna aur bachi hui jaanch.
 
 ## 🔜 RELEASE SE PEHLE
 
@@ -34,7 +35,6 @@
 
 ## ⬜ ABHI SHURU NAHI HUA
 
-- Phase 11 — Editor ka main frame
 - Phase 12 — Duniya aur uske objects
 - Phase 13 — Assets sambhalna
 - Phase 14 — Content Browser

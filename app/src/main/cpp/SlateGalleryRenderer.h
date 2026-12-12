@@ -2,6 +2,7 @@
 
 #include "Gallery.h"
 #include "Docking.h"
+#include "EditorShell.h"
 #include "AndroidInput.h"
 #include "SlateRenderer.h"
 
@@ -17,12 +18,14 @@ public:
     void OnDevice(const FDeviceEvent& Event);
     void Cancel() { Application().CancelInput(); }
     void EnableDocking(const std::string& Directory);
+    void EnableEditor(const std::string& Directory);
     void Release();
 private:
     LSG::Slate::FSlateText Text;
     LSG::Slate::FWidgetGallery Gallery;
     std::unique_ptr<LSG::Slate::FDockingDemo> Docking;
-    LSG::Slate::FSlateApplication& Application() { return Docking ? Docking->GetApplication() : Gallery.GetApplication(); }
+    std::unique_ptr<LSG::Editor::FEditorShell> Editor;
+    LSG::Slate::FSlateApplication& Application() { return Editor ? Editor->GetApplication() : Docking ? Docking->GetApplication() : Gallery.GetApplication(); }
     LSG::Slate::FDrawList DrawList;
     TUniquePtr<IRHIDevice> Device;
     TUniquePtr<IRHITexture> Target;

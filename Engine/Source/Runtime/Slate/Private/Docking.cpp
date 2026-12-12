@@ -83,9 +83,14 @@ void SDockingWorkspace::ArrangeWorkspace() {
     if (!Manager) return;
     PollModel(); Chrome.clear(); Areas.clear(); TabBounds.clear(); ContentBounds.clear();
     const auto B = Geometry.Bounds; const auto& Layout = Manager->GetLayout();
-    WindowButton = {B.X, B.Y, std::min(84.0f, B.W), std::min(Bar, B.H)};
-    const float Top = std::min(Bar, B.H);
-    FRect Work{B.X + std::min(Rail, B.W / 2), B.Y + Top, std::max(0.0f, B.W - 2 * Rail), std::max(0.0f, B.H - Top - Bar)};
+    WindowButton = bEmbedded ? FRect{} : FRect{B.X, B.Y, std::min(84.0f, B.W), std::min(Bar, B.H)};
+    const float Top = bEmbedded ? 0 : std::min(Bar, B.H);
+    float LeftRail=bEmbedded ? 0 : Rail, RightRail=bEmbedded ? 0 : Rail;
+    if (bEmbedded) for (const auto& [Id,Tab] : Layout.Tabs) {
+        (void)Id; if (Tab.Placement==ETabPlacement::LeftSide) LeftRail=Rail;
+        if (Tab.Placement==ETabPlacement::RightSide) RightRail=Rail;
+    }
+    FRect Work{B.X + std::min(LeftRail, B.W / 2), B.Y + Top, std::max(0.0f, B.W - LeftRail - RightRail), std::max(0.0f, B.H - Top - (bEmbedded ? 0 : Bar))};
     ArrangeNode(Layout.Root, Work);
     float LeftY = Work.Y, RightY = Work.Y, DrawerX = B.X + Rail;
     for (const auto& [Id, Tab] : Layout.Tabs) {
@@ -94,7 +99,7 @@ void SDockingWorkspace::ArrangeWorkspace() {
             auto& Y = bLeft ? LeftY : RightY;
             FRect Button{bLeft ? B.X : B.X + B.W - Rail, Y, Rail, 64}; Y += 66;
             Chrome.push_back({Button, Id, Manager->GetDefinitions().at(Id).Title, 0, SideButton}); TabBounds[Id] = Button;
-        } else if (Tab.Placement == ETabPlacement::Drawer) {
+        } else if (Tab.Placement == ETabPlacement::Drawer && !bEmbedded) {
             FRect Button{DrawerX, B.Y + B.H - Bar, std::min(140.0f, std::max(0.0f, B.X + B.W - DrawerX)), Bar}; DrawerX += Button.W + 2;
             Chrome.push_back({Button, Id, Manager->GetDefinitions().at(Id).Title, 0, DrawerButton}); TabBounds[Id] = Button;
         }
@@ -140,8 +145,10 @@ void SDockingWorkspace::PaintWorkspace(FDrawList& Out) const {
 }
 void SDockingWorkspace::PaintLayer(FDrawList& Out) const {
     const auto& Style = FSlateStyleSet::Get();
-    AddRect(Out, WindowButton, Style.Color("header")); AddText(Out, WindowButton.Inset(FMargin(6)), "Window");
-    AddText(Out, {WindowButton.X + WindowButton.W + 8, WindowButton.Y + 6, std::max(0.0f, Geometry.Bounds.W - WindowButton.W - 8), Bar}, "LSG | Docking layout");
+    if (!bEmbedded) {
+        AddRect(Out, WindowButton, Style.Color("header")); AddText(Out, WindowButton.Inset(FMargin(6)), "Window");
+        AddText(Out, {WindowButton.X + WindowButton.W + 8, WindowButton.Y + 6, std::max(0.0f, Geometry.Bounds.W - WindowButton.W - 8), Bar}, "LSG | Docking layout");
+    }
     for (const auto& Item : Chrome) {
         // Split draw fragments around higher floating windows, preserving painter order.
         std::vector<FRect> Clips{Item.Bounds.Intersect(Geometry.Clip)};
@@ -241,6 +248,13 @@ bool SDockingWorkspace::IsChromeExposed(const FChrome& Item, FVector2 Position) 
 void SDockingWorkspace::TogglePanel(const std::string& Id) {
     CheckThread(); if (!Manager || !Manager->GetLayout().Tabs.contains(Id)) return;
     OpenPanel = OpenPanel == Id ? "" : Id; Invalidate();
+}
+void SDockingWorkspace::ShowPanel(const std::string& Id) {
+    CheckThread(); if (!Manager || !Manager->GetLayout().Tabs.contains(Id)) return;
+    const auto P=Manager->GetLayout().Tabs.at(Id).Placement;
+    if (P==ETabPlacement::LeftSide || P==ETabPlacement::RightSide || P==ETabPlacement::Drawer) {
+        if (OpenPanel!=Id) { OpenPanel=Id; Invalidate(); }
+    } else Manager->OpenTab(Id);
 }
 bool SDockingWorkspace::ShowModal(std::string Title, FWidget Content, std::function<void(bool)> Result) {
     CheckThread(); if (Title.empty() || ModalContent || !Adopt(Content)) return false;

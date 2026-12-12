@@ -17,7 +17,12 @@ std::mutex SnapshotMutex;
 std::string Snapshot = "{}";
 std::atomic<unsigned> NextWorkspaceGeneration{0};
 EKey Key(int Code) {
+    if (Code >= 29 && Code <= 54) return static_cast<EKey>(static_cast<int>(EKey::A) + Code - 29);
     switch (Code) {
+        case 131: return EKey::F1;
+        case 132: return EKey::F2;
+        case 135: return EKey::F5;
+        case 139: return EKey::F9;
         case 61: return EKey::Tab;
         case 66: return EKey::Enter;
         case 62: return EKey::Space;
@@ -60,6 +65,11 @@ void FSlateGalleryRenderer::EnableDocking(const std::string& Directory) {
     Docking = std::make_unique<FDockingDemo>();
     if (!Directory.empty()) Docking->SetStoragePath(Directory + "/EditorLayout.json");
 }
+void FSlateGalleryRenderer::EnableEditor(const std::string& Directory) {
+    WorkspaceGeneration = ++NextWorkspaceGeneration;
+    Editor = std::make_unique<LSG::Editor::FEditorShell>();
+    Editor->SetStoragePath(Directory);
+}
 void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugOverlay& Overlay, android_app* App) {
     (void)Overlay;
     if (!bFontsLoaded) {
@@ -82,7 +92,7 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
     Scale = std::max(1.0f, W.Density) * FSlateStyleSet::Get().GetScale(); Left = static_cast<float>(W.SafeArea.Left); Top = static_cast<float>(W.SafeArea.Top) + 44 * Scale;
     const LSG::Slate::FVector2 Size{std::max(0.0f, (static_cast<float>(W.Width - W.SafeArea.Right) - Left) / Scale),
                    std::max(0.0f, (static_cast<float>(W.Height - W.SafeArea.Bottom) - Top) / Scale)};
-    if (Docking) Docking->Frame(Size, Delta, DrawList); else Gallery.Frame(Size, Delta, DrawList);
+    if (Editor) Editor->Frame(Size, Delta, DrawList); else if (Docking) Docking->Frame(Size, Delta, DrawList); else Gallery.Frame(Size, Delta, DrawList);
     const auto Focus = Application().GetFocus();
     if (Focus && Focus->SupportsTextInput() && (bRequestText || EditingWidget.lock() != Focus)) {
         JNIEnv* Env = nullptr;
@@ -169,6 +179,20 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
         }
         const auto Menu = Workspace->GetWindowMenuBounds();
         Published += "},\"windowX\":" + std::to_string(Left + (Menu.X + Menu.W / 2) * Scale) + ",\"windowY\":" + std::to_string(Top + (Menu.Y + Menu.H / 2) * Scale) + "}";
+    }
+    if (Editor) {
+        Published = "{\"editor\":true,\"workspace\":" + std::to_string(WorkspaceGeneration) + ",\"frame\":" + std::to_string(FrameNumber) +
+            ",\"errors\":" + std::to_string(Device->GetValidationErrorCount()) + ",\"testValue\":" + std::to_string(Editor->GetTestValue()) +
+            ",\"dirty\":" + (Editor->GetTransactions().IsDirty() ? "true" : "false") + ",\"history\":" + std::to_string(Editor->GetConsole().GetHistory().size()) +
+            ",\"consoleLines\":" + std::to_string(LSG::Editor::FEditorLog::Get().Filter("", "Cmd").size()) +
+            ",\"modal\":" + (Editor->GetWorkspace()->IsModalOpen() ? "true" : "false") + ",\"controls\":{";
+        bool bFirst = true;
+        for (const auto* Id : {"Increment","Decrement","Undo","Redo","Save","Console","TestProperty","Menu.File","Menu.Edit","Menu.Window","Menu.Compact","ContentDrawer","Mode","Cmd","Run"}) {
+            if (!bFirst) Published += ",";
+            bFirst = false; const auto B = Editor->GetControlBounds(Id);
+            Published += "\"" + std::string(Id) + "\":[" + std::to_string(Left+B.X*Scale) + "," + std::to_string(Top+B.Y*Scale) + "," + std::to_string(B.W*Scale) + "," + std::to_string(B.H*Scale) + "]";
+        }
+        Published += "}}";
     }
     std::lock_guard Lock(SnapshotMutex); Snapshot = std::move(Published);
 }

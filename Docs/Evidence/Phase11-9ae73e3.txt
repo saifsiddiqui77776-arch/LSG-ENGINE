@@ -1,0 +1,82 @@
+Phase 11 verification — 2026-12-12
+Implementation: 9ae73e326e4ade8a413053d9f74c6e34348c6079
+Host: 48982445908 — success
+Android: 48982445934 — success
+Host: 1051 passes; one Lavapipe ASTC capability skip; two stress/three overlay passes
+ASan/LSan: 179 passes, including 24 EditorFramework cases; zero errors
+Editor Vulkan/GLES: mean channel difference 0.000630787/255; zero bad channels
+Android unit XML: {'tests': 37, 'failures': 0, 'errors': 0, 'skipped': 0}
+
+lsg-debug-apk ZIP SHA-256: db5534c78d1134c3ba83bdd7e94992c0bc24b8fb3a96974dbdf78b5b0e20ed42
+APK SHA-256: 8afa489d0d1b85fe58ccfaf8bc9cf296c651d3abe7d963feea6a31a577c9390f
+lsg-input-device-tests-apk ZIP SHA-256: e7cf38f6dbe8452aa84f241f93fc0cb51021e20229dff6c430757a34dfdc2232
+APK SHA-256: 55d19302691ac6b5bebc8dfe9cce02dc4cce2300917e51119432b3b1ddafd0bb
+android-input-unit-tests ZIP SHA-256: 97e035ceed114b76f37a55b9973a0259a0b654126ce003d127af9a0a3502fd07
+
+Phone: RMX3785 / Android 15; user-authorized Shizuku uid=2000
+Instrumentation: OK (1 test), 33.892 seconds
+Installed debug/test hashes independently match the APK hashes above.
+Actual edits: 10 -> 11; Undo -> 10/clean; Redo -> 11/dirty; Save -> 11/clean
+Restart: workspace generation 1 -> 2; saved TestValue 11
+Console: help persisted in history; 2 Cmd lines (echo plus output)
+Twenty fresh-frame lifecycle cycles, zero RHI errors, 288 native menu text pixels
+Original eight editor files restored to absent state and independently verified.
+Final screenshot rotated with white IME region; whole-screen bright count is not native text evidence.
+Wider manual phone matrix and unavailable tablet/peripheral tests are not claimed.
+
+Exported evidence SHA-256 (matched independently to app-private files):
+EditorFrame.png: 30d14b82aca907bb05d4b8470f2a885df8b9360745f6edd4391e94d3589ee721
+Editor.png: c0a046152fc6f785d3c3596ba3f0218b08ec18d21ba5acc7f19d8359f6e24423
+Editor.txt: 7f4d3641f789aef9ff43881e597903376eedce83534e72b2a44f5db7fd93de9d
+
+Instrumentation report:
+INSTRUMENTATION_STATUS: class=com.lsg.engine.Phase11EditorDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+com.lsg.engine.Phase11EditorDeviceTest:
+INSTRUMENTATION_STATUS: test=propertyUndoConsoleSaveRestartAndLifecycle
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.lsg.engine.Phase11EditorDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=propertyUndoConsoleSaveRestartAndLifecycle
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 33.892
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1
+
+Native snapshots and lifecycle evidence:
+initial={"editor":true,"workspace":1,"frame":33,"errors":0,"testValue":10,"dirty":false,"history":0,"consoleLines":0,"modal":false,"controls":{"Increment":[1970,813.25,168,74.750015],"Decrement":[1802,813.25,168,74.750015],"Undo":[2138,813.25,126,74.750015],"Redo":[2264,813.25,117.999939,74.750015],"Save":[110,320,186,78],"Console":[110,242,0,0],"TestProperty":[1966.085938,738.5,415.914001,74.750015],"Menu.File":[110,242,192,78],"Menu.Edit":[302,242,192,78],"Menu.Window":[494,242,197.90625,78],"Menu.Compact":[110,242,0,0],"ContentDrawer":[110,906,336,78],"Mode":[566,320,217.710938,78],"Cmd":[698,906,105,78],"Run":[110,242,0,0]}}
+cycle=0 before=136 after=144 errors=0 value=11
+cycle=1 before=144 after=149 errors=0 value=11
+cycle=2 before=149 after=156 errors=0 value=11
+cycle=3 before=156 after=160 errors=0 value=11
+cycle=4 before=160 after=165 errors=0 value=11
+cycle=5 before=165 after=171 errors=0 value=11
+cycle=6 before=171 after=175 errors=0 value=11
+cycle=7 before=175 after=180 errors=0 value=11
+cycle=8 before=180 after=184 errors=0 value=11
+cycle=9 before=184 after=190 errors=0 value=11
+cycle=10 before=190 after=194 errors=0 value=11
+cycle=11 before=194 after=200 errors=0 value=11
+cycle=12 before=200 after=204 errors=0 value=11
+cycle=13 before=204 after=208 errors=0 value=11
+cycle=14 before=208 after=213 errors=0 value=11
+cycle=15 before=213 after=218 errors=0 value=11
+cycle=16 before=218 after=222 errors=0 value=11
+cycle=17 before=222 after=226 errors=0 value=11
+cycle=18 before=226 after=230 errors=0 value=11
+cycle=19 before=230 after=234 errors=0 value=11
+final={"editor":true,"workspace":2,"frame":286,"errors":0,"testValue":11,"dirty":false,"history":1,"consoleLines":2,"modal":false,"controls":{"Increment":[1970,813.25,168,74.750015],"Decrement":[1802,813.25,168,74.750015],"Undo":[2138,813.25,126,74.750015],"Redo":[2264,813.25,117.999939,74.750015],"Save":[110,320,186,78],"Console":[200,684,981,120],"TestProperty":[1958.023438,738.5,423.976501,74.750015],"Menu.File":[110,242,192,78],"Menu.Edit":[302,242,192,78],"Menu.Window":[494,242,197.90625,78],"Menu.Compact":[110,242,0,0],"ContentDrawer":[110,906,336,78],"Mode":[566,320,217.710938,78],"Cmd":[698,906,105,78],"Run":[1181,684,105,120]}}
+brightTextSamples=180009
+menuTextPixels=288
+lastSnapshot={"editor":true,"workspace":2,"frame":289,"errors":0,"testValue":11,"dirty":false,"history":1,"consoleLines":2,"modal":false,"controls":{"Increment":[1970,813.25,168,74.750015],"Decrement":[1802,813.25,168,74.750015],"Undo":[2138,813.25,126,74.750015],"Redo":[2264,813.25,117.999939,74.750015],"Save":[110,320,186,78],"Console":[200,684,981,120],"TestProperty":[1958.023438,738.5,423.976501,74.750015],"Menu.File":[110,242,192,78],"Menu.Edit":[302,242,192,78],"Menu.Window":[494,242,197.90625,78],"Menu.Compact":[110,242,0,0],"ContentDrawer":[110,906,336,78],"Mode":[566,320,217.710938,78],"Cmd":[698,906,105,78],"Run":[1181,684,105,120]}}

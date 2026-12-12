@@ -15,9 +15,11 @@ public:
     }
 
     T* Get() const {
-        if (Lifetime.expired()) { return nullptr; }
+        if (!GetEvenIfPendingKill()) { return nullptr; }
         return Object->HasAnyFlags(EObjectFlags::PendingKill) ? nullptr : Object;
     }
+    /** Lifetime-only lookup for releasing external retention after PendingKill is set. */
+    T* GetEvenIfPendingKill() const { return Lifetime.expired() ? nullptr : Object; }
 
 private:
     T* Object = nullptr;

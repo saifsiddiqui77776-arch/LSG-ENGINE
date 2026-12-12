@@ -1,0 +1,48 @@
+LSG Phase 10 verification: core phone acceptance PASS; phase COMPLETE by user acceptance
+Acceptance: user confirmation on 2026-12-12; unresolved checks below remain follow-ups.
+Date: 2026-12-12
+Implementation: 3b47326677117d179248a5f6b090749227a4ad91
+Branch: feature/phase-10-docking
+PR: https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/pull/20 (draft, unmerged)
+Device: RMX3785 / Android 15
+Access: user-authorized Shizuku shell uid=2000 in this chat
+Original evidence: /sdcard/Download/lsg-phase10-3b47326/
+
+Exact implementation CI: both completed/success
+Host: https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48967590436
+Android: https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48967590430
+Host: 1026 main passes, one ASTC capability skip, 2 stress, 3 overlay passes.
+ASan/LSan: 155 passes including 18 docking, zero reported memory errors/leaks.
+Android unit cases: 37 passes. Docking Vulkan/GLES pixel comparison: zero difference.
+
+Extracted and independently installed APK SHA-256:
+Debug: a587ed06795614f4542b3a23e24079fac5231f1bec84eaa42287de6af894af2b
+Device test: 400fb0727a1a32d0a031236bcf646786a219445acc1ba381d83901ed1fb108dc
+
+Phase10DockingDeviceTest: OK (1 test), 31.454 seconds.
+Actual injected touch docks Outliner below Viewport, floats Details and saves JSON.
+Recreation changes native workspace generation 1 -> 2 and restores logical layout.
+Twenty pause/resume surface cycles present fresh frames and retain the layout.
+All asserted RHI error counts are zero.
+Floating header compositor text: 2285 bright pixels; screenshot visually reviewed.
+The test restores the pre-test EditorLayout.json (absent before this test).
+
+App-private originals and exported files independently SHA-256 matched:
+DockedAndFloating.png (136607 bytes): 4e4db666f47c6989211fdb062922e02cc0bffa70c95481109330ea584a467958
+Docking.txt (3320 bytes): aa1c6e334955006c2c3e1dd2897f69e80f13907c997af461fb442f1284d0a141
+EditorLayout.json (1301 bytes): 906526db53c902540f2cccd64344be5b9c96861b929faf236e35e08818c0140f
+
+Additional manual shell touch observations:
+Window menu and Phone/Tablet presets work on this phone.
+Left edge swipe opens Outliner; right side-tab tap opens Details.
+Content Drawer opens/closes. Floating Details moves over a dock center without docking.
+Floating Details size changes from 280x180 to about 339.94x189.99 logical units.
+Cold launch after force-stop changes PID 5058 -> 7791 (am start reports COLD).
+BeforeColdRestart.json equals AfterColdRestart.json; screenshot shows restored layout.
+
+Unresolved: right-edge swipes did not open Details in manual attempts, including
+RightEdgePanelInsetAware.png. RightSideTab.png shows tapping works. Cause unconfirmed.
+Do not label that interaction passed or infer an OEM-only cause from these attempts.
+Smaller viewport and full phone tab/menu/modal matrix remain unrecorded.
+Tablet/external mouse hardware is unavailable; no physical pass claimed for those.
+No engine/test changes, merge or Phase 11 work is included in this verification.

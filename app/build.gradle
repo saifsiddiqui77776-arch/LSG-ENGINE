@@ -35,7 +35,13 @@ android {
     }
     buildFeatures { prefab true; buildConfig true }
     sourceSets { main { assets.srcDir '../Engine/Content/Slate' } }
-    testOptions { unitTests.includeAndroidResources = true }
+    testOptions {
+        unitTests.includeAndroidResources = true
+        unitTests.all {
+            // Robolectric downloads SDK jars itself; repo1 returned HTTP 429 in CI.
+            systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+        }
+    }
     signingConfigs {
         fixed {
             storeFile file(signingEnvironment.LSG_KEYSTORE_PATH)

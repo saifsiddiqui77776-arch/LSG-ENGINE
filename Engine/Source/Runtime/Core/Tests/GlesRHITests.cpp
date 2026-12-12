@@ -16,6 +16,7 @@
 #include "SlateRenderer.h"
 #include "SlateStyle.h"
 #include "Docking.h"
+#include "EditorShell.h"
 #include <fstream>
 
 namespace {
@@ -241,6 +242,41 @@ TEST(SlateGpu, DockingWorkspaceRendersFloatingOcclusionAndRestoredGeometryOnBoth
         std::ofstream Image(Pair.first, std::ios::binary); Image << "P6\n512 256\n255\n";
         for (std::size_t I = 0; I < Pair.second->size(); I += 4) Image.write(reinterpret_cast<const char*>(Pair.second->data() + I), 3);
     }
+}
+
+TEST(SlateGpu, EmptyEditorFrameMatchesOnVulkanAndGlesWithRealTextAndPropertyControls) {
+    using namespace LSG::Slate;
+    FSlateText Text; ASSERT_TRUE(Text.LoadFont(std::string(LSG_SLATE_CONTENT)+"/Fonts/Inter.ttf")); FSlateText::Set(&Text);
+    LSG::Editor::FEditorShell Editor; FDrawList Draw;
+    Editor.Frame({960,540},10,Draw); Editor.Frame({960,540},.016,Draw);
+    ASSERT_GT(Editor.GetControlBounds("Increment").W,0);
+    FSlateBatcher Batcher; const auto Data=Batcher.Build(Draw,Text); FSlateText::Set(nullptr);
+    const auto Render=[&](IRHIDevice& Device,std::vector<uint8>& Pixels) {
+        FSlateRenderer Renderer; if (!Renderer.Initialize(Device,EPixelFormat::R8G8B8A8_UNORM)) return false;
+        auto Target=Device.CreateTexture({960,540,1,EPixelFormat::R8G8B8A8_UNORM,ETextureUsage::ColorAttachment|ETextureUsage::TransferSrc,"EditorGolden"});
+        auto Readback=Device.CreateBuffer({960*540*4,EBufferUsage::TransferDst,true,"EditorReadback"});
+        auto Commands=Device.CreateCommandList(); auto Fence=Device.CreateFence();
+        if (!Target || !Readback || !Commands || !Fence || !Commands->Begin() || !Renderer.Prepare(Device,*Commands,Data,Text)) return false;
+        FRHIBarrier Barrier{Target.get(),nullptr,EResourceState::Undefined,EResourceState::ColorAttachment}; Commands->ResourceBarrier(&Barrier,1);
+        Renderer.Draw(*Commands,Target.get(),Data); Barrier.Before=EResourceState::ColorAttachment; Barrier.After=EResourceState::TransferSrc; Commands->ResourceBarrier(&Barrier,1);
+        Commands->CopyTextureToBuffer(Target.get(),Readback.get());
+        if (!Commands->End() || !Device.Submit(Commands.get(),Fence.get()) || !Fence->Wait()) return false;
+        const auto* Bytes=static_cast<const uint8*>(Readback->Map()); if (!Bytes) return false;
+        Pixels.resize(960*540*4);
+        for (unsigned Y=0; Y<540; ++Y) std::memcpy(Pixels.data()+Y*960*4,Bytes+(Device.GetBackend()==ERHIBackend::GLES ? 539-Y : Y)*960*4,960*4);
+        Readback->Unmap(); return Device.GetValidationErrorCount()==0;
+    };
+    FVulkanRHICreateInfo Info; Info.bEnableValidation=true; Info.bRequireSurfaceSupport=false;
+    auto Vulkan=CreateVulkanRHIDevice(Info); ASSERT_TRUE(Vulkan); std::vector<uint8> Vk,Gl;
+    ASSERT_TRUE(Render(*Vulkan,Vk)); Vulkan.reset();
+    FContext Context; ASSERT_TRUE(Context.Initialize()); auto Gles=CreateGlesRHIDevice(); ASSERT_TRUE(Gles); ASSERT_TRUE(Render(*Gles,Gl));
+    unsigned Bad=0,Bright=0; double Error=0;
+    for (std::size_t I=0; I<Vk.size(); ++I) { const int D=std::abs(static_cast<int>(Vk[I])-Gl[I]); Error+=D; Bad+=D>16; }
+    for (unsigned Y=0; Y<26; ++Y) for (unsigned X=0; X<960; ++X) Bright+=Vk[(Y*960+X)*4]>150;
+    EXPECT_GT(Bright,200u); EXPECT_LT(Error/Vk.size(),1); EXPECT_LT(Bad,Vk.size()/100);
+    std::cout<<"Editor backend parity: mean="<<Error/Vk.size()<<" bad="<<Bad<<'\n';
+    const std::pair<const char*,const std::vector<uint8>*> Images[]={{"SlateEditorVulkan.ppm",&Vk},{"SlateEditorGles.ppm",&Gl}};
+    for (const auto& Pair : Images) { std::ofstream Image(Pair.first,std::ios::binary); Image<<"P6\n960 540\n255\n"; for (std::size_t I=0; I<Pair.second->size(); I+=4) Image.write(reinterpret_cast<const char*>(Pair.second->data()+I),3); }
 }
 
 TEST(GlesRHITests, PushSnapshotsPreservePartialWritesAcrossDrawsAndCommandReuse) {
