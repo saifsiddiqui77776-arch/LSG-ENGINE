@@ -205,7 +205,7 @@ TEST(UIDesignerGpu, MenuHudAndEditorRenderWithMatchingVulkanGlesPixels) {
     std::vector<FDrawList> Scenes(3);
     LSG::GameUI::FGameUI Player; std::string Error;
     ASSERT_TRUE(Player.SetBlueprint(LSG::GameUI::FWidgetBlueprint::MainMenu(), Error)); Player.SetLocale("ar");
-    Player.GetData()->Fields["Status"] = std::string("Menu preview"); Player.Frame({1280, 720}, {}, 0, Scenes[0]);
+    Player.GetData()->Fields["Status"] = std::string("Menu preview"); Player.Frame({1280, 720}, FMargin{}, 0, Scenes[0]);
     ASSERT_TRUE(Player.SetBlueprint(LSG::GameUI::FWidgetBlueprint::HUD(), Error)); Player.GetData()->Fields["Health"] = .6f;
     Player.Frame({1280, 720}, FMargin(40), 0, Scenes[1]);
     LSG::UIDesigner::FUIDesigner Editor; Editor.Frame({1280, 720}, 0, Scenes[2]);

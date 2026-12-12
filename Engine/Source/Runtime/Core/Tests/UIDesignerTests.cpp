@@ -169,7 +169,7 @@ TEST(GameUIRuntime, ButtonActionsUsePhysicalPixelsAndCancelDoesNotClick) {
         EXPECT_EQ(Action, "Play");
         ++Actions;
     };
-    Player.Frame({1920, 1080}, {}, 0, Draw);
+    Player.Frame({1920, 1080}, FMargin{}, 0, Draw);
     const auto B = Player.GetWidget(3)->GetGeometry().Bounds;
     const auto Scale = Player.GetDPIScale();
     const float X = (B.X + B.W / 2) * Scale, Y = (B.Y + B.H / 2) * Scale;
@@ -191,13 +191,13 @@ TEST(GameUIRuntime, BindingsAndLocalizedTextUpdateWithoutRebuildingWidgets) {
     const auto ButtonWidget = Player.GetWidget(3);
     Player.SetLocale("hi");
     Player.GetData()->Fields["Status"] = std::string("Score: 123");
-    Player.Frame({1280, 720}, {}, 0, Draw);
+    Player.Frame({1280, 720}, FMargin{}, 0, Draw);
     EXPECT_TRUE(
         std::any_of(Draw.begin(), Draw.end(), [](const auto& E) { return E.Text == "खेलें"; }));
     EXPECT_TRUE(std::any_of(Draw.begin(), Draw.end(),
                             [](const auto& E) { return E.Text == "Score: 123"; }));
     Player.GetData()->Fields["Visible"] = false;
-    Player.Frame({1280, 720}, {}, 0, Draw);
+    Player.Frame({1280, 720}, FMargin{}, 0, Draw);
     EXPECT_EQ(Player.GetWidget(2)->GetParent()->GetVisibility(), EVisibility::Collapsed);
     EXPECT_EQ(Player.GetWidget(3), ButtonWidget);
 }
@@ -219,7 +219,7 @@ TEST(GameUIRuntime, UnboundCheckboxSliderAndTextBoxRetainUserState) {
     std::string Error;
     ASSERT_TRUE(Player.SetBlueprint(D, Error));
     FDrawList Draw;
-    Player.Frame({1280, 720}, {}, 0, Draw);
+    Player.Frame({1280, 720}, FMargin{}, 0, Draw);
     Click(Player.GetApplication(), Player.GetWidget(2)->GetGeometry().Bounds);
     const auto S = Player.GetWidget(3)->GetGeometry().Bounds;
     Player.RouteEvent(Pointer(EEventType::PointerDown, S.X + S.W * .8f, S.Y + 10));
@@ -229,9 +229,9 @@ TEST(GameUIRuntime, UnboundCheckboxSliderAndTextBoxRetainUserState) {
     E.Type = EEventType::Text;
     E.Text = "BC";
     Player.RouteEvent(E);
-    Player.Frame({1280, 720}, {}, 0, Draw);
+    Player.Frame({1280, 720}, FMargin{}, 0, Draw);
     Player.GetApplication().SetFocus({});
-    Player.Frame({1280, 720}, {}, 0, Draw);
+    Player.Frame({1280, 720}, FMargin{}, 0, Draw);
     EXPECT_TRUE(std::static_pointer_cast<SCheckBox>(Player.GetWidget(2))->IsChecked());
     EXPECT_NEAR(std::static_pointer_cast<SSlider>(Player.GetWidget(3))->GetValue(), .8f, .01f);
     EXPECT_EQ(std::static_pointer_cast<SEditableTextBox>(Player.GetWidget(4))->GetText(), "ABC");
@@ -252,7 +252,7 @@ TEST(GameUIRuntime, EveryPaletteWidgetInstantiatesWithCorrectSlateType) {
     std::string Error;
     ASSERT_TRUE(Player.SetBlueprint(D, Error)) << Error;
     FDrawList Draw;
-    Player.Frame({1280, 720}, {}, 0, Draw);
+    Player.Frame({1280, 720}, FMargin{}, 0, Draw);
     for (unsigned K = 0; K < 14; ++K) EXPECT_TRUE(Player.GetWidget(K + 2));
     EXPECT_EQ(Player.GetWidget(15)->GetTypeName(), "SListView");
     EXPECT_EQ(std::static_pointer_cast<SListView>(Player.GetWidget(15))->GetItemCount(), 2u);
@@ -271,11 +271,11 @@ TEST(GameUIAnimation, InterpolationLoopSeekPauseAndStopRestoreBinding) {
     Player.SeekAnimation(1);
     FDrawList Draw;
     Player.PauseAnimation();
-    Player.Frame({1280, 720}, {}, .5, Draw);
+    Player.Frame({1280, 720}, FMargin{}, .5, Draw);
     EXPECT_FLOAT_EQ(std::static_pointer_cast<SProgressBar>(Player.GetWidget(2))->GetValue(), .35f);
     EXPECT_FLOAT_EQ(Player.GetAnimationTime(), 1);
     Player.StopAnimation();
-    Player.Frame({1280, 720}, {}, 0, Draw);
+    Player.Frame({1280, 720}, FMargin{}, 0, Draw);
     EXPECT_FLOAT_EQ(std::static_pointer_cast<SProgressBar>(Player.GetWidget(2))->GetValue(), .6f);
 }
 TEST(GameUILayout, NestedLinearGridAndScrollSlotsUseTheDocumentHierarchy) {
@@ -301,21 +301,21 @@ TEST(GameUILayout, NestedLinearGridAndScrollSlotsUseTheDocumentHierarchy) {
     std::string Error;
     FDrawList Draw;
     ASSERT_TRUE(Player.SetBlueprint(D, Error));
-    Player.Frame({1280, 720}, {}, 0, Draw);
+    Player.Frame({1280, 720}, FMargin{}, 0, Draw);
     EXPECT_EQ(Player.GetWidget(3)->GetGeometry().Bounds, (FRect{20, 30, 300, 60}));
     EXPECT_EQ(Player.GetWidget(4)->GetGeometry().Bounds, (FRect{20, 90, 300, 60}));
     D.Nodes[1].Kind = EWidgetKind::Grid;
     ASSERT_TRUE(Player.SetBlueprint(D, Error));
-    Player.Frame({1280, 720}, {}, 0, Draw);
+    Player.Frame({1280, 720}, FMargin{}, 0, Draw);
     EXPECT_EQ(Player.GetWidget(4)->GetGeometry().Bounds, (FRect{170, 30, 150, 200}));
     D.Nodes[1].Kind = EWidgetKind::ScrollBox;
     D.Nodes.resize(3);
     D.Nodes[2].Layout.Offsets.H = 1000;
     ASSERT_TRUE(Player.SetBlueprint(D, Error));
-    Player.Frame({1280, 720}, {}, 0, Draw);
+    Player.Frame({1280, 720}, FMargin{}, 0, Draw);
     const auto Scroll = std::static_pointer_cast<SScrollBox>(Player.GetWidget(2));
     Scroll->SetScrollOffset(400);
-    Player.Frame({1280, 720}, {}, 0, Draw);
+    Player.Frame({1280, 720}, FMargin{}, 0, Draw);
     EXPECT_EQ(Player.GetWidget(3)->GetGeometry().Bounds.Y, -370);
     EXPECT_EQ(Player.GetWidget(3)->GetGeometry().Clip, (FRect{20, 30, 300, 200}));
 }
@@ -326,15 +326,15 @@ TEST(GameUIAnimation, PositionAnimationMovesActualGeometryAndStopRestoresAnchorO
     std::string Error;
     FDrawList Draw;
     ASSERT_TRUE(Player.SetBlueprint(D, Error));
-    Player.Frame({1280, 720}, {}, 0, Draw);
+    Player.Frame({1280, 720}, FMargin{}, 0, Draw);
     const auto Original = Player.GetWidget(3)->GetGeometry().Bounds;
     ASSERT_TRUE(Player.PlayAnimation("Move"));
     Player.PauseAnimation();
     Player.SeekAnimation(.5f);
-    Player.Frame({1280, 720}, {}, 0, Draw);
+    Player.Frame({1280, 720}, FMargin{}, 0, Draw);
     EXPECT_FLOAT_EQ(Player.GetWidget(3)->GetGeometry().Bounds.X, Original.X + 100);
     Player.StopAnimation();
-    Player.Frame({1280, 720}, {}, 0, Draw);
+    Player.Frame({1280, 720}, FMargin{}, 0, Draw);
     EXPECT_EQ(Player.GetWidget(3)->GetGeometry().Bounds, Original);
 }
 TEST(UIDesignerEditing, AddDuplicateDeleteAndUndoRedoAreDocumentTransactions) {
