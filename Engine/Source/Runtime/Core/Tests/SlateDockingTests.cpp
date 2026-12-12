@@ -174,3 +174,11 @@ TEST(SlateDocking, FloatingContentOccludesUnderlyingTabInput) {
     Click(App, {View.X + View.W + 3, 110});
     EXPECT_FALSE(App.GetCapture()); EXPECT_EQ(Before, M->SaveJson());
 }
+TEST(SlateDocking, LifecycleCancellationRollsBackLiveSplitterResize) {
+    FDockingDemo Demo; auto M = Demo.GetManager(); auto W = Demo.GetWorkspace(); auto& App = Demo.GetApplication(); FDrawList Draw;
+    Demo.Frame({800, 420}, .016, Draw); const auto Before = M->SaveJson();
+    const auto View = W->GetContentBounds("Viewport");
+    App.RouteEvent(Pointer(EEventType::PointerDown, {View.X + View.W + 3, 100}));
+    ASSERT_TRUE(App.GetCapture()); App.RouteEvent(Pointer(EEventType::PointerMove, {View.X + View.W - 60, 100}));
+    EXPECT_NE(Before, M->SaveJson()); App.CancelInput(); EXPECT_EQ(Before, M->SaveJson());
+}

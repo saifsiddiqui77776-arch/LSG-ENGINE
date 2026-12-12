@@ -205,6 +205,7 @@ void FSlateGalleryRenderer::OnDevice(const FDeviceEvent& E) {
     }
     else if (E.Kind == EInputKind::Pointer) {
         Event.Position = {(E.X - Left) / Scale, (E.Y - Top) / Scale};
+        Event.bSecondary = (static_cast<int>(E.Value) & AMOTION_EVENT_BUTTON_SECONDARY) != 0;
         if (E.Code == AMOTION_EVENT_ACTION_DOWN) Event.Type = EEventType::PointerDown;
         else if (E.Code == AMOTION_EVENT_ACTION_UP) Event.Type = EEventType::PointerUp;
         else if (E.Code == AMOTION_EVENT_ACTION_MOVE) Event.Type = EEventType::PointerMove;

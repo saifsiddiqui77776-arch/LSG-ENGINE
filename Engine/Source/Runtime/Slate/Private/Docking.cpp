@@ -161,7 +161,13 @@ void SDockingWorkspace::PaintLayer(FDrawList& Out) const {
         }
         const auto First = Out.size();
         AddRect(Out, Item.Bounds, Item.Tab == DragTab || Item.Tab == OpenPanel ? Style.Color("accent") : Style.Color("header"));
-        if (!Item.Text.empty()) AddText(Out, Item.Bounds.Inset(FMargin(3, 5, 2, 1)), Item.Text);
+        if (Item.Kind == TabHeader && ContentBounds.contains(Item.Tab)) AddRect(Out, {Item.Bounds.X, Item.Bounds.Y + Item.Bounds.H - 2, Item.Bounds.W, 2}, Style.Color("accent"));
+        if (!Item.Text.empty()) {
+            if (Item.Kind == SideButton) {
+                AddText(Out, {Item.Bounds.X + Item.Bounds.W / 2 - Item.Bounds.H / 2, Item.Bounds.Y + Item.Bounds.H / 2 - 7, Item.Bounds.H, 14}, Item.Text);
+                Out.back().Rotation = -1.57079632679f;
+            } else AddText(Out, Item.Bounds.Inset(FMargin(3, 5, 2, 1)), Item.Text);
+        }
         const FDrawList Elements(Out.begin() + static_cast<std::ptrdiff_t>(First), Out.end()); Out.resize(First);
         for (const auto& Clip : Clips) if (Clip.W > 0 && Clip.H > 0) for (auto Element : Elements) { Element.Clip = Clip; Out.push_back(std::move(Element)); }
     }
@@ -233,6 +239,8 @@ FReply SDockingWorkspace::HandleEvent(const FUIEvent& E) {
     if (!Manager) return {};
     if (E.Type == EEventType::PointerCancel || (E.Type == EEventType::KeyDown && E.Key == EKey::Escape)) {
         const bool bHadOverlay = bWindowMenu || !ContextTab.empty() || !OpenPanel.empty() || DragKind != 0 || ModalContent;
+        if (DragKind == SplitHorizontal + 1 || DragKind == SplitVertical + 1) Manager->SetSplitRatio(DragNode, SplitStartRatio);
+        else if (DragKind == ResizeCorner + 1) Manager->SetFloatingBounds(DragTab, DragBounds);
         DragKind = 0; DragTab.clear(); bDragging = false; bWindowMenu = false; ContextTab.clear(); OpenPanel.clear();
         if (ModalContent && E.Type == EEventType::KeyDown) DismissModal(false);
         Invalidate(); return bHadOverlay ? FReply::Handled().ReleasePointer() : FReply{};

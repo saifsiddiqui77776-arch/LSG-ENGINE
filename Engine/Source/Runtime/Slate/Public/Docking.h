@@ -57,6 +57,8 @@ public:
     bool SaveFile(const std::string& Path) const;
     bool RestoreFile(const std::string& Path);
 private:
+    std::thread::id OwnerThread = std::this_thread::get_id();
+    void CheckThread() const { check(OwnerThread == std::this_thread::get_id()); }
     std::map<std::string, FTabDefinition> Definitions;
     std::map<std::string, FEditorLayout> Defaults;
     FEditorLayout Layout;

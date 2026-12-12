@@ -63,6 +63,7 @@ bool DecodeNode(const FJson& J, FDockNode& Node, unsigned Depth, unsigned& Count
 }
 }
 bool FTabManager::RegisterTab(FTabDefinition Definition) {
+    CheckThread();
     if (!ValidId(Definition.Id) || Definition.Title.empty() || Definition.Title.size() > 128 || !Definition.Spawn || Definitions.size() >= MaxTabs || Definitions.contains(Definition.Id)) return false;
     Layout.Tabs.emplace(Definition.Id, FTabLocation{});
     Definitions.emplace(Definition.Id, std::move(Definition)); ++Revision; return true;
@@ -92,10 +93,12 @@ bool FTabManager::Validate(const FEditorLayout& Value) const {
     return true;
 }
 bool FTabManager::Publish(FEditorLayout Value) {
+    CheckThread();
     if (!Validate(Value)) return false;
     Layout = std::move(Value); ++Revision; return true;
 }
 void FTabManager::SetDefaultLayout(std::string Mode, ELayoutPreset Preset, FEditorLayout Value) {
+    CheckThread();
     Value.Mode = Mode; Value.Preset = Preset;
     if (Validate(Value)) Defaults[DefaultKey(Mode, Preset)] = std::move(Value);
 }
@@ -156,6 +159,7 @@ bool FTabManager::SetSplitRatio(unsigned Id, float Ratio) {
     Node->Ratio = std::clamp(Ratio, .1f, .9f); return Publish(std::move(New));
 }
 std::string FTabManager::SaveJson() const {
+    CheckThread();
     if (!Validate(Layout)) return {};
     FJson Tabs = FJson::object();
     for (const auto& [Id, Tab] : Layout.Tabs) Tabs[Id] = {{"placement", static_cast<int>(Tab.Placement)}, {"bounds", {Tab.Bounds.X, Tab.Bounds.Y, Tab.Bounds.W, Tab.Bounds.H}}};

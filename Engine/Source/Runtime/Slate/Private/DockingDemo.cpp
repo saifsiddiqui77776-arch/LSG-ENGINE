@@ -6,8 +6,8 @@ namespace {
 FWidget Panel(const std::string& Id) {
     auto Column = std::make_shared<SVerticalBox>();
     auto Text = std::make_shared<STextBlock>();
-    Text->SetText(std::string(Id == "Viewport" ? "Layout preview | drag panel tabs\nPhase 10 workspace" : Id == "Outliner" ? "Scene\n  Camera\n  Light\n  Cube" :
-        Id == "Details" ? "Selected: Cube\nLocation  0, 0, 0\nRotation  0, 0, 0\nScale       1, 1, 1" : Id == "ContentDrawer" ? "Content Drawer | layout sample\nAssets arrive in Phase 14" : "Nomad panel | available in every mode"));
+    Text->SetText(std::string(Id == "Viewport" ? "Workspace preview | drag panel tabs" : Id == "Outliner" ? "Scene\n  Camera\n  Light\n  Cube" :
+        Id == "Details" ? "Selected: Cube\nLocation  0, 0, 0\nRotation  0, 0, 0\nScale       1, 1, 1" : Id == "ContentDrawer" ? "Content Drawer | panel preview" : "Layout Help | available in every mode"));
     Column->AddSlot(FSlot{.Widget = Text});
     return Column;
 }
