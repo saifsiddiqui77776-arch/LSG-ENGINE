@@ -26,6 +26,11 @@ presented-frame count and RHI error count. Device tests must use the exact green
 debug/test APKs and real MotionEvent injection; model-only round-trips do not satisfy
 physical acceptance.
 
+`SlateGpu.DockingWorkspaceRendersFloatingOcclusionAndRestoredGeometryOnBothBackends`
+renders the restored workspace through both RHIs, checks floating body/header
+pixels and compares images with mean channel error below 1/255 and fewer than 1%
+channels above 16/255. CI exports `SlateDockingVulkan.ppm`/`SlateDockingGles.ppm`.
+
 Run the matching installed test APK with instrumentation class
 `com.lsg.engine.Phase10DockingDeviceTest`. It writes `phase10-acceptance/Docking.txt`,
 `DockedAndFloating.png` and a copy of `EditorLayout.json` below app-private files.
@@ -38,6 +43,8 @@ The test preserves any existing layout and restores it after closing its scenari
    The dock hint highlights the destination; Outliner appears below Viewport.
 3. Drag Details into the top workspace margin, outside a dock area, or choose
    its `...` menu → Float window. Move and resize the floating window.
+   Moving over the center of a dock area preserves floating placement; dropping
+   near a dock edge docks it. Short menus scroll by touch or mouse wheel.
 4. Stop and restart the activity/process. Verify Outliner remains below Viewport,
    Details remains floating and its rectangle/order matches `EditorLayout.json`.
 5. Close/reopen a tab from Window; use tab `...` actions to collapse left/right

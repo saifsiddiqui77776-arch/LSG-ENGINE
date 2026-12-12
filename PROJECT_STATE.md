@@ -13,6 +13,7 @@ acceptance evidence is in [Phase 9 validation](Docs/Phase9Validation.md).
 Build only on GitHub Actions.
 
 ## CONTINUE FROM
+- Phase 10 follow-up on `feature/phase-10-docking`, draft PR #20: add actual Vulkan/GLES docking pixels and restored-geometry comparison; keep floating title movement over dock centers floating, with edge drops docking. Use weak overlay callbacks and enforce serialized output size. Exact final commit CI and matching APK phone acceptance remain required. App-context rule requires the user to request Shizuku/ADB/root access before any such device access in this chat.
 - Phase 10 `0fd04c0`: Android workflow succeeds. Host and sanitizer compile/run; only drawer outside-click dismissal fails because a background tab header starts a drag before dismissal. Move dismissal ahead of background chrome. Add scrollable short-phone menus, stable visible host state (avoid per-frame visibility churn), proper side-panel/floating painter ordering and a short-menu regression. Fresh CI required.
 - Phase 10 review: 16 docking host regressions now include live split/resize cancellation rollback, floating input occlusion and atomic restart persistence. Rotate collapsed side labels, show active-tab underline, enforce manager game-thread publication and forward Android mouse secondary state. Both fresh workflows for `0fd04c0` are running; the follow-up review changes need their own pushed-head verification.
 - Phase 10 initial CI `8f3ff05`: Host and Android both stop at the same demo-label `const char*` → `TAttribute<std::string>` conversion. Explicit `std::string` fixes it. Add physical-device instrumentation and floating-window occlusion/resize coverage before fresh exact-head verification.
@@ -169,7 +170,7 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 
 ## Build and verification
 Build only on GitHub Actions. Pushes to any branch trigger both workflows;
-Cleanup stays on `fix/remove-premature-phase-34`; finish with a PR and verify both workflows.
+Phase 10 stays on `feature/phase-10-docking`; draft PR #20 must pass both workflows and device acceptance before completion.
 Commands below describe the runners; do not run them on the phone.
 
 - [Android APK](.github/workflows/android.yml): `gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease` → `lsg-debug-apk`, `lsg-release-apk`, `lsg-input-device-tests-apk` and unit-test XML.

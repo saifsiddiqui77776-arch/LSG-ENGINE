@@ -15,6 +15,7 @@
 #include "Files/PlatformFile.h"
 #include "SlateRenderer.h"
 #include "SlateStyle.h"
+#include "Docking.h"
 #include <fstream>
 
 namespace {
@@ -188,6 +189,54 @@ TEST(SlateGpu, VulkanAndGlesMatchMultilingualTextRoundedClipsAndPainterOrder) {
         EXPECT_GT(Bright, 100u) << "language " << Line;
     }
     const std::pair<const char*, const std::vector<uint8>*> Images[] = {{"SlateVulkan.ppm", &Vk}, {"SlateGles.ppm", &Gl}};
+    for (const auto& Pair : Images) {
+        std::ofstream Image(Pair.first, std::ios::binary); Image << "P6\n512 256\n255\n";
+        for (std::size_t I = 0; I < Pair.second->size(); I += 4) Image.write(reinterpret_cast<const char*>(Pair.second->data() + I), 3);
+    }
+}
+
+TEST(SlateGpu, DockingWorkspaceRendersFloatingOcclusionAndRestoredGeometryOnBothBackends) {
+    using namespace LSG::Slate;
+    FSlateText Text; ASSERT_TRUE(Text.LoadFont(std::string(LSG_SLATE_CONTENT) + "/Fonts/Inter.ttf")); FSlateText::Set(&Text);
+    FDockingDemo Demo; auto Manager = Demo.GetManager();
+    ASSERT_TRUE(Manager->FloatTab("Details", {330, 28, 170, 190}));
+    FDrawList Draw; Demo.Frame({512, 256}, 10, Draw);
+    const auto Bounds = Demo.GetWorkspace()->GetContentBounds("Details");
+    const auto Json = Manager->SaveJson(); FDockingDemo Restored; ASSERT_TRUE(Restored.GetManager()->RestoreJson(Json));
+    FDrawList RestoredDraw; Restored.Frame({512, 256}, 10, RestoredDraw);
+    EXPECT_EQ(Bounds, Restored.GetWorkspace()->GetContentBounds("Details"));
+    FSlateBatcher Batcher; const auto Data = Batcher.Build(RestoredDraw, Text);
+    FSlateText::Set(nullptr);
+    const auto Render = [&](IRHIDevice& Device, std::vector<uint8>& Pixels) {
+        FSlateRenderer Renderer; if (!Renderer.Initialize(Device, EPixelFormat::R8G8B8A8_UNORM)) return false;
+        auto Target = Device.CreateTexture({512, 256, 1, EPixelFormat::R8G8B8A8_UNORM, ETextureUsage::ColorAttachment | ETextureUsage::TransferSrc, "DockingGolden"});
+        auto Readback = Device.CreateBuffer({512 * 256 * 4, EBufferUsage::TransferDst, true, "DockingReadback"});
+        auto Commands = Device.CreateCommandList(); auto Fence = Device.CreateFence();
+        if (!Target || !Readback || !Commands || !Fence || !Commands->Begin() || !Renderer.Prepare(Device, *Commands, Data, Text)) return false;
+        FRHIBarrier Barrier{Target.get(), nullptr, EResourceState::Undefined, EResourceState::ColorAttachment}; Commands->ResourceBarrier(&Barrier, 1);
+        Renderer.Draw(*Commands, Target.get(), Data); Barrier.Before = EResourceState::ColorAttachment; Barrier.After = EResourceState::TransferSrc; Commands->ResourceBarrier(&Barrier, 1);
+        Commands->CopyTextureToBuffer(Target.get(), Readback.get());
+        if (!Commands->End() || !Device.Submit(Commands.get(), Fence.get()) || !Fence->Wait()) return false;
+        const auto* Bytes = static_cast<const uint8*>(Readback->Map()); if (!Bytes) return false;
+        Pixels.resize(512 * 256 * 4);
+        for (unsigned Y = 0; Y < 256; ++Y) std::memcpy(Pixels.data() + Y * 512 * 4, Bytes + (Device.GetBackend() == ERHIBackend::GLES ? 255 - Y : Y) * 512 * 4, 512 * 4);
+        Readback->Unmap(); return Device.GetValidationErrorCount() == 0;
+    };
+    FVulkanRHICreateInfo Info; Info.bEnableValidation = true; Info.bRequireSurfaceSupport = false;
+    auto Vulkan = CreateVulkanRHIDevice(Info); ASSERT_TRUE(Vulkan); std::vector<uint8> Vk, Gl;
+    ASSERT_TRUE(Render(*Vulkan, Vk)); Vulkan.reset();
+    FContext Context; ASSERT_TRUE(Context.Initialize()); auto Gles = CreateGlesRHIDevice(); ASSERT_TRUE(Gles); ASSERT_TRUE(Render(*Gles, Gl));
+    unsigned Bad = 0; double Error = 0;
+    for (std::size_t I = 0; I < Vk.size(); ++I) { const int D = std::abs(static_cast<int>(Vk[I]) - Gl[I]); Error += D; Bad += D > 16; }
+    EXPECT_LT(Error / Vk.size(), 1); EXPECT_LT(Bad, Vk.size() / 100);
+    std::cout << "Docking backend parity: mean=" << Error / Vk.size() << " bad=" << Bad << '\n';
+    // The underlying right-area divider is around y=119; floating body must cover it.
+    const auto Pixel = [&](unsigned X, unsigned Y, unsigned C) { return Vk[(Y * 512 + X) * 4 + C]; };
+    for (unsigned C = 0; C < 3; ++C) EXPECT_NEAR(Pixel(490, 119, C), 36, 1);
+    unsigned Bright = 0;
+    for (unsigned Y = 28; Y < 56; ++Y) for (unsigned X = 334; X < 450; ++X) Bright += Pixel(X, Y, 0) > 150;
+    EXPECT_GT(Bright, 50u);
+    const std::pair<const char*, const std::vector<uint8>*> Images[] = {{"SlateDockingVulkan.ppm", &Vk}, {"SlateDockingGles.ppm", &Gl}};
     for (const auto& Pair : Images) {
         std::ofstream Image(Pair.first, std::ios::binary); Image << "P6\n512 256\n255\n";
         for (std::size_t I = 0; I < Pair.second->size(); I += 4) Image.write(reinterpret_cast<const char*>(Pair.second->data() + I), 3);

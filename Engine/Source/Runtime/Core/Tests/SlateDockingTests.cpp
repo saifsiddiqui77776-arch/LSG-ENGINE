@@ -191,3 +191,11 @@ TEST(SlateDocking, ShortPhoneMenuScrollReachesPresetEntries) {
     Click(App, {100, 5 * 28.0f - 88 + 10}); Demo.Frame({380, 136}, .016, Draw);
     EXPECT_EQ(Demo.GetManager()->GetLayout().Preset, ELayoutPreset::Phone);
 }
+TEST(SlateDocking, FloatingHeaderMovesOverAreaCenterWithoutRedocking) {
+    FDockingDemo Demo; auto M = Demo.GetManager(); auto W = Demo.GetWorkspace(); auto& App = Demo.GetApplication(); FDrawList Draw;
+    ASSERT_TRUE(M->FloatTab("Details", {40, 40, 240, 140})); Demo.Frame({800, 420}, .016, Draw);
+    const auto Header = W->GetTabBounds("Details"); const auto View = W->GetContentBounds("Viewport");
+    Drag(App, {Header.X + 20, Header.Y + 10}, Center(View)); Demo.Frame({800, 420}, .016, Draw);
+    EXPECT_EQ(M->GetLayout().Tabs.at("Details").Placement, ETabPlacement::Floating);
+    EXPECT_NE(M->GetLayout().Tabs.at("Details").Bounds.X, 40);
+}

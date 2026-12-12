@@ -30,7 +30,8 @@ void SDockingWorkspace::Initialize(std::shared_ptr<FTabManager> Value) {
     Children.clear(); Hosts.clear(); Manager = std::move(Value);
     auto Overlay = std::make_shared<SDockingLayer>();
     Overlay->SetVisibility(EVisibility::HitTestInvisible);
-    Overlay->Draw = [this](FDrawList& Out) { PaintLayer(Out); };
+    std::weak_ptr<SDockingWorkspace> Weak = std::static_pointer_cast<SDockingWorkspace>(shared_from_this());
+    Overlay->Draw = [Weak](FDrawList& Out) { if (auto Workspace = Weak.lock()) Workspace->PaintLayer(Out); };
     Layer = Overlay; check(Adopt(Layer)); SeenRevision = ~0u; PollModel();
 }
 bool SDockingWorkspace::PollModel() {
@@ -359,6 +360,7 @@ FReply SDockingWorkspace::HandleEvent(const FUIEvent& E) {
             bool bOverFloat = false;
             for (const auto& Id : Manager->GetLayout().FloatingOrder) if (Id != DragTab && (GetContentBounds(Id).Contains(E.Position) || GetTabBounds(Id).Contains(E.Position))) bOverFloat = true;
             if (!bOverFloat) for (auto It = Areas.rbegin(); It != Areas.rend(); ++It) if (It->second.Contains(E.Position)) {
+                if (DragKind == FloatHeader + 1 && DropEdge(E.Position, It->second) == EDockEdge::Center) continue;
                 bDocked = Manager->DockTab(DragTab, It->first, DropEdge(E.Position, It->second)); if (bDocked) break;
             }
             if (!bDocked) {

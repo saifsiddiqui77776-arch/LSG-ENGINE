@@ -164,8 +164,9 @@ std::string FTabManager::SaveJson() const {
     if (!Validate(Layout)) return {};
     FJson Tabs = FJson::object();
     for (const auto& [Id, Tab] : Layout.Tabs) Tabs[Id] = {{"placement", static_cast<int>(Tab.Placement)}, {"bounds", {Tab.Bounds.X, Tab.Bounds.Y, Tab.Bounds.W, Tab.Bounds.H}}};
-    return FJson{{"version", 1}, {"mode", Layout.Mode}, {"preset", Layout.Preset == ELayoutPreset::Phone ? "Phone" : "Tablet"},
+    auto Text = FJson{{"version", 1}, {"mode", Layout.Mode}, {"preset", Layout.Preset == ELayoutPreset::Phone ? "Phone" : "Tablet"},
         {"root", EncodeNode(Layout.Root)}, {"tabs", Tabs}, {"floatingOrder", Layout.FloatingOrder}}.dump(2);
+    return Text.size() <= MaxLayoutBytes ? Text : std::string{};
 }
 bool FTabManager::RestoreJson(const std::string& Text) {
     if (Text.size() > MaxLayoutBytes) return false;
