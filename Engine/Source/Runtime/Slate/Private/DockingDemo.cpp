@@ -17,6 +17,7 @@ FDockNode Well(unsigned Id, std::vector<std::string> Tabs) {
 FEditorLayout Preset(ELayoutPreset Kind, const std::string& Mode) {
     FEditorLayout Result; Result.Mode = Mode; Result.Preset = Kind;
     for (const auto* Id : {"Viewport", "Outliner", "Details", "ContentDrawer", "LayoutHelp"}) Result.Tabs[Id] = {};
+    if (Mode == "Asset") { Result.Root = Well(1, {"LayoutHelp"}); Result.Tabs["LayoutHelp"].Placement = ETabPlacement::Docked; return Result; }
     Result.Root = Well(1, {"Viewport"}); Result.Tabs["Viewport"].Placement = ETabPlacement::Docked;
     Result.Tabs["ContentDrawer"].Placement = ETabPlacement::Drawer;
     if (Kind == ELayoutPreset::Phone) {

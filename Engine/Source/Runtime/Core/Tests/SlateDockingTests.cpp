@@ -85,6 +85,7 @@ TEST(SlateDocking, PhoneTabletAndModeDefaultsWithNomadTab) {
     EXPECT_EQ(M->GetLayout().Tabs.at("Details").Placement, ETabPlacement::RightSide);
     EXPECT_EQ(M->GetLayout().Tabs.at("ContentDrawer").Placement, ETabPlacement::Drawer);
     ASSERT_TRUE(M->ResetLayout("Asset", ELayoutPreset::Tablet)); ASSERT_TRUE(M->OpenTab("LayoutHelp"));
+    EXPECT_FALSE(M->OpenTab("Outliner"));
     EXPECT_EQ(M->GetLayout().Mode, "Asset"); EXPECT_FALSE(M->ResetLayout("Unknown", ELayoutPreset::Phone));
 }
 TEST(SlateDocking, PointerCancelLeavesLayoutAndReleasesCapture) {
@@ -181,4 +182,12 @@ TEST(SlateDocking, LifecycleCancellationRollsBackLiveSplitterResize) {
     App.RouteEvent(Pointer(EEventType::PointerDown, {View.X + View.W + 3, 100}));
     ASSERT_TRUE(App.GetCapture()); App.RouteEvent(Pointer(EEventType::PointerMove, {View.X + View.W - 60, 100}));
     EXPECT_NE(Before, M->SaveJson()); App.CancelInput(); EXPECT_EQ(Before, M->SaveJson());
+}
+TEST(SlateDocking, ShortPhoneMenuScrollReachesPresetEntries) {
+    FDockingDemo Demo; auto W = Demo.GetWorkspace(); auto& App = Demo.GetApplication(); FDrawList Draw;
+    Demo.Frame({380, 136}, .016, Draw); Click(App, Center(W->GetWindowMenuBounds())); Demo.Frame({380, 136}, .016, Draw);
+    Drag(App, {100, 110}, {100, 10}); Demo.Frame({380, 136}, .016, Draw);
+    // The eight-row menu scrolls to its 88px maximum, making row five accessible.
+    Click(App, {100, 5 * 28.0f - 88 + 10}); Demo.Frame({380, 136}, .016, Draw);
+    EXPECT_EQ(Demo.GetManager()->GetLayout().Preset, ELayoutPreset::Phone);
 }

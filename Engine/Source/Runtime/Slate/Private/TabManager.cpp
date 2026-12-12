@@ -64,7 +64,7 @@ bool DecodeNode(const FJson& J, FDockNode& Node, unsigned Depth, unsigned& Count
 }
 bool FTabManager::RegisterTab(FTabDefinition Definition) {
     CheckThread();
-    if (!ValidId(Definition.Id) || Definition.Title.empty() || Definition.Title.size() > 128 || !Definition.Spawn || Definitions.size() >= MaxTabs || Definitions.contains(Definition.Id)) return false;
+    if (!ValidId(Definition.Id) || !ValidId(Definition.Mode) || Definition.Title.empty() || Definition.Title.size() > 128 || !Definition.Spawn || Definitions.size() >= MaxTabs || Definitions.contains(Definition.Id)) return false;
     Layout.Tabs.emplace(Definition.Id, FTabLocation{});
     Definitions.emplace(Definition.Id, std::move(Definition)); ++Revision; return true;
 }
@@ -107,6 +107,7 @@ bool FTabManager::ResetLayout(const std::string& Mode, ELayoutPreset Preset) {
 }
 bool FTabManager::OpenTab(const std::string& Id) {
     if (!Definitions.contains(Id)) return false;
+    if (!Definitions.at(Id).bNomad && Definitions.at(Id).Mode != Layout.Mode) return false;
     if (Layout.Tabs.at(Id).Placement != ETabPlacement::Closed) return ActivateTab(Id);
     auto New = Layout;
     auto* Node = &New.Root; while (!Node->Children.empty()) Node = &Node->Children.front();

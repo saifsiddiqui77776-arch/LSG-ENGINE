@@ -13,6 +13,7 @@ struct FTabDefinition {
     std::string Id, Title;
     std::function<FWidget()> Spawn;
     bool bNomad = false;
+    std::string Mode = "Level";
 };
 struct FDockNode {
     unsigned Id = 0;
@@ -117,6 +118,9 @@ private:
     FVector2 DragStart{}, LastPointer{};
     FRect WindowButton{}, MenuBounds{}, ModalBounds{}, DragBounds{}, SplitBounds{};
     bool bWindowMenu = false, bDragging = false;
+    float MenuOffset = 0, MenuStartOffset = 0;
+    int MenuPressedRow = -1;
+    bool bMenuPointer = false;
     float SplitStartRatio = .5f;
     bool PollModel();
     void ArrangeWorkspace();
@@ -128,6 +132,7 @@ private:
     void TickNotifications(double Delta);
     void OpenContext(const std::string& Id);
     bool IsChromeExposed(const FChrome& Item, FVector2 Position) const;
+    void ActivateMenuRow(std::size_t Row);
 };
 
 /** Phase 10 acceptance workspace; content is deliberately limited to layout sample panels. */

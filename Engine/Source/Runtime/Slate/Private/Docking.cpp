@@ -42,7 +42,6 @@ bool SDockingWorkspace::PollModel() {
     }
     Children.clear();
     for (const auto& [Id, Host] : Hosts) {
-        Host->SetVisibility(EVisibility::Collapsed);
         if (Manager->GetLayout().Tabs.at(Id).Placement != ETabPlacement::Floating) Children.push_back(Host);
     }
     for (const auto& Id : Manager->GetLayout().FloatingOrder) if (Hosts.contains(Id)) Children.push_back(Hosts.at(Id));
@@ -82,7 +81,6 @@ void SDockingWorkspace::ArrangeNode(const FDockNode& Node, FRect B) {
 void SDockingWorkspace::ArrangeWorkspace() {
     if (!Manager) return;
     PollModel(); Chrome.clear(); Areas.clear(); TabBounds.clear(); ContentBounds.clear();
-    for (const auto& [Id, Host] : Hosts) { (void)Id; Host->SetVisibility(EVisibility::Collapsed); }
     const auto B = Geometry.Bounds; const auto& Layout = Manager->GetLayout();
     WindowButton = {B.X, B.Y, std::min(84.0f, B.W), std::min(Bar, B.H)};
     const float Top = std::min(Bar, B.H);
@@ -107,7 +105,9 @@ void SDockingWorkspace::ArrangeWorkspace() {
         else { Panel.W *= .72f; if (Placement == ETabPlacement::RightSide) Panel.X = Work.X + Work.W - Panel.W; }
         PlaceContent(OpenPanel, Panel);
         auto Host = Hosts.at(OpenPanel); std::erase(Children, Host);
-        Children.insert(std::find(Children.begin(), Children.end(), Layer), Host);
+        auto Before = std::find(Children.begin(), Children.end(), Layer);
+        if (!Layout.FloatingOrder.empty()) Before = std::find(Children.begin(), Children.end(), Hosts.at(Layout.FloatingOrder.front()));
+        Children.insert(Before, Host);
     }
     for (const auto& Id : Layout.FloatingOrder) {
         auto Bounds = Layout.Tabs.at(Id).Bounds; Bounds.X += B.X; Bounds.Y += B.Y;
@@ -121,10 +121,12 @@ void SDockingWorkspace::ArrangeWorkspace() {
         PlaceContent(Id, {Bounds.X, Bounds.Y + HeaderHeight, Bounds.W, std::max(0.0f, Bounds.H - HeaderHeight)});
     }
     Layer->Arrange(Geometry);
+    for (const auto& [Id, Host] : Hosts) if (!ContentBounds.contains(Id)) Host->SetVisibility(EVisibility::Collapsed);
     if (bWindowMenu || !ContextTab.empty()) {
         const auto Count = bWindowMenu ? Manager->GetDefinitions().size() + 3 : 6;
         const auto Anchor = bWindowMenu ? WindowButton : GetTabBounds(ContextTab);
         MenuBounds = Fit({Anchor.X, Anchor.Y + Anchor.H, 206, static_cast<float>(Count) * Bar}, B);
+        MenuOffset = std::clamp(MenuOffset, 0.0f, std::max(0.0f, static_cast<float>(Count) * Bar - MenuBounds.H));
     }
     if (ModalContent) {
         ModalBounds = Fit({B.X + B.W * .2f, B.Y + B.H * .15f, B.W * .6f, std::max(80.0f, B.H * .7f)}, B);
@@ -143,11 +145,13 @@ void SDockingWorkspace::PaintLayer(FDrawList& Out) const {
         // Split draw fragments around higher floating windows, preserving painter order.
         std::vector<FRect> Clips{Item.Bounds.Intersect(Geometry.Clip)};
         bool bAboveItem = Item.Tab.empty() || Manager->GetLayout().Tabs.at(Item.Tab).Placement != ETabPlacement::Floating;
-        for (const auto& Id : Manager->GetLayout().FloatingOrder) {
+        auto Occluders = Manager->GetLayout().FloatingOrder;
+        if (!OpenPanel.empty() && Item.Tab != OpenPanel && bAboveItem) Occluders.insert(Occluders.begin(), OpenPanel);
+        for (const auto& Id : Occluders) {
             if (Id == Item.Tab) { bAboveItem = true; continue; }
             if (!bAboveItem) continue;
             const auto Header = GetTabBounds(Id), Content = GetContentBounds(Id);
-            const FRect Window{Header.X, Header.Y, Header.W, Header.H + Content.H};
+            const FRect Window = Id == OpenPanel ? Content : FRect{Header.X, Header.Y, Header.W, Header.H + Content.H};
             std::vector<FRect> Next;
             for (const auto& Clip : Clips) {
                 const auto Overlap = Clip.Intersect(Window);
@@ -183,8 +187,8 @@ void SDockingWorkspace::PaintLayer(FDrawList& Out) const {
         AddText(Out, {LastPointer.X + 8, LastPointer.Y, 200, Bar}, Manager->GetDefinitions().at(DragTab).Title);
     }
     if (bWindowMenu || !ContextTab.empty()) {
-        AddRect(Out, MenuBounds, Style.Color("widget")); float Y = MenuBounds.Y;
-        const auto Entry = [&](const std::string& Text) { AddText(Out, {MenuBounds.X + 6, Y + 5, MenuBounds.W - 12, Bar}, Text); Y += Bar; };
+        AddRect(Out, MenuBounds, Style.Color("widget")); float Y = MenuBounds.Y - MenuOffset;
+        const auto Entry = [&](const std::string& Text) { AddText(Out, {MenuBounds.X + 6, Y + 5, MenuBounds.W - 12, Bar}, Text); Out.back().Clip = MenuBounds.Intersect(Geometry.Clip); Y += Bar; };
         if (bWindowMenu) {
             for (const auto& [Id, Definition] : Manager->GetDefinitions()) Entry((Manager->GetLayout().Tabs.at(Id).Placement == ETabPlacement::Closed ? "[ ] " : "[x] ") + Definition.Title);
             Entry("Phone preset"); Entry("Tablet preset"); Entry("Reset this mode");
@@ -200,7 +204,29 @@ void SDockingWorkspace::PaintLayer(FDrawList& Out) const {
 }
 FRect SDockingWorkspace::GetTabBounds(const std::string& Id) const { const auto It = TabBounds.find(Id); return It == TabBounds.end() ? FRect{} : It->second; }
 FRect SDockingWorkspace::GetContentBounds(const std::string& Id) const { const auto It = ContentBounds.find(Id); return It == ContentBounds.end() ? FRect{} : It->second; }
-void SDockingWorkspace::OpenContext(const std::string& Id) { ContextTab = Id; bWindowMenu = false; Invalidate(); }
+void SDockingWorkspace::OpenContext(const std::string& Id) { ContextTab = Id; bWindowMenu = false; MenuOffset = 0; Invalidate(); }
+void SDockingWorkspace::ActivateMenuRow(std::size_t Row) {
+    if (bWindowMenu) {
+        if (Row < Manager->GetDefinitions().size()) {
+            auto It = Manager->GetDefinitions().begin(); std::advance(It, Row); const auto Id = It->first;
+            Manager->OpenTab(Id);
+            const auto P = Manager->GetLayout().Tabs.at(Id).Placement;
+            if (P == ETabPlacement::LeftSide || P == ETabPlacement::RightSide || P == ETabPlacement::Drawer) TogglePanel(Id);
+        } else {
+            const auto Mode = Manager->GetLayout().Mode; const auto Choice = Row - Manager->GetDefinitions().size();
+            if (Choice <= 2) Manager->ResetLayout(Mode, Choice == 0 ? ELayoutPreset::Phone : Choice == 1 ? ELayoutPreset::Tablet : Manager->GetLayout().Preset);
+        }
+    } else if (!ContextTab.empty()) {
+        const auto Id = ContextTab;
+        if (Row == 0) Manager->FloatTab(Id, {80, 48, 280, 180});
+        else if (Row == 1) { auto Node = Manager->GetLayout().Root; while (!Node.Children.empty()) Node = Node.Children.front(); Manager->DockTab(Id, Node.Id, EDockEdge::Center); }
+        else if (Row == 2) Manager->SetPlacement(Id, ETabPlacement::LeftSide);
+        else if (Row == 3) Manager->SetPlacement(Id, ETabPlacement::RightSide);
+        else if (Row == 4) Manager->SetPlacement(Id, ETabPlacement::Drawer);
+        else if (Row == 5) Manager->CloseTab(Id);
+    }
+    bWindowMenu = false; ContextTab.clear(); Invalidate();
+}
 bool SDockingWorkspace::IsChromeExposed(const FChrome& Item, FVector2 Position) const {
     bool bAboveItem = Item.Tab.empty() || Manager->GetLayout().Tabs.at(Item.Tab).Placement != ETabPlacement::Floating;
     for (const auto& Id : Manager->GetLayout().FloatingOrder) {
@@ -242,8 +268,22 @@ FReply SDockingWorkspace::HandleEvent(const FUIEvent& E) {
         if (DragKind == SplitHorizontal + 1 || DragKind == SplitVertical + 1) Manager->SetSplitRatio(DragNode, SplitStartRatio);
         else if (DragKind == ResizeCorner + 1) Manager->SetFloatingBounds(DragTab, DragBounds);
         DragKind = 0; DragTab.clear(); bDragging = false; bWindowMenu = false; ContextTab.clear(); OpenPanel.clear();
+        bMenuPointer = false;
         if (ModalContent && E.Type == EEventType::KeyDown) DismissModal(false);
         Invalidate(); return bHadOverlay ? FReply::Handled().ReleasePointer() : FReply{};
+    }
+    if ((bWindowMenu || !ContextTab.empty()) && E.Type == EEventType::Wheel && MenuBounds.Contains(E.Position)) {
+        MenuOffset = std::max(0.0f, MenuOffset - E.WheelDelta * Bar); Invalidate(); return FReply::Handled();
+    }
+    if (bMenuPointer && E.Type == EEventType::PointerMove) {
+        if (std::abs(E.Position.Y - DragStart.Y) > 6) MenuPressedRow = -1;
+        MenuOffset = std::max(0.0f, MenuStartOffset + DragStart.Y - E.Position.Y); Invalidate(); return FReply::Handled();
+    }
+    if (bMenuPointer && E.Type == EEventType::PointerUp) {
+        bMenuPointer = false;
+        const int Row = static_cast<int>((E.Position.Y - MenuBounds.Y + MenuOffset) / Bar);
+        if (MenuPressedRow == Row && MenuBounds.Contains(E.Position)) ActivateMenuRow(static_cast<std::size_t>(Row));
+        return FReply::Handled().ReleasePointer();
     }
     if (ModalContent) {
         if (E.Type == EEventType::KeyDown) {
@@ -260,31 +300,19 @@ FReply SDockingWorkspace::HandleEvent(const FUIEvent& E) {
     if (E.Type == EEventType::PointerDown) {
         if (bWindowMenu || !ContextTab.empty()) {
             if (MenuBounds.Contains(E.Position)) {
-                const auto Row = static_cast<std::size_t>((E.Position.Y - MenuBounds.Y) / Bar);
-                if (bWindowMenu) {
-                    if (Row < Manager->GetDefinitions().size()) {
-                        auto It = Manager->GetDefinitions().begin(); std::advance(It, Row); const auto Id = It->first;
-                        Manager->OpenTab(Id);
-                        const auto P = Manager->GetLayout().Tabs.at(Id).Placement;
-                        if (P == ETabPlacement::LeftSide || P == ETabPlacement::RightSide || P == ETabPlacement::Drawer) TogglePanel(Id);
-                    } else {
-                        const auto Mode = Manager->GetLayout().Mode;
-                        const auto Choice = Row - Manager->GetDefinitions().size();
-                        Manager->ResetLayout(Mode, Choice == 0 ? ELayoutPreset::Phone : Choice == 1 ? ELayoutPreset::Tablet : Manager->GetLayout().Preset);
-                    }
-                } else {
-                    const auto Id = ContextTab;
-                    if (Row == 0) Manager->FloatTab(Id, {80, 48, 280, 180});
-                    else if (Row == 1) { auto Node = Manager->GetLayout().Root; while (!Node.Children.empty()) Node = Node.Children.front(); Manager->DockTab(Id, Node.Id, EDockEdge::Center); }
-                    else if (Row == 2) Manager->SetPlacement(Id, ETabPlacement::LeftSide);
-                    else if (Row == 3) Manager->SetPlacement(Id, ETabPlacement::RightSide);
-                    else if (Row == 4) Manager->SetPlacement(Id, ETabPlacement::Drawer);
-                    else if (Row == 5) Manager->CloseTab(Id);
-                }
+                bMenuPointer = true; MenuStartOffset = MenuOffset; DragStart = E.Position;
+                MenuPressedRow = static_cast<int>((E.Position.Y - MenuBounds.Y + MenuOffset) / Bar);
+                return FReply::Handled().CapturePointer().SetFocus();
             }
             bWindowMenu = false; ContextTab.clear(); Invalidate(); return FReply::Handled().SetFocus();
         }
-        if (WindowButton.Contains(E.Position)) { bWindowMenu = true; Invalidate(); return FReply::Handled().SetFocus(); }
+        if (!OpenPanel.empty() && !GetContentBounds(OpenPanel).Contains(E.Position)) {
+            const bool bPanelButton = std::any_of(Chrome.begin(), Chrome.end(), [&](const auto& Item) {
+                return (Item.Kind == SideButton || Item.Kind == DrawerButton) && Item.Bounds.Contains(E.Position);
+            });
+            if (!bPanelButton) { OpenPanel.clear(); Invalidate(); return FReply::Handled(); }
+        }
+        if (WindowButton.Contains(E.Position)) { bWindowMenu = true; MenuOffset = 0; Invalidate(); return FReply::Handled().SetFocus(); }
         for (auto It = Chrome.rbegin(); It != Chrome.rend(); ++It) if (It->Bounds.Contains(E.Position) && IsChromeExposed(*It, E.Position)) {
             const auto Item = *It;
             if (Item.Kind == SideButton || Item.Kind == DrawerButton) TogglePanel(Item.Tab);
@@ -307,7 +335,6 @@ FReply SDockingWorkspace::HandleEvent(const FUIEvent& E) {
         if (E.Position.X < Geometry.Bounds.X + Rail || E.Position.X > Geometry.Bounds.X + Geometry.Bounds.W - Rail) {
             DragKind = E.Position.X < Geometry.Bounds.X + Rail ? 20 : 21; DragStart = E.Position; return FReply::Handled().CapturePointer();
         }
-        if (!OpenPanel.empty() && !GetContentBounds(OpenPanel).Contains(E.Position)) { OpenPanel.clear(); Invalidate(); return FReply::Handled(); }
         for (auto It = Manager->GetLayout().FloatingOrder.rbegin(); It != Manager->GetLayout().FloatingOrder.rend(); ++It) if (GetContentBounds(*It).Contains(E.Position)) { Manager->ActivateTab(*It); break; }
     }
     if (DragKind && E.Type == EEventType::PointerMove) {
