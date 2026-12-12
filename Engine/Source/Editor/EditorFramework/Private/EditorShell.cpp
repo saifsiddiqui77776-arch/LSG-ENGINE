@@ -187,6 +187,26 @@ public:
         return SEditableTextBox::OnEvent(E);
     }
 };
+class STestPropertyPanel final : public SPanel {
+public:
+    FWidget Heading, Value, Actions;
+    void Initialize(FWidget H,FWidget V,FWidget A) {
+        Heading=std::move(H); Value=std::move(V); Actions=std::move(A);
+        for (const auto& W : {Heading,Value,Actions}) AddSlot(FSlot{.Widget=W});
+    }
+protected:
+    FVector2 ComputeDesiredSize() override { return {200,110}; }
+    void OnArrange() override {
+        const auto B=Geometry.Bounds;
+        const float HeadingHeight=B.H>=100 ? 24.0f : 0;
+        const auto Visibility=HeadingHeight>0 ? EVisibility::Visible : EVisibility::Collapsed;
+        if (Heading->GetVisibility()!=Visibility) Heading->SetVisibility(Visibility);
+        const float ActionHeight=std::min(26.0f,B.H/2);
+        ArrangeSlot(FSlot{.Widget=Heading},{B.X,B.Y,B.W,HeadingHeight});
+        ArrangeSlot(FSlot{.Widget=Value},{B.X,B.Y+HeadingHeight,B.W,std::max(0.0f,B.H-HeadingHeight-ActionHeight)});
+        ArrangeSlot(FSlot{.Widget=Actions},{B.X,B.Y+B.H-ActionHeight,B.W,ActionHeight});
+    }
+};
 }
 bool FEditorModeManager::Register(FEditorMode Mode) {
     if (Mode.Id.empty() || !Mode.Toolkit || Modes.contains(Mode.Id)) return false;
@@ -431,16 +451,16 @@ FWidget FEditorShell::FImpl::Panel(const std::string& Id) {
     }));
     if (Id=="Outliner") { auto Column=std::make_shared<SVerticalBox>(); Column->AddSlot(FSlot{.Widget=std::make_shared<SSearchBox>()}); Column->AddSlot(FSlot{.Widget=Text("Item Label               Type\n\nEmpty Level\n\n0 actors (0 selected)")}); return Column; }
     if (Id=="Details") {
-        auto Column=std::make_shared<SVerticalBox>(); Column->AddSlot(FSlot{.Widget=Text("Framework test property")});
+        auto Column=std::make_shared<STestPropertyPanel>();
         auto ValueRow=std::make_shared<SHorizontalBox>();
         ValueRow->AddSlot(FSlot{.Widget=Bound([this] { return "Value: "+std::to_string(Document->TestValue); })});
         auto Input=std::make_shared<SModelTextBox>(); Input->Read=[this] { return std::to_string(Document->TestValue); }; Input->SetText(std::to_string(Document->TestValue));
         Input->OnCommitted=[this](const std::string& Value) { int64 Parsed=0; if (LSG::ReflectionText::ParseInt(Value,Parsed) && Parsed>=-1000000 && Parsed<=1000000) Edit(static_cast<int32>(Parsed)); else Notify("Enter a whole number between -1000000 and 1000000"); };
-        ValueRow->AddSlot(FSlot{.Widget=Input,.Fill=1}); Column->AddSlot(FSlot{.Widget=ValueRow}); Controls["TestProperty"]={Input};
+        ValueRow->AddSlot(FSlot{.Widget=Input,.Fill=1}); Controls["TestProperty"]={Input};
         auto Actions=std::make_shared<SHorizontalBox>();
         for (const auto* Name : {"Decrement","Increment","Undo","Redo"}) Actions->AddSlot(FSlot{.Widget=CommandButton(Name)});
-        Column->AddSlot(FSlot{.Widget=Actions});
-        return Scroll(Column);
+        Column->Initialize(Text("Framework test property"),ValueRow,Actions);
+        return Column;
     }
     return Text("Content Drawer\nNo assets in this project.");
 }

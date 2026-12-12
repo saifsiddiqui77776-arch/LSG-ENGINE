@@ -245,3 +245,16 @@ TEST(EditorFrameworkTests, ConsoleInputAndRunStayVisibleInAnImeSizedEditorViewpo
         const auto B=Shell.GetControlBounds(Id); EXPECT_GT(B.W,0); EXPECT_GT(B.H,0); EXPECT_GE(B.Y,0); EXPECT_LE(B.Y+B.H,180);
     }
 }
+TEST(EditorFrameworkTests, PhoneHeightDetailsKeepsPropertyAndUndoActionsVisibleAndInteractive) {
+    FEditorShell Shell; FDrawList Draw;
+    Shell.Frame({760,245},.016,Draw); Shell.Frame({760,245},.016,Draw);
+    const auto Content=Shell.GetWorkspace()->GetContentBounds("Details");
+    for (const auto* Id : {"TestProperty","Increment","Decrement","Undo","Redo"}) {
+        const auto B=Shell.GetControlBounds(Id);
+        EXPECT_GT(B.W,0) << Id; EXPECT_GT(B.H,0) << Id;
+        EXPECT_GE(B.Y,Content.Y); EXPECT_LE(B.Y+B.H,Content.Y+Content.H+.01f);
+    }
+    Tap(Shell,"Increment"); EXPECT_EQ(Shell.GetTestValue(),11);
+    Shell.Frame({760,245},.016,Draw); Tap(Shell,"Undo"); EXPECT_EQ(Shell.GetTestValue(),10);
+    Shell.Frame({760,245},.016,Draw); Tap(Shell,"Redo"); EXPECT_EQ(Shell.GetTestValue(),11);
+}

@@ -5,6 +5,15 @@ the final phone-test changes need fresh CI and physical-phone acceptance remains
 pending. This document does not claim completion. Phase 12 remains unstarted.
 PR #20 was merged externally before this branch; Phase 11 is based on current main.
 
+Phone attempt `161fea1` on RMX3785 / Android 15 fails before editing: the
+`Increment` control has zero visible bounds. The compositor shows the editor,
+but the short logical Details panel clips the actions beneath heading/value rows.
+Installed hashes match CI; original editor files were restored and verified.
+Failure report/image: `/data/user/0/ai.antigem/files/usr/tmp/opencode/phase11-161fea1-phone/`.
+The fix reserves visible value/action rows and hides the optional heading when
+height is short. A 760×245 actual edit/undo/redo regression protects this case.
+Fresh matching CI and phone retest remain required; this attempt is not a pass.
+
 Baseline implementation `e606c8720f543bab0c209c01ea967ecac1cee0f4` succeeds in
 [Host tests](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48979036433)
 and [Android APK](https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/48979036414).
