@@ -22,7 +22,8 @@ bounds/expiry and floating-window clamping on smaller viewports.
 
 The Android adapter exposes `lsg.renderer=docking` and a JSON snapshot through
 `nativeGallerySnapshot()` containing layout, actual physical tab/content rectangles,
-presented-frame count and RHI error count. Device tests must use the exact green CI
+presented-frame count, native workspace generation and RHI error count. Restart
+acceptance requires a changed generation and fresh presented frames. Device tests must use the exact green CI
 debug/test APKs and real MotionEvent injection; model-only round-trips do not satisfy
 physical acceptance.
 

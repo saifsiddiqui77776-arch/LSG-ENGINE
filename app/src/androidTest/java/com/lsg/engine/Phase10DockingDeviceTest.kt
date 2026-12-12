@@ -77,6 +77,7 @@ class Phase10DockingDeviceTest {
                 await("Details floats") { state().getJSONObject("layout").getJSONObject("tabs").getJSONObject("Details").getInt("placement") == 1 }
                 await("layout reaches atomic disk file") { layoutFile.exists() && JSONObject(layoutFile.readText()).getJSONObject("tabs").getJSONObject("Details").getInt("placement") == 1 }
                 val expected = state().getJSONObject("layout").toString()
+                val generation = state().getInt("workspace")
                 report.append("modified=${state()}\n")
                 File(evidence, "EditorLayout.json").writeText(layoutFile.readText())
                 instrumentation.waitForIdleSync()
@@ -97,7 +98,7 @@ class Phase10DockingDeviceTest {
                 bitmap.recycle()
                 scenario.recreate()
                 scenario.onActivity { activity = it }
-                await("new native workspace restores saved layout") { state().optBoolean("docking") && state().optLong("frame") > 15 && state().getJSONObject("layout").toString() == expected }
+                await("new native workspace restores saved layout") { state().optBoolean("docking") && state().optInt("workspace") != generation && state().optLong("frame") > 15 && state().getJSONObject("layout").toString() == expected }
                 repeat(20) { cycle ->
                     val frame = state().getLong("frame")
                     scenario.moveToState(Lifecycle.State.CREATED)

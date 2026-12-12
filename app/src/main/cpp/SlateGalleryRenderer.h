@@ -41,4 +41,5 @@ private:
     bool bRequestText = false;
     std::weak_ptr<LSG::Slate::SWidget> EditingWidget;
     std::uint64_t FrameNumber = 0;
+    unsigned WorkspaceGeneration = 0;
 };

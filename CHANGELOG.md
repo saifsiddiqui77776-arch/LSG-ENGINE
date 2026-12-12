@@ -1,4 +1,5 @@
 # Changelog
+- Phase 10 restart test: require a new native workspace generation after ActivityScenario recreation before accepting restored layout; avoid accepting a stale pre-restart snapshot. Intermediate Host workflow succeeds; final exact-head/device evidence pending.
 - Phase 10 rendering acceptance: add actual Vulkan/GLES workspace readback, floating header/body pixel checks and restored-geometry comparison. Keep floating moves over dock centers floating, dock at edges, bound JSON output and use a weak overlay paint callback. Final CI/device verification pending.
 - Phase 10 CI follow-up: Android succeeds; Host/sanitizer expose drawer dismissal ordering, now corrected before background tab actions. Make menus touch-scrollable in short phone viewports, preserve visible tab host state across frames and keep side panels below floating windows. Fresh exact-head verification pending.
 - Phase 10 input review: restore split/window size after canceled live gestures, label side tabs vertically, mark the active well tab, forward secondary mouse state and check layout publication ownership on the game thread. Verification pending.

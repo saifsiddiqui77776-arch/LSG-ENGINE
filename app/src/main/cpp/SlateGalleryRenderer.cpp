@@ -9,11 +9,13 @@
 #include <cctype>
 #include <cstdio>
 #include <mutex>
+#include <atomic>
 
 using namespace LSG::Slate;
 namespace {
 std::mutex SnapshotMutex;
 std::string Snapshot = "{}";
+std::atomic<unsigned> NextWorkspaceGeneration{0};
 EKey Key(int Code) {
     switch (Code) {
         case 61: return EKey::Tab;
@@ -54,6 +56,7 @@ void FSlateGalleryRenderer::Release() {
     NextFrame = 0; Target.reset(); Swapchain.reset(); Device.reset();
 }
 void FSlateGalleryRenderer::EnableDocking(const std::string& Directory) {
+    WorkspaceGeneration = ++NextWorkspaceGeneration;
     Docking = std::make_unique<FDockingDemo>();
     if (!Directory.empty()) Docking->SetStoragePath(Directory + "/EditorLayout.json");
 }
@@ -154,7 +157,7 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
     std::string Published = Buffer;
     if (Docking) {
         const auto Workspace = Docking->GetWorkspace();
-        Published = "{\"docking\":true,\"frame\":" + std::to_string(FrameNumber) + ",\"errors\":" + std::to_string(Device->GetValidationErrorCount()) +
+        Published = "{\"docking\":true,\"workspace\":" + std::to_string(WorkspaceGeneration) + ",\"frame\":" + std::to_string(FrameNumber) + ",\"errors\":" + std::to_string(Device->GetValidationErrorCount()) +
             ",\"fps\":" + std::to_string(Fps) + ",\"modal\":" + (Workspace->IsModalOpen() ? "true" : "false") + ",\"layout\":" + Docking->GetManager()->SaveJson() + ",\"rects\":{";
         bool bFirst = true;
         for (const auto* Id : {"Viewport", "Outliner", "Details", "ContentDrawer", "LayoutHelp"}) {
