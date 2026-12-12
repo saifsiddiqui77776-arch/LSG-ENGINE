@@ -32,6 +32,17 @@ void PopupOwners(const FWidget& Widget, std::vector<FWidget>& Out) {
     if (auto P = Widget->GetPopup(); P && P->GetVisibility() == EVisibility::Visible && Widget->GetGeometry().Clip.W > 0 && Widget->GetGeometry().Clip.H > 0) Out.push_back(Widget);
     for (const auto& Child : Widget->GetChildren()) PopupOwners(Child, Out);
 }
+FWidget ModalOwner(const FWidget& Widget) {
+    if (!Widget || Widget->GetVisibility() != EVisibility::Visible) return {};
+    if (Widget->GetModalRoot()) return Widget;
+    const auto Children = Widget->GetChildren();
+    for (auto It = Children.rbegin(); It != Children.rend(); ++It) if (auto Owner = ModalOwner(*It)) return Owner;
+    return {};
+}
+bool DescendsFrom(FWidget Widget, const FWidget& Ancestor) {
+    for (auto P = Widget; P; P = P->GetParent()) if (P == Ancestor) return true;
+    return false;
+}
 }
 void FSlateApplication::SetRoot(FWidget Value) {
     if (Value) { Value->CheckThread(); if (Value->GetParent()) return; }
@@ -43,6 +54,7 @@ bool FSlateApplication::IsAttached(const FWidget& Widget) const {
 }
 bool FSlateApplication::IsInteractive(const FWidget& Widget) const {
     if (!IsAttached(Widget) || !Widget->IsEnabled()) return false;
+    if (auto Owner = ModalOwner(Root); Owner && !DescendsFrom(Widget, Owner->GetModalRoot()) && !DescendsFrom(Owner, Widget)) return false;
     for (auto P = Widget; P; P = P->GetParent()) if (P->GetVisibility() != EVisibility::Visible) return false;
     return true;
 }
@@ -121,7 +133,8 @@ bool FSlateApplication::Dispatch(const std::vector<FWidget>& Path, const FUIEven
 }
 bool FSlateApplication::Navigate(bool bReverse) {
     if (!Root) return false;
-    std::vector<FWidget> Widgets; Focusables(Root, Widgets);
+    const auto Owner = ModalOwner(Root);
+    std::vector<FWidget> Widgets; Focusables(Owner ? Owner->GetModalRoot() : Root, Widgets);
     if (Widgets.empty()) return false;
     auto It = std::find(Widgets.begin(), Widgets.end(), Focus.lock());
     std::size_t Index = It == Widgets.end() ? (bReverse ? Widgets.size() - 1 : 0) :
@@ -147,7 +160,10 @@ bool FSlateApplication::RouteEvent(FUIEvent E) {
     if (E.Type == EEventType::KeyDown || E.Type == EEventType::KeyUp || E.Type == EEventType::Text) {
         if (E.Type == EEventType::KeyDown && E.Key == EKey::Escape && Drag) { CancelInput(); return true; }
         if (E.Type == EEventType::KeyDown && E.Key == EKey::Tab) return Navigate(E.bShift);
-        if (Dispatch(PathTo(Focus.lock()), E)) return true;
+        auto Path = PathTo(Focus.lock());
+        if (Path.empty()) Path = {Root};
+        if (Dispatch(Path, E)) return true;
+        if (ModalOwner(Root)) return true;
         return Commands && Commands->Process(E);
     }
     if (Drag && (E.Type == EEventType::PointerMove || E.Type == EEventType::PointerUp)) {

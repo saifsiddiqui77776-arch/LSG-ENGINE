@@ -7,7 +7,8 @@ configure_file(SlateShaderData.h.in Generated/SlateShaderData.h @ONLY)
 add_library(LSGSlate STATIC
   Private/Widget.cpp Private/Panels.cpp Private/Controls.cpp
   Private/VirtualViews.cpp Private/Application.cpp Private/Commands.cpp Private/Gallery.cpp
-  Private/SlateText.cpp Private/SlateStyle.cpp Private/SlateBatcher.cpp Private/SlateRenderer.cpp Private/SlateIcons.cpp)
+  Private/SlateText.cpp Private/SlateStyle.cpp Private/SlateBatcher.cpp Private/SlateRenderer.cpp Private/SlateIcons.cpp
+  Private/TabManager.cpp Private/Docking.cpp Private/DockingDemo.cpp)
 target_include_directories(LSGSlate PUBLIC Public)
 target_include_directories(LSGSlate PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/Generated")
 target_compile_definitions(LSGSlate PRIVATE JSON_NOEXCEPTION)

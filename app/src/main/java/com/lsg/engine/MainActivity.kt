@@ -37,7 +37,10 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
     fun useGlesDiagnostics(): Boolean = intent.getStringExtra("lsg.renderer") == "gles" || useSlateGallery()
 
     @androidx.annotation.Keep
-    fun useSlateGallery(): Boolean = intent.getStringExtra("lsg.renderer") == "gallery"
+    fun useSlateGallery(): Boolean = intent.getStringExtra("lsg.renderer") in listOf("gallery", "docking")
+
+    @androidx.annotation.Keep
+    fun useDockingWorkspace(): Boolean = intent.getStringExtra("lsg.renderer") == "docking"
 
     @androidx.annotation.Keep
     external fun nativeGallerySnapshot(): String
@@ -212,10 +215,10 @@ class MainActivity : GameActivity(), InputManager.InputDeviceListener {
                 (88 * resources.displayMetrics.density).toInt(),
                 (40 * resources.displayMetrics.density).toInt(), Gravity.TOP or Gravity.END))
             val galleryButton = Button(this).apply {
-                text = if (useSlateGallery()) "CUBE" else "GALLERY"
-                contentDescription = "Open widget gallery"
+                text = if (useDockingWorkspace()) "CUBE" else if (useSlateGallery()) "DOCKING" else "GALLERY"
+                contentDescription = "Open UI demos"
                 setOnClickListener {
-                    intent.putExtra("lsg.renderer", if (useSlateGallery()) "vulkan" else "gallery")
+                    intent.putExtra("lsg.renderer", if (useDockingWorkspace()) "vulkan" else if (useSlateGallery()) "docking" else "gallery")
                     recreate()
                 }
             }

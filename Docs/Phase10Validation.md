@@ -1,0 +1,53 @@
+# Phase 10 validation
+
+Implementation branch: `feature/phase-10-docking`. CI and physical-device execution
+are pending. No Phase 11 editor shell, real Outliner/Details editing or asset
+browser is included: the five panels are docking acceptance content.
+
+The default demo uses the tablet arrangement to expose all three acceptance tabs
+on a landscape phone. Window → Phone preset uses collapsed edge tabs; Window →
+Tablet preset restores the split arrangement. Defaults are registered separately
+for Level and Asset modes; nomad factories share the workspace registry.
+
+## Automated verification
+
+Build only on GitHub Actions. `SlateDocking.*` cases are registered manually in
+Core/Tests/CMakeLists.txt and included by the existing `Slate*` sanitizer filter.
+They cover tab docking in every direction, the Outliner-bottom/Details-floating
+restart round-trip, corrupt/oversize/deep/unknown/duplicate JSON rejection without
+mutation, atomic files, close/reopen/empty-tree normalization, presets, cancellation,
+edge swipes, drawers, Window/context menus, modal focus/command isolation, toast
+bounds/expiry and floating-window clamping on smaller viewports.
+
+The Android adapter exposes `lsg.renderer=docking` and a JSON snapshot through
+`nativeGallerySnapshot()` containing layout, actual physical tab/content rectangles,
+presented-frame count and RHI error count. Device tests must use the exact green CI
+debug/test APKs and real MotionEvent injection; model-only round-trips do not satisfy
+physical acceptance.
+
+## Physical acceptance
+
+1. Open GALLERY, then DOCKING (or launch with string extra `lsg.renderer=docking`).
+2. Drag Outliner by the left part of its header onto the lower edge of Viewport.
+   The dock hint highlights the destination; Outliner appears below Viewport.
+3. Drag Details into the top workspace margin, outside a dock area, or choose
+   its `...` menu → Float window. Move and resize the floating window.
+4. Stop and restart the activity/process. Verify Outliner remains below Viewport,
+   Details remains floating and its rectangle/order matches `EditorLayout.json`.
+5. Close/reopen a tab from Window; use tab `...` actions to collapse left/right
+   and open panels by edge swipe. Open/close Content Drawer.
+6. Exercise both presets, resume/surface recreation and a smaller viewport. Check
+   visible compositor text, retained layout, fresh frames and zero RHI errors.
+
+`EditorLayout.json` lives in app-private files. Saving uses Core's flushed adjacent
+temporary file + rename; invalid restores keep the valid default/current layout.
+Factories are evaluated once per workspace; close preserves widget state until
+workspace destruction. Layout is game-thread state and persisted after pointer
+capture ends. Floating bounds are stored in logical units and clamped for display.
+
+## Outstanding evidence
+
+- Exact pushed-commit Host tests and Android APK workflows.
+- Host/sanitizer/Android unit counts and device-test APK compilation.
+- Exact APK hashes and physical-phone drag/float/restart/compositor/lifecycle results.
+- Tablet and physical mouse checks require hardware; preset host tests do not certify it.

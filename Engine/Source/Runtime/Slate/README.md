@@ -63,6 +63,26 @@ linear/ease-in/ease-out/smoothstep curves, looping, pause and completion.
 RHI; the same renderer has Vulkan host image comparisons. Docking stays in Phase
 10. See `Docs/Phase8Validation.md` and `Docs/Phase9Validation.md` for evidence.
 
+Phase 10 adds `Docking.h`: `FTabManager` registers stable tab IDs/factories, owns
+validated binary split trees/tab wells and records floating order, side/drawer
+placements, mode and phone/tablet preset. `DockTab`, `FloatTab`, `CloseTab`,
+`SetPlacement` and `SetSplitRatio` publish revisions after validation. Defaults
+are registered by mode/preset. A nomad definition is available across modes;
+mode-specific inclusion is selected by the registered default layout.
+
+`SDockingWorkspace` retains each spawned tab host, exposes drag targets and split
+handles, handles floating move/resize and clamps windows to the current viewport.
+The `...` tab menu also supports touch actions. Window lists all registered tabs
+and presets. Side rails accept inward swipes; Content Drawer overlays the lower
+workspace. `ShowModal`/`DismissModal` isolate focus and commands; `Notify` displays
+at most eight timed, noninteractive toasts. Cancel/Escape abandons a drag.
+
+`SaveJson`/`RestoreJson` use schema version 1, 64 KiB/128-tab/16-level bounds and
+transactional validation; `SaveFile` uses Core's atomic file replacement. Tab IDs
+must be registered before restoring; unknown tabs reject the layout. `FDockingDemo`
+is the Phase 10 acceptance app. See `Docs/Phase10Validation.md` for run steps and
+pending verification. Its panel content demonstrates layouts only.
+
 `FSlateText` owns font bytes, FreeType faces and HarfBuzz fonts on the game thread.
 Register its thread-local measurement service with `FSlateText::Set` before
 layout. Unicode bidi visual runs are segmented by script and fallback face;

@@ -27,6 +27,7 @@ struct FUIEvent {
     EKey Key = EKey::None;
     float WheelDelta = 0;
     bool bShift = false, bControl = false, bAlt = false;
+    bool bSecondary = false;
     std::string Text;
     std::shared_ptr<FDragDropOperation> Drag;
     bool bTextSnapshot = false;
@@ -78,6 +79,7 @@ public:
     virtual bool IsFocusable() const { return false; }
     virtual std::vector<FWidget> GetChildren() const { return {}; }
     virtual FWidget GetPopup() const { return {}; }
+    virtual FWidget GetModalRoot() const { return {}; }
     virtual void ArrangePopup(FRect) {}
     virtual void OnOutsidePointerDown(FVector2) {}
     virtual bool SupportsTextInput() const { return false; }

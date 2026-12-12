@@ -53,6 +53,10 @@ void FSlateGalleryRenderer::Release() {
     for (auto& Frame : Frames) { Frame.Renderer.reset(); Frame.Commands.reset(); Frame.Fence.reset(); }
     NextFrame = 0; Target.reset(); Swapchain.reset(); Device.reset();
 }
+void FSlateGalleryRenderer::EnableDocking(const std::string& Directory) {
+    Docking = std::make_unique<FDockingDemo>();
+    if (!Directory.empty()) Docking->SetStoragePath(Directory + "/EditorLayout.json");
+}
 void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugOverlay& Overlay, android_app* App) {
     (void)Overlay;
     if (!bFontsLoaded) {
@@ -73,9 +77,10 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
     const auto Start = std::chrono::steady_clock::now();
     const double Delta = std::chrono::duration<double>(Start - LastFrame).count(); LastFrame = Start;
     Scale = std::max(1.0f, W.Density) * FSlateStyleSet::Get().GetScale(); Left = static_cast<float>(W.SafeArea.Left); Top = static_cast<float>(W.SafeArea.Top) + 44 * Scale;
-    Gallery.Frame({std::max(0.0f, (static_cast<float>(W.Width - W.SafeArea.Right) - Left) / Scale),
-                   std::max(0.0f, (static_cast<float>(W.Height - W.SafeArea.Bottom) - Top) / Scale)}, Delta, DrawList);
-    const auto Focus = Gallery.GetApplication().GetFocus();
+    const LSG::Slate::FVector2 Size{std::max(0.0f, (static_cast<float>(W.Width - W.SafeArea.Right) - Left) / Scale),
+                   std::max(0.0f, (static_cast<float>(W.Height - W.SafeArea.Bottom) - Top) / Scale)};
+    if (Docking) Docking->Frame(Size, Delta, DrawList); else Gallery.Frame(Size, Delta, DrawList);
+    const auto Focus = Application().GetFocus();
     if (Focus && Focus->SupportsTextInput() && (bRequestText || EditingWidget.lock() != Focus)) {
         JNIEnv* Env = nullptr;
         if (App->activity->vm->AttachCurrentThread(&Env, nullptr) == JNI_OK) {
@@ -146,7 +151,23 @@ void FSlateGalleryRenderer::Draw(const FPlatformWindow& W, int Fps, FInputDebugO
                   static_cast<double>(Left + (DensityButton.X + DensityButton.W / 2) * Scale), static_cast<double>(Top + (DensityButton.Y + DensityButton.H / 2) * Scale),
                   static_cast<double>(Left + (ScaleButton.X + ScaleButton.W / 2) * Scale), static_cast<double>(Top + (ScaleButton.Y + ScaleButton.H / 2) * Scale),
                   Milliseconds(Start, LayoutEnd), Milliseconds(LayoutEnd, WaitEnd), Milliseconds(WaitEnd, BatchEnd), Milliseconds(BatchEnd, SubmitEnd), Milliseconds(SubmitEnd, PresentEnd));
-    std::lock_guard Lock(SnapshotMutex); Snapshot = Buffer;
+    std::string Published = Buffer;
+    if (Docking) {
+        const auto Workspace = Docking->GetWorkspace();
+        Published = "{\"docking\":true,\"frame\":" + std::to_string(FrameNumber) + ",\"errors\":" + std::to_string(Device->GetValidationErrorCount()) +
+            ",\"fps\":" + std::to_string(Fps) + ",\"modal\":" + (Workspace->IsModalOpen() ? "true" : "false") + ",\"layout\":" + Docking->GetManager()->SaveJson() + ",\"rects\":{";
+        bool bFirst = true;
+        for (const auto* Id : {"Viewport", "Outliner", "Details", "ContentDrawer", "LayoutHelp"}) {
+            if (!bFirst) Published += ",";
+            bFirst = false; const auto Bounds = Workspace->GetTabBounds(Id), Content = Workspace->GetContentBounds(Id);
+            Published += "\"" + std::string(Id) + "\":[" + std::to_string(Left + Bounds.X * Scale) + "," + std::to_string(Top + Bounds.Y * Scale) + "," +
+                std::to_string(Bounds.W * Scale) + "," + std::to_string(Bounds.H * Scale) + "," + std::to_string(Left + Content.X * Scale) + "," +
+                std::to_string(Top + Content.Y * Scale) + "," + std::to_string(Content.W * Scale) + "," + std::to_string(Content.H * Scale) + "]";
+        }
+        const auto Menu = Workspace->GetWindowMenuBounds();
+        Published += "},\"windowX\":" + std::to_string(Left + (Menu.X + Menu.W / 2) * Scale) + ",\"windowY\":" + std::to_string(Top + (Menu.Y + Menu.H / 2) * Scale) + "}";
+    }
+    std::lock_guard Lock(SnapshotMutex); Snapshot = std::move(Published);
 }
 void FSlateGalleryRenderer::Motion(const GameActivityMotionEvent& E, const FPlatformWindow&) {
     const int Action = E.action & AMOTION_EVENT_ACTION_MASK;
@@ -163,7 +184,8 @@ void FSlateGalleryRenderer::Motion(const GameActivityMotionEvent& E, const FPlat
     else return;
     Event.Position = {(GameActivityPointerAxes_getX(&E.pointers[Index]) - Left) / Scale,
                       (GameActivityPointerAxes_getY(&E.pointers[Index]) - Top) / Scale};
-    Gallery.GetApplication().RouteEvent(std::move(Event));
+    Event.bSecondary = (E.buttonState & AMOTION_EVENT_BUTTON_SECONDARY) != 0;
+    Application().RouteEvent(std::move(Event));
 }
 void FSlateGalleryRenderer::OnDevice(const FDeviceEvent& E) {
     FUIEvent Event;
@@ -178,7 +200,7 @@ void FSlateGalleryRenderer::OnDevice(const FDeviceEvent& E) {
         if (Event.Key == EKey::None) return;
     } else if (E.Kind == EInputKind::Scroll && E.Code == AMOTION_EVENT_AXIS_VSCROLL) { Event.Type = EEventType::Wheel; Event.WheelDelta = E.Value; Event.Position = {(E.X - Left) / Scale, (E.Y - Top) / Scale}; }
     else if (E.Kind == EInputKind::Hover) {
-        if (E.Code == AMOTION_EVENT_ACTION_HOVER_EXIT) { Gallery.GetApplication().CancelInput(); return; }
+        if (E.Code == AMOTION_EVENT_ACTION_HOVER_EXIT) { Application().CancelInput(); return; }
         Event.Type = EEventType::PointerMove; Event.Position = {(E.X - Left) / Scale, (E.Y - Top) / Scale};
     }
     else if (E.Kind == EInputKind::Pointer) {
@@ -191,5 +213,5 @@ void FSlateGalleryRenderer::OnDevice(const FDeviceEvent& E) {
     }
     else if (E.Kind == EInputKind::Back) { Event.Type = EEventType::KeyDown; Event.Key = EKey::Escape; }
     else return;
-    Gallery.GetApplication().RouteEvent(std::move(Event));
+    Application().RouteEvent(std::move(Event));
 }
