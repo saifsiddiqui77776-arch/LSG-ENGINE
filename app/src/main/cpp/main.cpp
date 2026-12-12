@@ -428,6 +428,9 @@ extern "C" void android_main(android_app* app) {
         const auto GalleryMethod = Env->GetMethodID(ActivityClass, "useSlateGallery", "()Z");
         if (GalleryMethod && Env->CallBooleanMethod(app->activity->javaGameActivity, GalleryMethod) == JNI_TRUE)
             engine.gallery = std::make_unique<FSlateGalleryRenderer>();
+        const auto DockingMethod = Env->GetMethodID(ActivityClass, "useDockingWorkspace", "()Z");
+        if (engine.gallery && DockingMethod && Env->CallBooleanMethod(app->activity->javaGameActivity, DockingMethod) == JNI_TRUE)
+            engine.gallery->EnableDocking(app->activity->internalDataPath ? app->activity->internalDataPath : "");
         const jmethodID CubeMethod = Env->GetMethodID(ActivityClass, "useGlesCube", "()Z");
         if (CubeMethod != nullptr)
             engine.bForceGlesCube = Env->CallBooleanMethod(app->activity->javaGameActivity, CubeMethod) == JNI_TRUE;

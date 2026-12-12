@@ -12,7 +12,7 @@ if(NOT LSG_BUILD_CORE_ONLY)
   target_sources(LSGCoreTests PRIVATE PlatformInputTests.cpp DeviceInputTests.cpp
     InputDiagnosticLayoutTests.cpp CrashReportTests.cpp RHITests.cpp VulkanRHITests.cpp)
   target_sources(LSGCoreTests PRIVATE RuntimeShaderTests.cpp)
-  target_sources(LSGCoreTests PRIVATE SlateTests.cpp SlateRenderingTests.cpp)
+  target_sources(LSGCoreTests PRIVATE SlateTests.cpp SlateRenderingTests.cpp SlateDockingTests.cpp)
   target_compile_definitions(LSGCoreTests PRIVATE LSG_SLATE_CONTENT="${CMAKE_CURRENT_SOURCE_DIR}/../../../../Content/Slate")
   target_link_libraries(LSGCoreTests PRIVATE LSGSlate)
   if(UNIX AND NOT ANDROID)

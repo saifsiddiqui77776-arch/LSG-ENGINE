@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Gallery.h"
+#include "Docking.h"
 #include "AndroidInput.h"
 #include "SlateRenderer.h"
 
@@ -14,11 +15,14 @@ public:
     void Draw(const FPlatformWindow& Window, int Fps, FInputDebugOverlay& Overlay, android_app* App);
     void Motion(const GameActivityMotionEvent& Event, const FPlatformWindow& Window);
     void OnDevice(const FDeviceEvent& Event);
-    void Cancel() { Gallery.GetApplication().CancelInput(); }
+    void Cancel() { Application().CancelInput(); }
+    void EnableDocking(const std::string& Directory);
     void Release();
 private:
     LSG::Slate::FSlateText Text;
     LSG::Slate::FWidgetGallery Gallery;
+    std::unique_ptr<LSG::Slate::FDockingDemo> Docking;
+    LSG::Slate::FSlateApplication& Application() { return Docking ? Docking->GetApplication() : Gallery.GetApplication(); }
     LSG::Slate::FDrawList DrawList;
     TUniquePtr<IRHIDevice> Device;
     TUniquePtr<IRHITexture> Target;
@@ -37,4 +41,5 @@ private:
     bool bRequestText = false;
     std::weak_ptr<LSG::Slate::SWidget> EditingWidget;
     std::uint64_t FrameNumber = 0;
+    unsigned WorkspaceGeneration = 0;
 };

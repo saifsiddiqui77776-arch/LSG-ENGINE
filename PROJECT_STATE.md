@@ -1,6 +1,8 @@
 # LSG ENGINE — Project state
 
-**Current checkpoint: Phase 9 complete; Phase 10 is next and has not started.
+**Current checkpoint: Phase 10 implementation in progress on `feature/phase-10-docking`.
+Phase 9 remains accepted. Phase 10 adds a retained docking workspace, versioned
+layout persistence and Android demo; exact-commit CI and phone acceptance pending.
 The user canceled the premature Phase 34 work. This cleanup branch starts at
 `39c9602`, before the Phase 34 implementation, retaining accepted Phase 8/9 and
 their integrated histories. PR #16 and #17 are merged. Phase 34 is deferred to
@@ -11,6 +13,12 @@ acceptance evidence is in [Phase 9 validation](Docs/Phase9Validation.md).
 Build only on GitHub Actions.
 
 ## CONTINUE FROM
+- Phase 10 `3145efe`: Host workflow `48967170005` succeeds after the drawer/menu fix. Later GPU comparison and native restart-generation changes require final exact-head Host/Android verification. Restart instrumentation now requires a new native workspace generation, preventing stale snapshots from satisfying restore acceptance.
+- Phase 10 follow-up on `feature/phase-10-docking`, draft PR #20: add actual Vulkan/GLES docking pixels and restored-geometry comparison; keep floating title movement over dock centers floating, with edge drops docking. Use weak overlay callbacks and enforce serialized output size. Exact final commit CI and matching APK phone acceptance remain required. App-context rule requires the user to request Shizuku/ADB/root access before any such device access in this chat.
+- Phase 10 `0fd04c0`: Android workflow succeeds. Host and sanitizer compile/run; only drawer outside-click dismissal fails because a background tab header starts a drag before dismissal. Move dismissal ahead of background chrome. Add scrollable short-phone menus, stable visible host state (avoid per-frame visibility churn), proper side-panel/floating painter ordering and a short-menu regression. Fresh CI required.
+- Phase 10 review: 16 docking host regressions now include live split/resize cancellation rollback, floating input occlusion and atomic restart persistence. Rotate collapsed side labels, show active-tab underline, enforce manager game-thread publication and forward Android mouse secondary state. Both fresh workflows for `0fd04c0` are running; the follow-up review changes need their own pushed-head verification.
+- Phase 10 initial CI `8f3ff05`: Host and Android both stop at the same demo-label `const char*` → `TAttribute<std::string>` conversion. Explicit `std::string` fixes it. Add physical-device instrumentation and floating-window occlusion/resize coverage before fresh exact-head verification.
+- Phase 10 (2026-12-12): tab registry, dock tree/wells, split handles, tab dragging, floating windows/move/resize, context/Window menus, nomad registration, modal focus isolation, bounded toasts, left/right edge panels, Content Drawer and phone/tablet/mode defaults are implemented in LSGSlate. Android UI demo cycles GALLERY → DOCKING → CUBE; `lsg.renderer=docking` selects it directly and app-private `EditorLayout.json` restores on native-loop startup. Host regressions are manually registered in `SlateDockingTests.cpp`. CI and physical-phone done-when evidence are pending; do not start Phase 11 or claim full completion yet. Cleanup PR is merged into main, superseding its old pending note below.
 - User correction (2026-12-12): remove premature Phase 34, restore the accepted Phase 9 gallery and resume roadmap order with Phase 10 next. Replacement branch: `fix/remove-premature-phase-34`; supersede draft PR #18. No GameUI/UIDesigner modules, Android designer entry points or Phase 34 tests/evidence are included. Keep the independent official-Ubuntu CI dependency helper to avoid the observed third-party feed HTTP 403. Exact pushed-commit Host/Android verification is pending. Do not start Phase 10 as part of this cleanup. Historical checkpoints below describe earlier work and their old merge instructions are superseded.
 - Phase 9 accepted for `15cb5dbbe20d3127410a57e5b503e9da8ea65156`: exact Host `48890551601` and Android `48890551520` succeed, 1,007 host passes plus one ASTC capability skip, two stress/three overlay, 137 sanitizer (37 Slate) and 37 Android unit passes. Verified installed APKs pass multilingual/twenty-surface/density/100–200% phone case in 34.364 s and twelve real tree swipes/resume in 41.495 s: mean 60.9167 FPS, minimum 60, eight reused live rows, retained offset 1445.6 and zero RHI errors. Original thresholds unchanged. See `Docs/Phase9Validation.md`, `Docs/Evidence/Phase9-15cb5db.txt`; evidence is `/sdcard/Download/lsg-phase9-15cb5db/`. Keep PR #17 and #16 unmerged; Phase 10 remains unstarted. Earlier checkpoint/pending notes below are historical and superseded by this acceptance.
 - Phase 9 `afe91e7` Host/Android pass (1,007 host cases, 137 sanitizers, 37 Android unit cases). Rendering/density/scale phone case passes in 34.18 s; scrolling reaches all twelve swipes but fails at mean 58.75/min 55. Stage timings identify 9–12 ms serialized fence waits. Rotate two independently fenced renderer/command/atlas/instance slots and retest unchanged criteria. Failed reports remain under `/sdcard/Download/lsg-phase9-afe91e7/`.
@@ -163,7 +171,7 @@ are configured and NDK r29 is pinned; see [signing setup](Docs/AndroidSigning.md
 
 ## Build and verification
 Build only on GitHub Actions. Pushes to any branch trigger both workflows;
-Cleanup stays on `fix/remove-premature-phase-34`; finish with a PR and verify both workflows.
+Phase 10 stays on `feature/phase-10-docking`; draft PR #20 must pass both workflows and device acceptance before completion.
 Commands below describe the runners; do not run them on the phone.
 
 - [Android APK](.github/workflows/android.yml): `gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease` → `lsg-debug-apk`, `lsg-release-apk`, `lsg-input-device-tests-apk` and unit-test XML.
