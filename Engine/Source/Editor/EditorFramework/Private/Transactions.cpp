@@ -14,14 +14,20 @@ struct FRetention {
     FRetention(FObjectRegistry& InRegistry, LObject& InObject) : Registry(InRegistry), Object(&InObject) {}
     ~FRetention() { if (auto* Value = Object.GetEvenIfPendingKill()) Registry.ReleaseObject(*Value); }
 };
+struct FValueDeleter {
+    const FProperty* Property;
+    void operator()(void* Data) const {
+        Property->DestroyValue(Data);
+        ::operator delete(Data,std::align_val_t(std::max(static_cast<std::size_t>(Property->GetAlignment()),alignof(std::max_align_t))));
+    }
+};
 struct FValue {
     const FProperty& Property;
-    void* Data;
+    std::unique_ptr<void,FValueDeleter> Data;
     explicit FValue(const FProperty& P, const void* Object) : Property(P),
-        Data(::operator new(static_cast<std::size_t>(P.GetSize()), std::align_val_t(P.GetAlignment()))) {
-        P.InitializeValue(Data); P.CopyValuePtr(Data, P.ContainerPtrToValuePtr(Object));
+        Data(::operator new(static_cast<std::size_t>(P.GetSize()), std::align_val_t(std::max(static_cast<std::size_t>(P.GetAlignment()),alignof(std::max_align_t)))),FValueDeleter{&P}) {
+        P.InitializeValue(Data.get()); P.CopyValuePtr(Data.get(), P.ContainerPtrToValuePtr(Object));
     }
-    ~FValue() { Property.DestroyValue(Data); ::operator delete(Data, std::align_val_t(Property.GetAlignment())); }
 };
 struct FSnapshot {
     TWeakObjectPtr<> Object;
@@ -33,11 +39,11 @@ struct FSnapshot {
         return std::all_of(Roots.begin(), Roots.end(), [](const auto& Root) { return Root->Object.Get() != nullptr; });
     }
     void Apply() const {
-        for (const auto& V : Values) V->Property.CopyValuePtr(V->Property.ContainerPtrToValuePtr(Object.Get()), V->Data);
+        for (const auto& V : Values) V->Property.CopyValuePtr(V->Property.ContainerPtrToValuePtr(Object.Get()), V->Data.get());
     }
     bool Equals(const FSnapshot& Other) const {
         for (std::size_t I = 0; I < Values.size(); ++I)
-            if (!Values[I]->Property.ValuesIdentical(Values[I]->Data, Other.Values[I]->Data)) return false;
+            if (!Values[I]->Property.ValuesIdentical(Values[I]->Data.get(), Other.Values[I]->Data.get())) return false;
         return true;
     }
 };
@@ -69,7 +75,7 @@ struct FTransactionManager::FImpl {
             const auto Bytes = static_cast<std::size_t>(P.GetSize()) + P.ValueToText(P.ContainerPtrToValuePtr(&Object)).size();
             if (Bytes > Budget - std::min(Budget, Out.Bytes)) { bOk = false; return; }
             auto Value = std::make_unique<FValue>(P, &Object);
-            P.VisitObjectReferences(Value->Data, [&](LObject* Ref) {
+            P.VisitObjectReferences(Value->Data.get(), [&](LObject* Ref) {
                 if (!bOk) return;
                 if (!Registry.RetainObject(*Ref)) { bOk = false; return; }
                 Out.Roots.push_back(std::make_shared<FRetention>(Registry, *Ref));

@@ -139,6 +139,18 @@ private:
     uint64 Seen=~uint64(0);
     std::vector<std::string> Names;
 };
+class SModelTextBox final : public SEditableTextBox {
+public:
+    std::function<std::string()> Read;
+protected:
+    bool PollAttributes() override {
+        const auto Value=Read ? Read() : std::string();
+        if (Value!=Last) { Last=Value; SetText(Value); return true; }
+        return SEditableTextBox::PollAttributes();
+    }
+private:
+    std::string Last;
+};
 class SConsoleInput final : public SEditableTextBox {
 public:
     FEditorConsole* Console = nullptr;
@@ -352,13 +364,19 @@ FWidget FEditorShell::FImpl::LogPanel() {
 }
 FWidget FEditorShell::FImpl::SettingsPanel(ESettingScope Scope) {
     auto Column=std::make_shared<SVerticalBox>();
+    std::vector<std::pair<std::string,std::weak_ptr<SEditableTextBox>>> Inputs;
     for (const auto& [Id,S] : Settings.GetAll()) if (S.Scope==Scope) {
         Column->AddSlot(FSlot{.Widget=Text(S.Category+" / "+S.Label)});
-        auto Input=std::make_shared<SEditableTextBox>(); Input->SetText(S.Value);
+        auto Input=std::make_shared<SModelTextBox>(); Input->Read=[this,Id] { return Settings.Get(Id); }; Input->SetText(S.Value);
         Input->OnCommitted=[this,Id](const auto& Value) { if (!Settings.Set(Id,Value)) { Notify("Invalid setting: "+Id); return; } Notify(PersistSettings() ? "Settings saved" : "Could not save settings"); };
-        Column->AddSlot(FSlot{.Widget=Input});
+        Column->AddSlot(FSlot{.Widget=Input}); Inputs.emplace_back(Id,Input); Controls["Setting."+Id]={Input};
     }
-    Column->AddSlot(FSlot{.Widget=Button("Save settings",[this] { Notify(PersistSettings() ? "Settings saved" : "Could not save settings"); })});
+    auto SaveSettings=Button("Save settings",[this,Inputs] {
+        auto Parsed=Settings;
+        for (const auto& [Id,Weak] : Inputs) if (auto W=Weak.lock()) if (!Parsed.Set(Id,W->GetText())) { Notify("Invalid setting: "+Id); return; }
+        Settings=std::move(Parsed); Notify(PersistSettings() ? "Settings saved" : "Could not save settings");
+    }); Controls[Scope==ESettingScope::Editor ? "SavePreferences" : "SaveProjectSettings"]={SaveSettings};
+    Column->AddSlot(FSlot{.Widget=SaveSettings});
     return Scroll(Column);
 }
 FWidget FEditorShell::FImpl::ShortcutsPanel() {
@@ -387,7 +405,7 @@ FWidget FEditorShell::FImpl::Panel(const std::string& Id) {
         auto Column=std::make_shared<SVerticalBox>(); Column->AddSlot(FSlot{.Widget=Text("Framework test property")});
         auto ValueRow=std::make_shared<SHorizontalBox>();
         ValueRow->AddSlot(FSlot{.Widget=Bound([this] { return "Value: "+std::to_string(Document->TestValue); })});
-        auto Input=std::make_shared<SEditableTextBox>(); Input->SetText(std::to_string(Document->TestValue));
+        auto Input=std::make_shared<SModelTextBox>(); Input->Read=[this] { return std::to_string(Document->TestValue); }; Input->SetText(std::to_string(Document->TestValue));
         Input->OnCommitted=[this](const std::string& Value) { int64 Parsed=0; if (LSG::ReflectionText::ParseInt(Value,Parsed) && Parsed>=-1000000 && Parsed<=1000000) Edit(static_cast<int32>(Parsed)); else Notify("Enter a whole number between -1000000 and 1000000"); };
         ValueRow->AddSlot(FSlot{.Widget=Input,.Fill=1}); Column->AddSlot(FSlot{.Widget=ValueRow}); Controls["TestProperty"]={Input};
         auto Actions=std::make_shared<SHorizontalBox>();
@@ -446,6 +464,7 @@ void FEditorShell::SetStoragePath(std::string Directory) {
     I.Settings.Load(I.Directory+"/EditorPreferences.ini",ESettingScope::Editor); I.Settings.Load(I.Directory+"/ProjectSettings.ini",ESettingScope::Project);
     I.PersistSettings(); LoadShortcuts(I.Directory+"/Shortcuts.ini",*I.Commands); I.Console.Load(I.Directory+"/Console.ini");
     I.Tabs->RestoreFile(I.Directory+"/EditorShellLayout.json");
+    I.Workspace->Initialize(I.Tabs);
     if (I.Recovery.HasRecovery()) {
         I.Workspace->ShowModal("Recover unsaved changes?",Text("A recovery snapshot is available. Accept restores it; Cancel discards it."),[this](bool bAccept) { if (bAccept) Impl->Recover(); else Impl->Recovery.Discard(); });
     }

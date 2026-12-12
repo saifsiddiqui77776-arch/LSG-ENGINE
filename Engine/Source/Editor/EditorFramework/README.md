@@ -41,6 +41,11 @@ project settings expose the project name. This is the extensible framework for
 later phase settings. Shortcuts use canonical `Ctrl+Shift+Z`-style names or `None`;
 duplicate chords fail and shortcut file loads are transactional.
 
+Model text fields refresh after saved-document startup and undo/redo. Settings Save
+validates and applies all current form fields together; pressing Enter applies an
+individual field. Narrow frames combine menus and move toolbar actions into overflow.
+The log follows new entries while scrolled to the bottom, preserving manual scrollback.
+
 `FEditorRecovery` saves full registry archives atomically, with a separate pending
 marker. Autosaving does not clear document dirty state. Launch offers Restore or
 Discard when a marker and snapshot exist. Loading stages the archive and never

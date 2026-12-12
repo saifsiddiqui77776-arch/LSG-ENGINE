@@ -218,3 +218,12 @@ TEST(EditorFrameworkTests, OutputLogPaintsSeverityColorsAfterOpeningAndAfterNewC
     for (const auto& E : Draw) if (E.Text.find("Unique severity marker")!=std::string::npos) { bFound=true; EXPECT_NEAR(E.Color.R,.95f,.001f); EXPECT_NEAR(E.Color.G,.25f,.001f); }
     EXPECT_TRUE(bFound);
 }
+TEST(EditorFrameworkTests, RestartedPropertyInputAndUndoStaySynchronizedWithTheDocument) {
+    FTempDirectory Dir;
+    { FEditorShell Shell; Shell.SetStoragePath(*Dir.Path); ASSERT_TRUE(Shell.SetTestValue(23)); ASSERT_TRUE(Shell.Save()); }
+    FEditorShell Shell; Shell.SetStoragePath(*Dir.Path); FDrawList Draw;
+    Shell.Frame({960,540},.016,Draw); Shell.Frame({960,540},.016,Draw); Tap(Shell,"TestProperty");
+    ASSERT_TRUE(Shell.GetApplication().GetFocus()); EXPECT_EQ(Shell.GetApplication().GetFocus()->GetEditableText(),"23");
+    ASSERT_TRUE(Shell.SetTestValue(56)); Shell.Frame({960,540},.016,Draw); EXPECT_EQ(Shell.GetApplication().GetFocus()->GetEditableText(),"56");
+    ASSERT_TRUE(Shell.GetTransactions().Undo()); Shell.Frame({960,540},.016,Draw); EXPECT_EQ(Shell.GetApplication().GetFocus()->GetEditableText(),"23");
+}

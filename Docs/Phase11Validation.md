@@ -20,6 +20,11 @@ reported. The final follow-up also adds compact chrome, idempotent mode panels,
 dynamic log categories/severity colors and Vulkan/GLES editor-frame images. Fresh
 exact-head CI remains required.
 
+Startup review also refreshes panel editors after loading persisted settings and
+shortcuts, synchronizes the property input after undo/redo, applies settings form
+fields together on Save, and uses aligned unique ownership for snapshot values.
+The original worktree remains intact; this session now uses the Phase 11 worktree.
+
 Host regression cases are manually registered in `EditorFrameworkTests.cpp` and
 included in the existing ASan/LSan job. They exercise composite snapshots, nested
 cancel, deduplication/no-op, dirty state across save, redo branching, retained GC

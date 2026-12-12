@@ -28,7 +28,6 @@
 - Speed — memory aur async file read dheeme hain, baad me theek karna.
 - Phase 5 — Phone par touch aur text tests pass. Baaki sirf release wale checks.
 - Phone — Daaye kinare ka swipe theek karna aur bachi hui jaanch.
-- Phase 11 — Editor, undo aur console ki jaanch baaki hai.
 
 ## 🔜 RELEASE SE PEHLE
 
