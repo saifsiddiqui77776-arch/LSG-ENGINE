@@ -523,3 +523,8 @@
 
 /thirdparty/                                  @godotengine/buildsystem
 /thirdparty/jolt_physics/                     @godotengine/buildsystem @godotengine/jolt-physics
+
+# LSG ENGINE (project-owned files)
+
+/branding/                                    @saifsiddiqui77776-arch
+/docs/                                        @saifsiddiqui77776-arch
