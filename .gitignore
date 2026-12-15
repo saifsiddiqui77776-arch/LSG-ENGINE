@@ -400,3 +400,6 @@ $RECYCLE.BIN/
 # LSG: third-party reference screenshots are design references only
 docs/UI_REFERENCE/*
 !docs/UI_REFERENCE/README.md
+
+# Local AI tool attachments
+.gemini/

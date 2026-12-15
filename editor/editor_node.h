@@ -350,6 +350,18 @@ private:
 
 	Control *menu_btn_spacer = nullptr;
 	MenuButton *main_menu_button = nullptr;
+	MenuButton *level_menu = nullptr;
+	enum LevelAction {
+		LEVEL_OUTLINER,
+		LEVEL_DETAILS,
+		LEVEL_CONTENT,
+		LEVEL_OUTPUT,
+		LEVEL_TOGGLE_DOCKS,
+		LEVEL_RESET,
+		LEVEL_SAVE,
+		LEVEL_EXPORT,
+		LEVEL_COMMANDS,
+	};
 	MenuBar *main_menu_bar = nullptr;
 
 	PopupMenu *apple_menu = nullptr;
@@ -749,6 +761,8 @@ private:
 
 	void _update_main_menu_type();
 	void _update_lsg_menu();
+	void _update_level_selection();
+	void _level_action(int p_action);
 	void _add_to_main_menu(const String &p_name, PopupMenu *p_menu);
 
 	void _bottom_panel_resized();

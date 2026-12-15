@@ -151,6 +151,7 @@ private:
 	//void _dragged(const Point2& p_ofs);
 	void _meta_clicked(const String &p_meta);
 	void _clear_request();
+	void _submit_console_command(const String &p_text, LineEdit *p_input);
 	static void _undo_redo_cbk(void *p_self, const String &p_name);
 
 	void _rebuild_log();

@@ -53,6 +53,10 @@
 #include "servers/display/display_server.h"
 #include "servers/rendering/rendering_server.h"
 
+#ifdef ANDROID_ENABLED
+#include "main/app_icon.gen.h"
+#endif
+
 void ProjectDialog::_set_message(const String &p_msg, MessageType p_type, InputType p_input_type) {
 	msg->set_text(p_msg);
 
@@ -597,7 +601,8 @@ void ProjectDialog::ok_pressed() {
 		project_features.sort();
 		initial_settings["application/config/features"] = project_features;
 		initial_settings["application/config/name"] = project_name->get_text().strip_edges();
-		initial_settings["application/config/icon"] = "res://icon.svg";
+		const String icon_file = EditorSettings::is_lsg_editor() ? "icon.png" : "icon.svg";
+		initial_settings["application/config/icon"] = "res://" + icon_file;
 		ProjectSettings::CustomMap extra_settings = EditorNode::get_initial_settings();
 		for (const KeyValue<String, Variant> &extra_setting : extra_settings) {
 			// Merge with other initial settings defined above.
@@ -610,13 +615,22 @@ void ProjectDialog::ok_pressed() {
 			return;
 		}
 
-		// Store default project icon in SVG format.
-		Ref<FileAccess> fa_icon = FileAccess::open(path.path_join("icon.svg"), FileAccess::WRITE, &err);
+		Ref<FileAccess> fa_icon = FileAccess::open(path.path_join(icon_file), FileAccess::WRITE, &err);
 		if (err != OK) {
-			_set_message(TTRC("Couldn't create icon.svg in project path."), MESSAGE_ERROR);
+			_set_message(TTRC("Couldn't create the project icon."), MESSAGE_ERROR);
 			return;
 		}
-		fa_icon->store_string(get_default_project_icon());
+#ifdef ANDROID_ENABLED
+		if (EditorSettings::is_lsg_editor()) {
+			if (!fa_icon->store_buffer(app_icon_png, sizeof(app_icon_png))) {
+				_set_message(TTRC("Couldn't write the project icon."), MESSAGE_ERROR);
+				return;
+			}
+		} else
+#endif
+		{
+			fa_icon->store_string(get_default_project_icon());
+		}
 
 		EditorVCSInterface::create_vcs_metadata_files(EditorVCSInterface::VCSMetadata(vcs_metadata_selection->get_selected()), path);
 

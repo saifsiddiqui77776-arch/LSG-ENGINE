@@ -1750,6 +1750,9 @@ void EditorNode::_viewport_resized() {
 		if (EditorSettings::is_lsg_editor() && main_menu_button) {
 			_update_lsg_menu();
 		}
+		if (level_menu) {
+			_update_level_selection();
+		}
 	}
 }
 
@@ -8445,11 +8448,63 @@ void EditorNode::_add_to_main_menu(const String &p_name, PopupMenu *p_menu) {
 
 void EditorNode::_update_lsg_menu() {
 	const String project = GLOBAL_GET("application/config/name");
-	const bool wide = DisplayServer::get_singleton()->window_get_size().x >= 1100 * EDSCALE;
+	const bool wide = DisplayServer::get_singleton()->window_get_size().x >= 1250 * EDSCALE;
 	main_menu_button->set_auto_translate_mode(Node::AUTO_TRANSLATE_MODE_DISABLED);
-	main_menu_button->set_text(wide && !project.is_empty() ? project.left(16) : String());
+	main_menu_button->set_text(wide && !project.is_empty() ? project.left(12) : String());
 	main_menu_button->set_tooltip_text("LSG ENGINE · " + TTR("Main Menu") + "\n" + project);
 	main_menu_button->set_custom_minimum_size(Size2(48, 48) * EDSCALE);
+}
+
+void EditorNode::_update_level_selection() {
+	const int count = editor_selection->get_selection().size();
+	const bool wide = DisplayServer::get_singleton()->window_get_size().x >= 1000 * EDSCALE;
+	level_menu->set_text(wide ? (count ? vformat(TTR("Level (%d)"), count) : TTR("Level")) : String());
+	level_menu->set_tooltip_text(vformat(TTR("Level Editor · Selected nodes: %d"), count));
+}
+
+void EditorNode::_level_action(int p_action) {
+	EditorDock *dock = nullptr;
+	switch (p_action) {
+		case LEVEL_OUTLINER:
+			dock = SceneTreeDock::get_singleton();
+			break;
+		case LEVEL_DETAILS:
+			dock = InspectorDock::get_singleton();
+			break;
+		case LEVEL_CONTENT:
+			dock = FileSystemDock::get_singleton();
+			break;
+		case LEVEL_OUTPUT:
+			dock = log;
+			break;
+		case LEVEL_TOGGLE_DOCKS:
+			distraction_free->set_pressed(!is_distraction_free_mode_enabled());
+			_toggle_distraction_free_mode();
+			return;
+		case LEVEL_RESET:
+			break;
+		case LEVEL_SAVE:
+			_menu_option(SCENE_SAVE_ALL_SCENES);
+			return;
+		case LEVEL_EXPORT:
+			_menu_option(PROJECT_EXPORT);
+			return;
+		case LEVEL_COMMANDS:
+			_open_command_palette();
+			return;
+		default:
+			return;
+	}
+	if (is_distraction_free_mode_enabled()) {
+		_level_action(LEVEL_TOGGLE_DOCKS);
+	}
+	if (p_action == LEVEL_RESET) {
+		editor_dock_manager->load_docks_from_config(default_layout, "docks");
+		bottom_panel->load_layout_from_config(default_layout, EDITOR_NODE_CONFIG_SECTION);
+	} else {
+		editor_dock_manager->force_focus_dock(dock);
+	}
+	save_editor_layout_delayed();
 }
 
 void EditorNode::_update_main_menu_type() {
@@ -9379,7 +9434,7 @@ EditorNode::EditorNode() {
 	file_menu = memnew(PopupMenu);
 	file_menu->connect(SceneStringName(id_pressed), callable_mp(this, &EditorNode::_menu_option));
 	file_menu->connect("about_to_popup", callable_mp(this, &EditorNode::_update_file_menu_opened));
-	_add_to_main_menu(TTRC("Scene"), file_menu);
+	_add_to_main_menu(EditorSettings::is_lsg_editor() ? TTRC("File") : TTRC("Scene"), file_menu);
 
 	project_menu = memnew(PopupMenu);
 	project_menu->connect(SceneStringName(id_pressed), callable_mp(this, &EditorNode::_menu_option));
@@ -9398,6 +9453,29 @@ EditorNode::EditorNode() {
 	_add_to_main_menu(TTRC("Help"), help_menu);
 
 	_update_main_menu_type();
+	if (EditorSettings::is_lsg_editor()) {
+		level_menu = memnew(MenuButton);
+		level_menu->set_theme_type_variation("MainScreenButton");
+		level_menu->set_button_icon(theme->get_icon(SNAME("Panels3"), EditorStringName(EditorIcons)));
+		level_menu->set_custom_minimum_size(Size2(48, 48) * EDSCALE);
+		level_menu->set_accessibility_name(TTRC("Level Editor"));
+		title_bar->add_child(level_menu);
+		PopupMenu *actions = level_menu->get_popup();
+		actions->add_item(TTRC("World Outliner"), LEVEL_OUTLINER);
+		actions->add_item(TTRC("Details"), LEVEL_DETAILS);
+		actions->add_item(TTRC("Content Drawer"), LEVEL_CONTENT);
+		actions->add_item(TTRC("Output Log / Console"), LEVEL_OUTPUT);
+		actions->add_separator();
+		actions->add_item(TTRC("Toggle Panels"), LEVEL_TOGGLE_DOCKS);
+		actions->add_item(TTRC("Reset Phone Layout"), LEVEL_RESET);
+		actions->add_separator();
+		actions->add_item(TTRC("Save All Scenes"), LEVEL_SAVE);
+		actions->add_item(TTRC("Export Project..."), LEVEL_EXPORT);
+		actions->add_item(TTRC("Command Palette..."), LEVEL_COMMANDS);
+		actions->connect(SceneStringName(id_pressed), callable_mp(this, &EditorNode::_level_action));
+		editor_selection->connect("selection_changed", callable_mp(this, &EditorNode::_update_level_selection));
+		_update_level_selection();
+	}
 
 	// Spacer to center 2D / 3D / Script buttons.
 	left_spacer = memnew(HBoxContainer);
@@ -9503,6 +9581,10 @@ EditorNode::EditorNode() {
 	// Instantiate and place editor docks.
 
 	memnew(SceneTreeDock(scene_root, editor_selection, editor_data));
+	if (EditorSettings::is_lsg_editor()) {
+		SceneTreeDock::get_singleton()->set_layout_key("Scene");
+		SceneTreeDock::get_singleton()->set_title(TTRC("World Outliner"));
+	}
 	editor_dock_manager->add_dock(SceneTreeDock::get_singleton());
 
 	memnew(ImportDock);
@@ -9513,9 +9595,18 @@ EditorNode::EditorNode() {
 	filesystem_dock->connect("instantiate", callable_mp(this, &EditorNode::_instantiate_request));
 	filesystem_dock->connect("display_mode_changed", callable_mp(this, &EditorNode::_save_editor_layout));
 	get_project_settings()->connect_filesystem_dock_signals(filesystem_dock);
+	if (EditorSettings::is_lsg_editor()) {
+		filesystem_dock->set_layout_key("FileSystem");
+		filesystem_dock->set_title(TTRC("Content Drawer"));
+		filesystem_dock->set_default_slot(EditorDock::DOCK_SLOT_BOTTOM);
+	}
 	editor_dock_manager->add_dock(filesystem_dock);
 
 	memnew(InspectorDock(editor_data));
+	if (EditorSettings::is_lsg_editor()) {
+		InspectorDock::get_singleton()->set_layout_key("Inspector");
+		InspectorDock::get_singleton()->set_title(TTRC("Details"));
+	}
 	editor_dock_manager->add_dock(InspectorDock::get_singleton());
 
 	memnew(SignalsDock);
@@ -9525,10 +9616,13 @@ EditorNode::EditorNode() {
 	editor_dock_manager->add_dock(GroupsDock::get_singleton());
 
 	history_dock = memnew(HistoryDock);
+	if (EditorSettings::is_lsg_editor()) {
+		history_dock->set_default_slot(EditorDock::DOCK_SLOT_LEFT_UR);
+	}
 	editor_dock_manager->add_dock(history_dock);
 
 	// Add some offsets to make LEFT_R and RIGHT_L docks wider than minsize.
-	const int dock_hsize = 280;
+	const int dock_hsize = EditorSettings::is_lsg_editor() ? CLAMP(int(DisplayServer::get_singleton()->window_get_size().x / EDSCALE * 0.19), 180, 280) : 280;
 	// By default there is only 3 visible, so set 2 split offsets for them.
 	const int dock_hsize_scaled = dock_hsize * EDSCALE;
 	main_hsplit->set_split_offsets({ dock_hsize_scaled, -dock_hsize_scaled });
@@ -9541,6 +9635,10 @@ EditorNode::EditorNode() {
 	center_split->set_dragger_visibility(SplitContainer::DRAGGER_HIDDEN);
 
 	log = memnew(EditorLog);
+	if (EditorSettings::is_lsg_editor()) {
+		log->set_layout_key("Output");
+		log->set_title(TTRC("Output Log"));
+	}
 	editor_dock_manager->add_dock(log);
 
 	center_split->connect(SceneStringName(resized), callable_mp(this, &EditorNode::_vp_resized));
@@ -9944,8 +10042,14 @@ EditorNode::EditorNode() {
 	{
 		const String filesystem_key = filesystem_dock->get_effective_layout_key();
 		const String history_key = history_dock->get_effective_layout_key();
-		default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_LEFT_BR), vformat("%s,%s", filesystem_key, history_key));
-		default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_LEFT_BR) + "_selected_tab_idx", 0);
+		if (EditorSettings::is_lsg_editor()) {
+			const String left = DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_LEFT_UR);
+			default_layout->set_value(docks_section, left, String(default_layout->get_value(docks_section, left)) + "," + history_key);
+			default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_BOTTOM), filesystem_key + "," + log->get_effective_layout_key());
+		} else {
+			default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_LEFT_BR), vformat("%s,%s", filesystem_key, history_key));
+			default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_LEFT_BR) + "_selected_tab_idx", 0);
+		}
 	}
 	{
 		const String inspector_key = InspectorDock::get_singleton()->get_effective_layout_key();
@@ -9984,6 +10088,11 @@ EditorNode::EditorNode() {
 
 		Dictionary offsets;
 		offsets[output_key] = -270;
+		if (EditorSettings::is_lsg_editor()) {
+			const int drawer_height = CLAMP(int(DisplayServer::get_singleton()->window_get_size().y / EDSCALE * 0.4), 160, 270);
+			offsets[filesystem_dock->get_effective_layout_key()] = -drawer_height;
+			offsets[output_key] = -drawer_height;
+		}
 		offsets[audio_key] = -450;
 		offsets[shader_key] = -348;
 		default_layout->set_value(EDITOR_NODE_CONFIG_SECTION, "bottom_panel_offsets", offsets);

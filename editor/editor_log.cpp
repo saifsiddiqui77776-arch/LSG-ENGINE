@@ -487,6 +487,34 @@ void EditorLog::_reset_message_counts() {
 	}
 }
 
+void EditorLog::_submit_console_command(const String &p_text, LineEdit *p_input) {
+	const String command = p_text.strip_edges().to_lower();
+	p_input->clear();
+	if (command.is_empty()) {
+		return;
+	}
+	EditorNode *editor = EditorNode::get_singleton();
+	if (command == "clear") {
+		_clear_request();
+	} else if (command == "scene") {
+		Node *root = editor->get_edited_scene();
+		add_message(root ? root->get_tree_string_pretty() : TTR("No scene open."));
+	} else if (command == "selection") {
+		const List<Node *> nodes = editor->get_editor_selection()->get_full_selected_node_list();
+		if (nodes.is_empty()) {
+			add_message(TTR("No nodes selected."));
+		}
+		for (Node *node : nodes) {
+			add_message(String(node->get_path()) + " (" + node->get_class() + ")");
+		}
+	} else {
+		if (command != "help") {
+			add_message(TTR("Unknown command."), MSG_TYPE_WARNING);
+		}
+		add_message(TTR("Commands: scene, selection, clear, help"));
+	}
+}
+
 EditorLog::EditorLog() {
 	set_name(TTRC("Output"));
 	set_icon_name("Output");
@@ -527,6 +555,13 @@ EditorLog::EditorLog() {
 	log->set_deselect_on_focus_loss_enabled(false);
 	log->connect("meta_clicked", callable_mp(this, &EditorLog::_meta_clicked));
 	vb_left->add_child(log);
+	if (EditorSettings::is_lsg_editor()) {
+		LineEdit *console = memnew(LineEdit);
+		console->set_placeholder(TTRC("Console · help, scene, selection, clear"));
+		console->set_accessibility_name(TTRC("Editor Console"));
+		console->connect("text_submitted", callable_mp(this, &EditorLog::_submit_console_command).bind(console));
+		vb_left->add_child(console);
+	}
 
 	HFlowContainer *bottom_hf = memnew(HFlowContainer);
 	bottom_hf->set_alignment(FlowContainer::ALIGNMENT_END);

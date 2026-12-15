@@ -531,7 +531,7 @@ void Node3DEditorViewport::_update_navigation_controls_visibility() {
 	bool show_viewport_rotation_gizmo = EDITOR_GET("editors/3d/navigation/show_viewport_rotation_gizmo") && (!previewing_cinema && !previewing_camera);
 	rotation_control->set_visible(show_viewport_rotation_gizmo);
 
-	bool show_viewport_navigation_gizmo = EDITOR_GET("editors/3d/navigation/show_viewport_navigation_gizmo") && (!previewing_cinema && !previewing_camera);
+	bool show_viewport_navigation_gizmo = !EditorSettings::is_lsg_editor() && EDITOR_GET("editors/3d/navigation/show_viewport_navigation_gizmo") && (!previewing_cinema && !previewing_camera);
 	position_control->set_visible(show_viewport_navigation_gizmo);
 	look_control->set_visible(show_viewport_navigation_gizmo);
 }

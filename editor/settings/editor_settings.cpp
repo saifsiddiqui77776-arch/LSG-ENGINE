@@ -1013,9 +1013,10 @@ void EditorSettings::_load_defaults(Ref<ConfigFile> p_extra_config) {
 	_initial_set("editors/3d/navigation/show_viewport_rotation_gizmo", true);
 	bool should_show_viewport_navigation_gizmo = false;
 #ifdef ANDROID_ENABLED
-	should_show_viewport_navigation_gizmo = true;
+	should_show_viewport_navigation_gizmo = !is_android_editor;
 #endif
 	_initial_set("editors/3d/navigation/show_viewport_navigation_gizmo", should_show_viewport_navigation_gizmo);
+	props["editors/3d/navigation/show_viewport_navigation_gizmo"].hide_from_editor = is_android_editor;
 
 	// 3D: Freelook
 	EDITOR_SETTING_BASIC(Variant::INT, PROPERTY_HINT_ENUM, "editors/3d/freelook/freelook_navigation_scheme", 0, "Default,Partially Axis-Locked (id Tech),Fully Axis-Locked (Minecraft)")
