@@ -396,3 +396,7 @@ $RECYCLE.BIN/
 *.msp
 *.lnk
 *.generated.props
+
+# LSG: third-party reference screenshots are design references only
+docs/UI_REFERENCE/*
+!docs/UI_REFERENCE/README.md
