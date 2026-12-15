@@ -51,6 +51,11 @@
 #include "scene/scene_string_names.h"
 #include "servers/display/display_server.h"
 
+#ifdef ANDROID_ENABLED
+#include "main/app_icon.gen.h"
+#include "scene/resources/image_texture.h"
+#endif
+
 // Theme configuration.
 
 uint32_t EditorThemeManager::ThemeConfiguration::hash() {
@@ -202,6 +207,17 @@ Ref<EditorTheme> EditorThemeManager::_create_base_theme(const Ref<EditorTheme> &
 			editor_register_icons(theme, config.dark_icon_and_font, config.icon_saturation, config.thumb_size, config.gizmo_handle_scale);
 		}
 
+#ifdef ANDROID_ENABLED
+		if (!OS::get_singleton()->has_feature("xr_editor")) {
+			Ref<Image> logo = memnew(Image(app_icon_png, sizeof(app_icon_png)));
+			const int about_size = Math::round(96 * EDSCALE);
+			logo->resize(about_size, about_size, Image::INTERPOLATE_LANCZOS);
+			theme->set_icon("Logo", EditorStringName(EditorIcons), ImageTexture::create_from_image(logo));
+			const int header_size = Math::round(28 * EDSCALE);
+			logo->resize(header_size, header_size, Image::INTERPOLATE_LANCZOS);
+			theme->set_icon("TitleBarLogo", EditorStringName(EditorIcons), ImageTexture::create_from_image(logo));
+		}
+#endif
 		OS::get_singleton()->benchmark_end_measure(get_benchmark_key(), "Register Icons");
 	}
 
@@ -344,6 +360,9 @@ EditorThemeManager::ThemeConfiguration EditorThemeManager::_create_theme_config(
 			} else if (config.preset == "Gray") {
 				preset_accent_color = Color(0.44, 0.73, 0.98);
 				preset_base_color = Color(0.24, 0.24, 0.24);
+			} else if (config.preset == "LSG Dark") {
+				preset_accent_color = Color::html("0a84ff");
+				preset_base_color = Color::html("25262b");
 			} else if (config.preset == "Light") {
 				preset_accent_color = Color(0.18, 0.50, 1.00);
 				preset_base_color = Color(0.9, 0.9, 0.9);

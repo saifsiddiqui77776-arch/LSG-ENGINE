@@ -1,5 +1,5 @@
 # Session handoff
 
-Phase 00 audited `main` at `688aa607d34aa9bd720f781787aa6a4b1569b8d1`. Local asset and mode repairs match upstream. Gradle startup passed. Initial CI lacked a parent commit, local SCons is missing and no APK was tested.
+Phase 01 changes are local on `main` based on `97de3e1`. The Android editor now uses the approved LSG assets, theme and compact workspace preferences. Phase 00 APK verification remains open.
 
-Next publish the reviewed repairs and audit together, then follow the [Android build guide](ANDROID_BUILD.md) on that revision. Record the run URL and artifact checks. Leave package ID, rendering and GDScript unchanged during baseline testing.
+Next build the changed revision using SDK 36, NDK 29.0.14206865 and working Maven access. Run the [device checklist](phases/PHASE_01_BRANDING_AND_SHELL.md) before marking Phase 01 verified. Local Clang syntax and AAPT2 compilation passed. The phone lacks the pinned toolchain and Gradle dependency resolution failed. No editor APK was produced.

@@ -173,6 +173,8 @@ android {
     flavorDimensions = ["android_distribution"]
     productFlavors {
         android {
+            applicationId "com.lsg.engine"
+            manifestPlaceholders += [editorAppName: "LSG ENGINE"]
             dimension "android_distribution"
             missingDimensionStrategy 'products', 'editor'
             ndk {
@@ -205,6 +207,7 @@ android {
             targetSdkVersion 32
         }
     }
+    sourceSets.android.res.srcDir("../../../../branding/lsg-assets-pack/app/src/main/res")
 }
 
 dependencies {

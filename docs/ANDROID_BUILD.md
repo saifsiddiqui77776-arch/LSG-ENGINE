@@ -1,5 +1,7 @@
 # Android baseline
 
+The original package checks below apply to Phase 00. From Phase 01 the standard Android flavor uses `com.lsg.engine` with `com.lsg.engine.debug` for debug and `com.lsg.engine.benchmark` for benchmarks. Local release builds without production signing keep the `.release` suffix. The new package has independent app storage.
+
 `platform/android/java/app/config.gradle` specifies Java 17, AGP 8.13.2, SDK 36, minimum API 24, Build Tools 36.1.0 and NDK 29.0.14206865. The wrapper selects Gradle 8.14.5.
 
 ## Observed checks

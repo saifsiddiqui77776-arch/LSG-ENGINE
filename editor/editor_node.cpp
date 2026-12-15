@@ -399,7 +399,7 @@ void EditorNode::_update_title() {
 		// Display the "modified" mark before anything else so that it can always be seen in the OS task bar.
 		title = vformat("(*) %s", title);
 	}
-	DisplayServer::get_singleton()->window_set_title(title + String(" - ") + GODOT_VERSION_NAME);
+	DisplayServer::get_singleton()->window_set_title(title + String(" - ") + (EditorSettings::is_lsg_editor() ? "LSG ENGINE" : GODOT_VERSION_NAME));
 	if (project_title) {
 		project_title->set_text(title);
 	}
@@ -751,7 +751,7 @@ void EditorNode::_update_system_menu_icons(bool p_dark_mode) {
 		help_menu->set_item_icon(help_menu->get_item_index(HELP_ABOUT), get_editor_theme_native_menu_icon(SNAME("Godot"), menu_type == MENU_TYPE_GLOBAL, p_dark_mode));
 	}
 #else
-	help_menu->set_item_icon(help_menu->get_item_index(HELP_ABOUT), get_editor_theme_native_menu_icon(SNAME("Godot"), menu_type == MENU_TYPE_GLOBAL, p_dark_mode));
+	help_menu->set_item_icon(help_menu->get_item_index(HELP_ABOUT), get_editor_theme_native_menu_icon(EditorSettings::is_lsg_editor() ? SNAME("TitleBarLogo") : SNAME("Godot"), menu_type == MENU_TYPE_GLOBAL, p_dark_mode));
 #endif
 	help_menu->set_item_icon(help_menu->get_item_index(HELP_SUPPORT_GODOT_DEVELOPMENT), get_editor_theme_native_menu_icon(SNAME("Heart"), menu_type == MENU_TYPE_GLOBAL, p_dark_mode));
 }
@@ -1747,6 +1747,9 @@ void EditorNode::_viewport_resized() {
 	Window *w = get_window();
 	if (w) {
 		was_window_windowed_last = w->get_mode() == Window::MODE_WINDOWED;
+		if (EditorSettings::is_lsg_editor() && main_menu_button) {
+			_update_lsg_menu();
+		}
 	}
 }
 
@@ -6522,6 +6525,11 @@ void EditorNode::_save_editor_layout() {
 	config->load(EditorPaths::get_singleton()->get_project_settings_dir().path_join("editor_layout.cfg"));
 
 	editor_dock_manager->save_docks_to_config(config, "docks");
+	if (EditorSettings::is_lsg_editor()) {
+		config->set_value("LSG", "compact", is_distraction_free_mode_enabled());
+		config->set_value("LSG", "scene_compact", scene_distraction_free);
+		config->set_value("LSG", "script_compact", script_distraction_free);
+	}
 	_save_open_scenes_to_config(config);
 	_save_central_editor_layout_to_config(config);
 	_save_window_settings_to_config(config, "EditorWindow");
@@ -6588,6 +6596,16 @@ void EditorNode::_load_editor_layout() {
 		editor_data.set_plugin_window_layout(config);
 
 		ep.step(TTR("Editor layout ready."), 5, true);
+	}
+	if (EditorSettings::is_lsg_editor()) {
+		const bool compact = config->get_value("LSG", "compact", DisplayServer::get_singleton()->window_get_size().x < 900 * EDSCALE);
+		scene_distraction_free = config->get_value("LSG", "scene_compact", compact);
+		script_distraction_free = config->get_value("LSG", "script_compact", compact);
+		if (EDITOR_GET("interface/editor/behavior/separate_distraction_mode")) {
+			update_distraction_free_mode();
+		} else {
+			set_distraction_free_mode(compact);
+		}
 	}
 	load_editor_layout_done = true;
 }
@@ -7090,6 +7108,9 @@ void EditorNode::_toggle_distraction_free_mode() {
 		}
 	} else {
 		set_distraction_free_mode(distraction_free->is_pressed());
+	}
+	if (EditorSettings::is_lsg_editor()) {
+		save_editor_layout_delayed();
 	}
 }
 
@@ -8422,6 +8443,15 @@ void EditorNode::_add_to_main_menu(const String &p_name, PopupMenu *p_menu) {
 	main_menu_items.push_back(p_menu);
 }
 
+void EditorNode::_update_lsg_menu() {
+	const String project = GLOBAL_GET("application/config/name");
+	const bool wide = DisplayServer::get_singleton()->window_get_size().x >= 1100 * EDSCALE;
+	main_menu_button->set_auto_translate_mode(Node::AUTO_TRANSLATE_MODE_DISABLED);
+	main_menu_button->set_text(wide && !project.is_empty() ? project.left(16) : String());
+	main_menu_button->set_tooltip_text("LSG ENGINE · " + TTR("Main Menu") + "\n" + project);
+	main_menu_button->set_custom_minimum_size(Size2(48, 48) * EDSCALE);
+}
+
 void EditorNode::_update_main_menu_type() {
 	bool can_expand = bool(EDITOR_GET("interface/editor/appearance/expand_to_title")) && DisplayServer::get_singleton()->has_feature(DisplayServerEnums::FEATURE_EXTEND_TO_TITLE);
 	bool use_menu_button = EDITOR_GET("interface/editor/appearance/collapse_main_menu");
@@ -8475,6 +8505,9 @@ void EditorNode::_update_main_menu_type() {
 	if (new_menu_type == MENU_TYPE_COMPACT) {
 		main_menu_button = memnew(MenuButton);
 		main_menu_button->set_text(TTRC("Main Menu"));
+		if (EditorSettings::is_lsg_editor()) {
+			_update_lsg_menu();
+		}
 		main_menu_button->set_theme_type_variation("MainScreenButton");
 		main_menu_button->set_focus_mode(Control::FOCUS_NONE);
 		if (is_inside_tree()) {
@@ -8490,8 +8523,18 @@ void EditorNode::_update_main_menu_type() {
 
 #ifdef ANDROID_ENABLED
 		// Align main menu icon visually with TouchActionsPanel buttons.
-		menu_btn_spacer = memnew(Control);
-		menu_btn_spacer->set_custom_minimum_size(Vector2(8, 0) * EDSCALE);
+		if (EditorSettings::is_lsg_editor()) {
+			Button *logo = memnew(Button);
+			logo->set_flat(true);
+			logo->set_button_icon(theme->get_icon(SNAME("TitleBarLogo"), EditorStringName(EditorIcons)));
+			logo->set_tooltip_text(TTR("About LSG ENGINE"));
+			logo->set_custom_minimum_size(Size2(48, 48) * EDSCALE);
+			logo->connect(SceneStringName(pressed), callable_mp(this, &EditorNode::show_about));
+			menu_btn_spacer = logo;
+		} else {
+			menu_btn_spacer = memnew(Control);
+			menu_btn_spacer->set_custom_minimum_size(Vector2(8, 0) * EDSCALE);
+		}
 		title_bar->add_child(menu_btn_spacer);
 		title_bar->move_child(menu_btn_spacer, left_menu_spacer ? left_menu_spacer->get_index() + 1 : 0);
 #endif
@@ -9292,7 +9335,7 @@ EditorNode::EditorNode() {
 	ED_SHORTCUT_AND_COMMAND("editor/report_a_bug", TTRC("Report a Bug"));
 	ED_SHORTCUT_AND_COMMAND("editor/suggest_a_feature", TTRC("Suggest a Feature"));
 	ED_SHORTCUT_AND_COMMAND("editor/send_docs_feedback", TTRC("Send Docs Feedback"));
-	ED_SHORTCUT_AND_COMMAND("editor/about", TTRC("About Godot..."));
+	ED_SHORTCUT_AND_COMMAND("editor/about", EditorSettings::is_lsg_editor() ? TTRC("About LSG ENGINE...") : TTRC("About Godot..."));
 	ED_SHORTCUT_AND_COMMAND("editor/support_development", TTRC("Support Godot Development"));
 
 	// Use the Ctrl modifier so F2 can be used to rename nodes in the scene tree dock.

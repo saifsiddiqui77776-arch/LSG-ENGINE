@@ -30,9 +30,13 @@ if env_main.editor_build and not env_main["no_editor_splash"]:
         env.Run(main_builders.make_splash_editor),
     )
 
+app_icon = "#main/app_icon.png"
+if env_main.editor_build and env_main["platform"] == "android":
+    app_icon = "#branding/lsg-assets-pack/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+
 env_main.CommandNoCache(
     "#main/app_icon.gen.h",
-    "#main/app_icon.png",
+    app_icon,
     env.Run(main_builders.make_app_icon),
 )
 

@@ -16,7 +16,22 @@
     <uses-feature android:name="android.hardware.xr.input.hand_tracking" android:required="false" />
     <uses-permission android:name="android.permission.HAND_TRACKING" />
 
-    <application>
+    <application
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/LsgSplashTheme"
+        tools:replace="android:icon,android:theme">
+        <activity
+            android:name=".GodotEditor"
+            android:icon="@mipmap/ic_launcher"
+            android:screenOrientation="userLandscape"
+            tools:replace="android:icon,android:screenOrientation" />
+        <activity-alias
+            android:name=".ProjectManager"
+            android:icon="@mipmap/ic_launcher"
+            android:targetActivity=".GodotEditor"
+            tools:replace="android:icon" />
+
         <meta-data android:name="com.google.ar.core" android:value="optional" />
 
         <uses-native-library android:name="libopenxr.google.so" android:required="false" />

@@ -4030,6 +4030,14 @@ void Main::setup_boot_logo() {
 			MAIN_PRINT("Main: Create bootsplash");
 #if defined(TOOLS_ENABLED) && !defined(NO_EDITOR_SPLASH)
 			Ref<Image> splash = (editor || project_manager) ? memnew(Image(boot_splash_editor_png)) : memnew(Image(boot_splash_png));
+#elif defined(ANDROID_ENABLED) && defined(TOOLS_ENABLED)
+			Ref<Image> splash;
+			if ((editor || project_manager) && !OS::get_singleton()->has_feature("xr_editor")) {
+				boot_bg_color = Color::html("030817");
+				splash = memnew(Image(app_icon_png, sizeof(app_icon_png)));
+			} else {
+				splash = memnew(Image(boot_splash_png, sizeof(boot_splash_png)));
+			}
 #else
 			Ref<Image> splash = memnew(Image(boot_splash_png, sizeof(boot_splash_png)));
 #endif
