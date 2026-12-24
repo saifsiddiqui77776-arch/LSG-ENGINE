@@ -1,16 +1,93 @@
+#include "lsg/core/allocator.hpp"
+#include "lsg/core/assert.hpp"
+#include "lsg/core/containers.hpp"
 #include "lsg/core/core.hpp"
+#include "lsg/core/jobs.hpp"
+#include "lsg/core/log.hpp"
+#include "lsg/core/math.hpp"
 #include "lsg/runtime/runtime.hpp"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+void check(bool condition, const char* message) {
+    if (!condition) {
+        std::fprintf(stderr, "FAIL: %s\n", message);
+        ++failures;
+    }
+}
+
+void capture_log(lsg::core::LogLevel level, std::string_view text, void* context) noexcept {
+    auto* count = static_cast<int*>(context);
+    if (level == lsg::core::LogLevel::warning && text == "captured") {
+        ++*count;
+    }
+}
+
+void increment(void* context) noexcept {
+    ++*static_cast<int*>(context);
+}
+
+} // namespace
 
 int main() {
     constexpr auto version = lsg::core::engine_version();
-    if (version.major != 0 || version.minor != 1 || version.patch != 0) {
-        return 1;
+    check(version.major == 0 && version.minor == 1 && version.patch == 0,
+          "engine version is stable");
+    check(lsg::core::engine_name() == "LSG ENGINE", "engine name is available");
+    check(lsg::runtime::runtime_module_available(), "runtime module links to core");
+
+    int log_count = 0;
+    lsg::core::set_log_sink(capture_log, &log_count);
+    lsg::core::log_message(lsg::core::LogLevel::warning, "captured");
+    check(log_count == 1, "log sink receives level, message and context");
+    lsg::core::set_log_sink(nullptr);
+
+    std::vector<int, lsg::core::HeapAllocator<int>> allocated{1, 2, 3};
+    check(allocated.size() == 3 && allocated[2] == 3,
+          "heap allocator works with standard vector");
+
+    lsg::core::FixedStack<int, 2> stack;
+    int popped = 0;
+    check(stack.empty() && !stack.try_pop(popped), "empty stack rejects pop");
+    check(stack.try_push(7) && stack.try_push(9), "stack accepts values up to capacity");
+    check(!stack.try_push(11) && stack.full(), "stack reports capacity exhaustion");
+    check(stack.try_pop(popped) && popped == 9, "stack pops last value first");
+
+    const lsg::core::Vec3 x{1.0F, 0.0F, 0.0F};
+    const lsg::core::Vec3 y{0.0F, 1.0F, 0.0F};
+    const auto z = lsg::core::cross(x, y);
+    check(z.x == 0.0F && z.y == 0.0F && z.z == 1.0F,
+          "cross product follows right-handed axes");
+    check(std::abs(lsg::core::length({3.0F, 4.0F, 0.0F}) - 5.0F) < 0.0001F,
+          "vector length is correct");
+    check(lsg::core::normalize_or_zero({}) == lsg::core::Vec3{},
+          "zero vector normalization is safe");
+    const auto identity = lsg::core::Mat4::identity();
+    check(identity.elements[0] == 1.0F && identity.elements[15] == 1.0F &&
+              identity.elements[1] == 0.0F,
+          "matrix identity is column-major");
+
+    int jobs_run = 0;
+    lsg::core::JobQueue jobs(2);
+    check(jobs.capacity() == 2 && jobs.pending() == 0, "job queue starts empty");
+    check(jobs.submit(increment, &jobs_run) && jobs.submit(increment, &jobs_run),
+          "job queue accepts up to capacity");
+    check(!jobs.submit(increment, &jobs_run), "job queue rejects overflow");
+    check(jobs.run_one() && jobs.run_one() && !jobs.run_one(),
+          "job queue drains in bounded steps");
+    check(jobs_run == 2 && jobs.pending() == 0, "job callbacks execute");
+
+    if (failures != 0) {
+        std::fprintf(stderr, "%d core test(s) failed\n", failures);
+        return EXIT_FAILURE;
     }
-    if (lsg::core::engine_name() != "LSG ENGINE") {
-        return 2;
-    }
-    if (!lsg::runtime::runtime_module_available()) {
-        return 3;
-    }
-    return 0;
+    return EXIT_SUCCESS;
 }
