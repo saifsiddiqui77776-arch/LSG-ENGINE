@@ -6,6 +6,7 @@
 #include "lsg/core/log.hpp"
 #include "lsg/core/math.hpp"
 #include "lsg/runtime/runtime.hpp"
+#include "lsg/platform/platform.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -43,6 +44,22 @@ int main() {
           "engine version is stable");
     check(lsg::core::engine_name() == "LSG ENGINE", "engine name is available");
     check(lsg::runtime::runtime_module_available(), "runtime module links to core");
+
+    lsg::platform::EventQueue<2> events;
+    const lsg::platform::Event pointer{
+        lsg::platform::EventType::pointer, 1, 12, 34, 0.5F};
+    check(events.pending() == 0 && events.capacity() == 2,
+          "platform event queue starts empty with a fixed capacity");
+    check(events.publish(pointer) && events.publish({lsg::platform::EventType::key, 4}),
+          "platform event queue accepts available events");
+    check(!events.publish({}), "platform event queue rejects overflow");
+    lsg::platform::Event received{};
+    check(events.poll(received) && received.type == lsg::platform::EventType::pointer &&
+              received.code == 1 && received.x == 12 && received.y == 34,
+          "platform event queue preserves event data and FIFO order");
+    check(events.poll(received) && received.type == lsg::platform::EventType::key &&
+              !events.poll(received),
+          "platform event queue drains and reports empty");
 
     int log_count = 0;
     lsg::core::set_log_sink(capture_log, &log_count);
