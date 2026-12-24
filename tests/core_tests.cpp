@@ -6,12 +6,16 @@
 #include "lsg/core/log.hpp"
 #include "lsg/core/math.hpp"
 #include "lsg/core/serialization.hpp"
+#include "lsg/renderer/rhi.hpp"
+#include "lsg/renderer/shader.hpp"
+#include "lsg/renderer/render_graph.hpp"
 #include "lsg/runtime/runtime.hpp"
 #include "lsg/runtime/world.hpp"
 #include "lsg/platform/platform.hpp"
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -62,6 +66,74 @@ int main() {
     check(events.poll(received) && received.type == lsg::platform::EventType::key &&
               !events.poll(received),
           "platform event queue drains and reports empty");
+
+    std::vector<std::byte> minimal_spirv(24, std::byte{0});
+    const std::array<std::uint32_t, 6> spirv_words{
+        0x07230203U, 0x00010000U, 0U, 1U, 0U, 0x00010000U};
+    std::memcpy(minimal_spirv.data(), spirv_words.data(), minimal_spirv.size());
+    check(lsg::renderer::validate_spirv(minimal_spirv) == lsg::renderer::ShaderStatus::ok,
+          "SPIR-V structural validator accepts a minimal instruction stream");
+    auto malformed_spirv = minimal_spirv;
+    malformed_spirv[20] = std::byte{0};
+    malformed_spirv[21] = std::byte{0};
+    malformed_spirv[22] = std::byte{0};
+    malformed_spirv[23] = std::byte{0};
+    check(lsg::renderer::validate_spirv(malformed_spirv) ==
+              lsg::renderer::ShaderStatus::invalid_instruction,
+          "SPIR-V validator rejects zero-length instructions");
+    check(lsg::renderer::validate_spirv({}) == lsg::renderer::ShaderStatus::empty,
+          "SPIR-V validator rejects empty modules explicitly");
+
+    lsg::renderer::RenderGraph graph;
+    const auto scene_color = graph.add_resource({"SceneColor", lsg::renderer::GraphResourceState::undefined, false});
+    const auto swapchain = graph.add_resource({"Swapchain", lsg::renderer::GraphResourceState::color_target, true});
+    const auto opaque_pass = graph.add_pass("Opaque", {{scene_color, lsg::renderer::GraphAccess::write,
+        lsg::renderer::GraphResourceState::color_target}});
+    const auto composite_pass = graph.add_pass("Composite", {
+        {scene_color, lsg::renderer::GraphAccess::read, lsg::renderer::GraphResourceState::shader_read},
+        {swapchain, lsg::renderer::GraphAccess::write, lsg::renderer::GraphResourceState::color_target}});
+    check(graph.depends_on(composite_pass, opaque_pass) == lsg::renderer::GraphStatus::ok,
+          "render graph records explicit pass dependency");
+    lsg::renderer::CompiledGraph compiled_graph;
+    check(graph.compile(compiled_graph) == lsg::renderer::GraphStatus::ok &&
+              compiled_graph.passes.size() == 2 && compiled_graph.passes[0].id == opaque_pass &&
+              compiled_graph.passes[1].id == composite_pass &&
+              compiled_graph.passes[0].transitions.size() == 1,
+          "render graph topologically orders passes and plans state transitions");
+    lsg::renderer::RenderGraph cyclic_graph;
+    const auto first = cyclic_graph.add_pass("First", {});
+    const auto second = cyclic_graph.add_pass("Second", {});
+    (void)cyclic_graph.depends_on(first, second);
+    (void)cyclic_graph.depends_on(second, first);
+    check(cyclic_graph.compile(compiled_graph) == lsg::renderer::GraphStatus::cycle,
+          "render graph rejects dependency cycles");
+    lsg::renderer::RenderGraph invalid_graph;
+    const auto empty_resource = invalid_graph.add_resource({"Uninitialized", {}, false});
+    (void)invalid_graph.add_pass("InvalidRead", {{empty_resource,
+        lsg::renderer::GraphAccess::read, lsg::renderer::GraphResourceState::shader_read}});
+    check(invalid_graph.compile(compiled_graph) == lsg::renderer::GraphStatus::read_before_write,
+          "render graph rejects reads before first write");
+
+    lsg::renderer::ClusterGrid clusters;
+    check(clusters.configure({2, 2, 2, 1}), "cluster grid configures bounded dimensions");
+    const auto cluster_result = clusters.build({{0, 1, 0, 0, 0, 0, 10},
+                                                 {0, 0, 0, 0, 0, 0, 11},
+                                                 {5, 6, 0, 0, 0, 0, 12}});
+    const auto* cluster00 = clusters.cluster(0, 0, 0);
+    const auto* cluster10 = clusters.cluster(1, 0, 0);
+    check(cluster_result.assigned_lights == 2 && cluster_result.overflow_assignments == 1 &&
+              cluster00 != nullptr && cluster00->light_ids.size() == 1 && cluster10 != nullptr &&
+              cluster10->light_ids.size() == 1,
+          "cluster builder assigns projected bounds and reports bounded overflow");
+    check(clusters.cluster(2, 0, 0) == nullptr && !clusters.configure({0, 1, 1, 1}),
+          "cluster grid rejects invalid dimensions and out-of-range queries");
+
+    lsg::renderer::VulkanRhi host_rhi;
+    check(host_rhi.initialize(nullptr) == lsg::renderer::RhiStatus::unavailable &&
+              !host_rhi.ready(),
+          "host RHI reports Vulkan Android surface as unavailable");
+    check(host_rhi.initialize(nullptr, {0, 0, 0}) == lsg::renderer::RhiStatus::invalid_argument,
+          "RHI rejects invalid frame configuration before platform setup");
 
     struct TickCounter final : lsg::runtime::Component {
         explicit TickCounter(lsg::runtime::Actor& owner, int& count) : Component(owner), count_(count) {}

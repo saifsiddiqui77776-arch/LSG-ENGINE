@@ -1,6 +1,6 @@
 # Third-Party Software
 
-The Step 3 build structure pins Gradle, Android Gradle Plugin, Kotlin Gradle Plugin, Android SDK/NDK, and CMake toolchain versions. Gradle wrapper scripts/JAR are build tooling, not runtime libraries. No engine/runtime third-party libraries have been added.
+The Step 3 build structure pins Gradle, Android Gradle Plugin, Kotlin Gradle Plugin, Android SDK/NDK, and CMake toolchain versions. Gradle wrapper scripts/JAR are build tooling, not runtime libraries. No engine/runtime third-party libraries have been added. Step 10 optionally uses a host-provided GLSL compiler (`glslangValidator` or `glslc`) for build-time SPIR-V; it is not downloaded or bundled by this repository.
 
 ## Policy
 

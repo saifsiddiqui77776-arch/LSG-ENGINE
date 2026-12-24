@@ -3,6 +3,46 @@ project(lsg_engine LANGUAGES CXX)
 
 include(CTest)
 
+find_program(LSG_GLSLANG_VALIDATOR NAMES glslangValidator)
+find_program(LSG_GLSLC NAMES glslc)
+set(LSG_SHADER_COMPILER "")
+set(LSG_SHADER_COMPILER_KIND "")
+if(LSG_GLSLANG_VALIDATOR)
+    set(LSG_SHADER_COMPILER "${LSG_GLSLANG_VALIDATOR}")
+    set(LSG_SHADER_COMPILER_KIND glslangValidator)
+elseif(LSG_GLSLC)
+    set(LSG_SHADER_COMPILER "${LSG_GLSLC}")
+    set(LSG_SHADER_COMPILER_KIND glslc)
+endif()
+set(LSG_SHADER_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
+set(LSG_SHADER_BINARIES)
+if(LSG_SHADER_COMPILER)
+    foreach(shader IN ITEMS basic.vert basic.frag)
+        if(shader MATCHES "\\.vert$")
+            set(shader_stage vert)
+        else()
+            set(shader_stage frag)
+        endif()
+        set(shader_source "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}")
+        set(shader_output "${LSG_SHADER_OUTPUT_DIR}/${shader}.spv")
+        add_custom_command(
+            OUTPUT "${shader_output}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${LSG_SHADER_OUTPUT_DIR}"
+            COMMAND ${CMAKE_COMMAND}
+                -DSHADER_COMPILER=${LSG_SHADER_COMPILER}
+                -DSHADER_COMPILER_KIND=${LSG_SHADER_COMPILER_KIND}
+                -DSHADER_SOURCE=${shader_source}
+                -DSHADER_OUTPUT=${shader_output}
+                -DSHADER_STAGE=${shader_stage}
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CompileShader.cmake"
+            DEPENDS "${shader_source}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CompileShader.cmake"
+            VERBATIM
+        )
+        list(APPEND LSG_SHADER_BINARIES "${shader_output}")
+    endforeach()
+    add_custom_target(lsg_shaders ALL DEPENDS ${LSG_SHADER_BINARIES})
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -43,9 +83,13 @@ if(ANDROID AND CMAKE_CROSSCOMPILING)
     find_package(Vulkan REQUIRED)
     add_library(lsg_renderer STATIC
         engine/renderer/src/renderer.cpp
+        engine/renderer/src/vulkan_rhi.cpp
+        engine/renderer/src/shader.cpp
+        engine/renderer/src/render_graph.cpp
     )
     target_include_directories(lsg_renderer PUBLIC engine/renderer/include)
-    target_link_libraries(lsg_renderer PUBLIC lsg_core Vulkan::Vulkan)
+    target_link_libraries(lsg_renderer PUBLIC lsg_core Vulkan::Vulkan android)
+    target_compile_definitions(lsg_renderer PRIVATE LSG_ANDROID_VULKAN=1)
 
     add_library(lsg_editor STATIC
         engine/editor/src/editor.cpp
@@ -55,7 +99,14 @@ if(ANDROID AND CMAKE_CROSSCOMPILING)
 elseif(BUILD_TESTING)
     add_library(lsg_platform STATIC engine/platform/src/platform_host.cpp)
     target_include_directories(lsg_platform PUBLIC engine/platform/include)
+    add_library(lsg_renderer STATIC
+        engine/renderer/src/vulkan_rhi.cpp
+        engine/renderer/src/shader.cpp
+        engine/renderer/src/render_graph.cpp
+    )
+    target_include_directories(lsg_renderer PUBLIC engine/renderer/include)
+    target_compile_features(lsg_renderer PUBLIC cxx_std_20)
     add_executable(lsg_core_tests tests/core_tests.cpp)
-    target_link_libraries(lsg_core_tests PRIVATE lsg_core lsg_runtime lsg_platform)
+    target_link_libraries(lsg_core_tests PRIVATE lsg_core lsg_runtime lsg_platform lsg_renderer)
     add_test(NAME lsg_core_tests COMMAND lsg_core_tests)
 endif()
