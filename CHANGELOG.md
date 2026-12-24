@@ -4,6 +4,7 @@ Not yet released.
 
 ## Unreleased
 
+- Step 6: added Android lifecycle, native-window surface/extent, touch/key, and app-private storage-path callbacks through JNI into a thread-safe native event queue. Host build/tests and GitHub Actions host/Android APK jobs passed. Event consumption by an engine loop and rendering remain unimplemented future systems.
 - Step 5: added core logging/assertions, a heap allocator adapter, bounded stack/common container aliases, basic vector/matrix math, and a bounded thread-safe job queue. Added host tests for core behavior; local CMake build and 1 CTest pass. Step 5 GitHub Actions run pending.
 - Step 4: added GitHub Actions host CMake/CTest and Android debug APK artifact jobs, plus a host scaffold smoke test. Local host CMake build and 1 CTest passed; CI status pending actual workflow run. Signed release APK setup was not available and was not guessed or configured.
 - Step 3: added pinned Gradle/Android/Kotlin/CMake/NDK project scaffolding, thin landscape Android shell, and CMake module targets for core, platform, renderer, runtime, and editor. Host CMake compile-check passed; no APK or GitHub Actions build is available yet. Engine/editor functionality remains not implemented.

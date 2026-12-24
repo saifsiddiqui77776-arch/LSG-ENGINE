@@ -8,7 +8,7 @@ Step 3 added the Gradle/Android shell and CMake native module structure. Step 4 
 
 - Gradle wrapper 8.11.1 runs Gradle 8.9; Android Gradle Plugin 8.7.3 and Kotlin Gradle Plugin 2.0.21 are pinned.
 - Android compile/target SDK: 35; min SDK: 26; NDK: 27.2.12479018; CMake: 3.31.6.
-- Native CMake targets are `lsg_core` and `lsg_runtime` on host; Android cross-builds also include `lsg_platform`, `lsg_renderer`, and `lsg_editor`. These are scaffolding only, not engine features.
+- Native CMake targets are `lsg_core`, `lsg_runtime`, and a host platform stub on host. Android cross-builds include `lsg_platform`, the JNI shared library `lsg_android`, `lsg_renderer`, and `lsg_editor`. The platform bridge delivers lifecycle/surface/input/storage callbacks; engine-loop consumption and rendering are not implemented.
 - From a host with CMake and Ninja: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build`.
 - The Android APK build is not verified until Step 4 CI runs. APKs must not be built on the phone.
 
