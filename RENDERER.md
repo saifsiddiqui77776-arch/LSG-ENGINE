@@ -2,7 +2,7 @@
 
 ## Status
 
-Step 9 adds a Vulkan RHI foundation for Android instance/device/surface/swapchain initialization, surface resize/recreation, image enumeration, and an in-memory pipeline cache. Step 10 adds a build-time GLSL-to-SPIR-V custom target when `glslangValidator` or `glslc` is available, plus host-side structural validation of SPIR-V blobs. CI verifies shader compilation and Android compilation; no device shader-module creation is implemented or validated. Acquire/submit/present, frame synchronization, pipeline creation/cache persistence, and device-loss recovery are still missing. The renderer must not be presented as drawing or as device-validated.
+Step 9 adds a Vulkan RHI foundation for Android instance/device/surface/swapchain initialization, surface resize/recreation, image enumeration, and an in-memory pipeline cache. Step 10 adds a build-time GLSL-to-SPIR-V custom target when `glslangValidator` or `glslc` is available, plus host-side structural validation of SPIR-V blobs. CI verifies shader compilation and Android compilation; no device shader-module creation is implemented or validated. Acquire/submit/present, frame synchronization, pipeline creation/cache persistence, and device-loss recovery are still missing. Step 11 adds a CPU render-graph dependency/state planner with cycle and read-before-write checks, plus a bounded CPU cluster-light assignment utility over pre-projected inclusive bounds. No Vulkan barriers, graph resource allocation, command execution, projection/depth slicing, GPU cluster buffers, or actual lighting are implemented. The renderer must not be presented as drawing or as device-validated.
 
 ## Target pipeline
 

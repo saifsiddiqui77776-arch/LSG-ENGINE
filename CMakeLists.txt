@@ -85,6 +85,7 @@ if(ANDROID AND CMAKE_CROSSCOMPILING)
         engine/renderer/src/renderer.cpp
         engine/renderer/src/vulkan_rhi.cpp
         engine/renderer/src/shader.cpp
+        engine/renderer/src/render_graph.cpp
     )
     target_include_directories(lsg_renderer PUBLIC engine/renderer/include)
     target_link_libraries(lsg_renderer PUBLIC lsg_core Vulkan::Vulkan android)
@@ -101,6 +102,7 @@ elseif(BUILD_TESTING)
     add_library(lsg_renderer STATIC
         engine/renderer/src/vulkan_rhi.cpp
         engine/renderer/src/shader.cpp
+        engine/renderer/src/render_graph.cpp
     )
     target_include_directories(lsg_renderer PUBLIC engine/renderer/include)
     target_compile_features(lsg_renderer PUBLIC cxx_std_20)
