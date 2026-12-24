@@ -7,6 +7,7 @@
 #include "lsg/core/math.hpp"
 #include "lsg/core/serialization.hpp"
 #include "lsg/runtime/runtime.hpp"
+#include "lsg/runtime/world.hpp"
 #include "lsg/platform/platform.hpp"
 
 #include <cmath>
@@ -61,6 +62,38 @@ int main() {
     check(events.poll(received) && received.type == lsg::platform::EventType::key &&
               !events.poll(received),
           "platform event queue drains and reports empty");
+
+    struct TickCounter final : lsg::runtime::Component {
+        explicit TickCounter(lsg::runtime::Actor& owner, int& count) : Component(owner), count_(count) {}
+        void tick(float) override { ++count_; }
+        int& count_;
+    };
+    lsg::runtime::World world;
+    auto& level = world.create_level("Main");
+    auto* pawn = level.spawn<lsg::runtime::Pawn>("Player");
+    const auto pawn_id = pawn->id();
+    int tick_count = 0;
+    auto* counter = pawn->add_component<TickCounter>(tick_count);
+    auto* second_counter = pawn->add_component<TickCounter>(tick_count);
+    second_counter->set_enabled(false);
+    auto game_mode = std::make_unique<lsg::runtime::GameMode>();
+    auto& controller = game_mode->add_player_controller();
+    check(controller.possess(pawn->id()), "controller possesses a valid pawn id");
+    world.set_game_mode(std::move(game_mode));
+    world.tick(1.0F / 60.0F);
+    check(tick_count == 1 && counter->owner().id() == pawn->id(),
+          "world ticks enabled actor components only");
+    pawn->set_active(false);
+    world.tick(1.0F / 60.0F);
+    check(tick_count == 1, "inactive actor does not tick");
+    check(level.find(pawn_id) == pawn && level.destroy(pawn_id) &&
+              level.find(pawn_id) == nullptr,
+          "level resolves and destroys actors by generation id");
+    check(level.spawn("Replacement")->id().index != pawn_id.index,
+          "destroyed slots are not immediately reused");
+    check(world.level_count() == 1 && world.level("Main") == &level &&
+              world.game_mode()->controller(0) != nullptr,
+          "world exposes levels and game mode controller");
 
     constexpr std::array<lsg::core::PropertyDescriptor, 2> properties{{
         {"enabled", lsg::core::PropertyKind::boolean, 1},

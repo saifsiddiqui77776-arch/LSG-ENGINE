@@ -19,6 +19,7 @@ target_compile_features(lsg_core PUBLIC cxx_std_20)
 
 add_library(lsg_runtime STATIC
     engine/runtime/src/runtime.cpp
+    engine/runtime/src/world.cpp
 )
 target_include_directories(lsg_runtime PUBLIC engine/runtime/include)
 target_link_libraries(lsg_runtime PUBLIC lsg_core)
