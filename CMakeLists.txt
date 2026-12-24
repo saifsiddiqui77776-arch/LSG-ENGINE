@@ -1,0 +1,40 @@
+cmake_minimum_required(VERSION 3.31.6)
+project(lsg_engine LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(lsg_core STATIC
+    engine/core/src/core.cpp
+)
+target_include_directories(lsg_core PUBLIC engine/core/include)
+target_compile_features(lsg_core PUBLIC cxx_std_20)
+
+add_library(lsg_runtime STATIC
+    engine/runtime/src/runtime.cpp
+)
+target_include_directories(lsg_runtime PUBLIC engine/runtime/include)
+target_link_libraries(lsg_runtime PUBLIC lsg_core)
+target_compile_features(lsg_runtime PUBLIC cxx_std_20)
+
+if(ANDROID)
+    add_library(lsg_platform STATIC
+        engine/platform/src/platform_android.cpp
+    )
+    target_include_directories(lsg_platform PUBLIC engine/platform/include)
+    target_link_libraries(lsg_platform PUBLIC lsg_core android log)
+
+    find_package(Vulkan REQUIRED)
+    add_library(lsg_renderer STATIC
+        engine/renderer/src/renderer.cpp
+    )
+    target_include_directories(lsg_renderer PUBLIC engine/renderer/include)
+    target_link_libraries(lsg_renderer PUBLIC lsg_core Vulkan::Vulkan)
+
+    add_library(lsg_editor STATIC
+        engine/editor/src/editor.cpp
+    )
+    target_include_directories(lsg_editor PUBLIC engine/editor/include)
+    target_link_libraries(lsg_editor PUBLIC lsg_core lsg_runtime lsg_renderer lsg_platform)
+endif()

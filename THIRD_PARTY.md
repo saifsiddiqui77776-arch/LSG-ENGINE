@@ -1,6 +1,6 @@
 # Third-Party Software
 
-No third-party dependencies have been selected or added yet. The repository audit found no existing library to preserve.
+The Step 3 build structure pins Gradle, Android Gradle Plugin, Kotlin Gradle Plugin, Android SDK/NDK, and CMake toolchain versions. Gradle wrapper scripts/JAR are build tooling, not runtime libraries. No engine/runtime third-party libraries have been added.
 
 ## Policy
 
@@ -13,4 +13,12 @@ No third-party dependencies have been selected or added yet. The repository audi
 
 ## Inventory
 
-_None._
+| Name | Version | License | Upstream | Purpose | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Gradle Wrapper | 8.11.1 | Apache-2.0 | https://github.com/gradle/gradle/tree/v8.11.1/gradle/wrapper | Reproducibly download/run Gradle | Wrapper JAR SHA-256 recorded in `gradle/wrapper/gradle-wrapper.jar.sha256`; wrapper distribution is checksum-verified. |
+| Gradle | 8.9 | Apache-2.0 | https://gradle.org/releases/ | Android build system | Pinned in `gradle/wrapper/gradle-wrapper.properties`. |
+| Android Gradle Plugin | 8.7.3 | Apache-2.0 | https://developer.android.com/build/releases/gradle-plugin | Android packaging/build integration | Pinned in root build script and version catalog. |
+| Kotlin Gradle Plugin | 2.0.21 | Apache-2.0 | https://kotlinlang.org/docs/gradle.html | Compile the thin Kotlin Android shell | Pinned in root build script and version catalog. |
+| Android SDK Platform | API 35 | Android SDK License | https://developer.android.com/studio/releases/platforms | Compile/target API | CI must accept Android SDK licenses; SDK tools are not redistributed by this repository. |
+| Android NDK | 27.2.12479018 | Android SDK License | https://developer.android.com/ndk/downloads | C++20 Android cross-compilation | Pinned in app Gradle configuration. |
+| CMake | 3.31.6 | BSD-3-Clause | https://cmake.org/licensing/ | Configure native Android modules | Pinned in app Gradle configuration. |
