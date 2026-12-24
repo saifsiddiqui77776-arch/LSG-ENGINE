@@ -10,7 +10,8 @@ Fresh start. Step 1 (repo audit) found the GitHub repository and local project d
 - [x] Step 2 — Initial documentation files committed and pushed on `feature/step02-md-files` (no build/CI workflow exists yet; Gradle/CMake/NDK and GitHub Actions CI are planned for Steps 3–4).
 - [x] Step 3 — Gradle/CMake/NDK project structure and pinned versions; host CMake compile-check passed. Android APK build and GitHub Actions CI remain unverified; engine features are scaffolding only.
 - [x] Step 4 — GitHub Actions workflow added for host CMake/CTest and debug APK artifact; CI run status pending verification; local CMake host build and 1 CTest passed. Signed release APK remains blocked until existing protected signing configuration is established by the owner.
-- [ ] Steps 5–64 — Not implemented.
+- [x] Step 5 — Core logging/assertions, heap allocator, common containers, basic math, and bounded job queue added; host build and core tests pass. Features are foundational, not a complete engine core.
+- [ ] Steps 6–64 — Not implemented.
 
 ## Feature status
 
@@ -18,4 +19,4 @@ No engine, renderer, editor, runtime, Blueprint, or build feature is implemented
 
 ## Build and CI
 
-Gradle/CMake/NDK structure and Step 4 GitHub Actions workflow now exist. Debug APK and host test results are pending the workflow run; signed release setup is not available in repository configuration.
+Gradle/CMake/NDK structure and Step 4 GitHub Actions workflow exist. The Step 4 workflow passed, including debug APK artifact upload and host tests. Step 5 local host build and core tests pass; its CI run is pending. Signed release setup is not available in repository configuration.

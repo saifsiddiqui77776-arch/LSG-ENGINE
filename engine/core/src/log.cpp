@@ -1,0 +1,38 @@
+#include "lsg/core/log.hpp"
+
+#include <atomic>
+#include <cstdio>
+
+namespace lsg::core {
+namespace {
+
+std::atomic<LogSink> g_sink{nullptr};
+std::atomic<void*> g_context{nullptr};
+
+const char* level_name(LogLevel level) noexcept {
+    switch (level) {
+    case LogLevel::trace: return "TRACE";
+    case LogLevel::info: return "INFO";
+    case LogLevel::warning: return "WARN";
+    case LogLevel::error: return "ERROR";
+    }
+    return "UNKNOWN";
+}
+
+} // namespace
+
+void set_log_sink(LogSink sink, void* context) noexcept {
+    g_context.store(context, std::memory_order_relaxed);
+    g_sink.store(sink, std::memory_order_release);
+}
+
+void log_message(LogLevel level, std::string_view message) noexcept {
+    if (const auto sink = g_sink.load(std::memory_order_acquire)) {
+        sink(level, message, g_context.load(std::memory_order_relaxed));
+        return;
+    }
+    std::fprintf(stderr, "[LSG][%s] %.*s\n", level_name(level),
+                 static_cast<int>(message.size()), message.data());
+}
+
+} // namespace lsg::core
