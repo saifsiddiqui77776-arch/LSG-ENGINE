@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.31.6)
 project(lsg_engine LANGUAGES CXX)
 
+include(CTest)
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -18,7 +20,7 @@ target_include_directories(lsg_runtime PUBLIC engine/runtime/include)
 target_link_libraries(lsg_runtime PUBLIC lsg_core)
 target_compile_features(lsg_runtime PUBLIC cxx_std_20)
 
-if(ANDROID)
+if(ANDROID AND CMAKE_CROSSCOMPILING)
     add_library(lsg_platform STATIC
         engine/platform/src/platform_android.cpp
     )
@@ -37,4 +39,8 @@ if(ANDROID)
     )
     target_include_directories(lsg_editor PUBLIC engine/editor/include)
     target_link_libraries(lsg_editor PUBLIC lsg_core lsg_runtime lsg_renderer lsg_platform)
+elseif(BUILD_TESTING)
+    add_executable(lsg_core_tests tests/core_tests.cpp)
+    target_link_libraries(lsg_core_tests PRIVATE lsg_core lsg_runtime)
+    add_test(NAME lsg_core_tests COMMAND lsg_core_tests)
 endif()
