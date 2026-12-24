@@ -46,6 +46,13 @@ struct Vec3 final {
     return magnitude > 0.0F ? value * (1.0F / magnitude) : Vec3{};
 }
 
+struct Vec4 final {
+    float x = 0.0F;
+    float y = 0.0F;
+    float z = 0.0F;
+    float w = 0.0F;
+};
+
 struct Mat4 final {
     // Column-major storage, matching Vulkan's default matrix convention.
     float elements[16]{};
@@ -56,6 +63,21 @@ struct Mat4 final {
         result.elements[5] = 1.0F;
         result.elements[10] = 1.0F;
         result.elements[15] = 1.0F;
+        return result;
+    }
+
+    [[nodiscard]] constexpr Mat4 operator*(const Mat4& rhs) const noexcept {
+        Mat4 result{};
+        // Column-major: result = this * rhs
+        for (int col = 0; col < 4; ++col) {
+            for (int row = 0; row < 4; ++row) {
+                float sum = 0.0F;
+                for (int k = 0; k < 4; ++k) {
+                    sum += elements[k * 4 + row] * rhs.elements[col * 4 + k];
+                }
+                result.elements[col * 4 + row] = sum;
+            }
+        }
         return result;
     }
 };

@@ -1,8 +1,9 @@
 #pragma once
 
-#include "lsg/renderer/rhi.hpp"
-#include "lsg/renderer/texture.hpp"
+#include <cstddef>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace lsg::renderer {
 

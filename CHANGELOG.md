@@ -4,6 +4,8 @@ Not yet released.
 
 ## Unreleased
 
+- Step 13: added camera transforms/projection, static CPU mesh data and bounds, and conservative CPU frustum culling with host tests. No GPU upload, instanced draw submission, or renderer integration.
+
 - Step 12: added a Material system (Material struct with albedo/roughness/metallic parameters and named-texture slots, plus a MaterialManager with create/get/release). Host build/tests pending; no runtime shader binding or mesh association yet.
 - Step 11: added a CPU render-graph planner for explicit dependencies, topological ordering, resource state transitions, and validation; added bounded CPU cluster-light assignment for pre-projected bounds. No Vulkan graph execution or GPU clustered lighting.
 - Step 10: added optional CMake build-time GLSL-to-SPIR-V compilation using host `glslangValidator`/`glslc`, basic vertex/fragment shaders, and bounded structural SPIR-V validation with host tests; local host build generated both `.spv` files. CI installs `glslang-tools`; editor-authored compilation and Vulkan module loading remain unimplemented.

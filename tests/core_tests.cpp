@@ -9,6 +9,8 @@
 #include "lsg/renderer/rhi.hpp"
 #include "lsg/renderer/shader.hpp"
 #include "lsg/renderer/render_graph.hpp"
+#include "lsg/renderer/camera.hpp"
+#include "lsg/renderer/frustum.hpp"
 #include "lsg/runtime/runtime.hpp"
 #include "lsg/runtime/world.hpp"
 #include "lsg/platform/platform.hpp"
@@ -127,6 +129,16 @@ int main() {
           "cluster builder assigns projected bounds and reports bounded overflow");
     check(clusters.cluster(2, 0, 0) == nullptr && !clusters.configure({0, 1, 1, 1}),
           "cluster grid rejects invalid dimensions and out-of-range queries");
+
+    lsg::renderer::Camera camera;
+    camera.aspect_ratio = 1.0F;
+    const auto planes = lsg::renderer::extract_frustum_planes(camera.view_projection_matrix());
+    check(lsg::renderer::box_in_frustum(planes, {0.0F, 0.0F, -2.0F}, {0.25F, 0.25F, 0.25F}) &&
+              !lsg::renderer::box_in_frustum(planes, {100.0F, 0.0F, -2.0F}, {0.25F, 0.25F, 0.25F}),
+          "camera frustum includes visible boxes and rejects distant side boxes");
+    camera.set_look_at({0.0F, 0.0F, 0.0F});
+    check(std::isfinite(camera.view_projection_matrix().elements[0]),
+          "camera look-at and view-projection matrices remain finite");
 
     lsg::renderer::VulkanRhi host_rhi;
     check(host_rhi.initialize(nullptr) == lsg::renderer::RhiStatus::unavailable &&
