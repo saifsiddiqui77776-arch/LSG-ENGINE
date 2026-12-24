@@ -5,6 +5,7 @@
 #include "lsg/core/jobs.hpp"
 #include "lsg/core/log.hpp"
 #include "lsg/core/math.hpp"
+#include "lsg/core/serialization.hpp"
 #include "lsg/runtime/runtime.hpp"
 #include "lsg/platform/platform.hpp"
 
@@ -60,6 +61,38 @@ int main() {
     check(events.poll(received) && received.type == lsg::platform::EventType::key &&
               !events.poll(received),
           "platform event queue drains and reports empty");
+
+    constexpr std::array<lsg::core::PropertyDescriptor, 2> properties{{
+        {"enabled", lsg::core::PropertyKind::boolean, 1},
+        {"score", lsg::core::PropertyKind::signed_integer, 1},
+    }};
+    const lsg::core::TypeDescriptor reflected{"TestActor", 2, properties};
+    const std::array enabled{std::byte{1}};
+    const std::array score{std::byte{42}, std::byte{0}, std::byte{0}, std::byte{0}};
+    const std::array<lsg::core::FieldView, 2> source_fields{{
+        {"enabled", lsg::core::ValueKind::boolean, enabled},
+        {"score", lsg::core::ValueKind::signed_integer, score},
+    }};
+    const lsg::core::DocumentView source{"TestActor", 2, source_fields};
+    std::vector<std::byte> encoded;
+    check(lsg::core::encode_document(source, 256, encoded) == lsg::core::SerializationError::none,
+          "versioned document encodes");
+    std::vector<lsg::core::FieldView> decoded;
+    std::string_view decoded_type;
+    std::uint32_t decoded_version = 0;
+    check(lsg::core::decode_document(encoded, 256, 8, decoded, decoded_type, decoded_version) ==
+              lsg::core::SerializationError::none && decoded_type == "TestActor" &&
+              decoded_version == 2 && decoded.size() == 2,
+          "document decodes with type, version and field views");
+    check(lsg::core::validate_document(reflected, decoded_version, decoded) ==
+              lsg::core::SerializationError::none,
+          "decoded fields validate against explicit reflection metadata");
+    check(lsg::core::decode_document(encoded, encoded.size() - 1, 8, decoded, decoded_type,
+                                     decoded_version) == lsg::core::SerializationError::buffer_limit,
+          "decoder enforces caller byte limit");
+    check(lsg::core::validate_document(reflected, 3, source_fields) ==
+              lsg::core::SerializationError::unsupported_version,
+          "future schema versions are rejected");
 
     int log_count = 0;
     lsg::core::set_log_sink(capture_log, &log_count);

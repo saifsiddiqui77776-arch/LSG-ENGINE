@@ -12,6 +12,7 @@ add_library(lsg_core STATIC
     engine/core/src/log.cpp
     engine/core/src/assert.cpp
     engine/core/src/jobs.cpp
+    engine/core/src/serialization.cpp
 )
 target_include_directories(lsg_core PUBLIC engine/core/include)
 target_compile_features(lsg_core PUBLIC cxx_std_20)
