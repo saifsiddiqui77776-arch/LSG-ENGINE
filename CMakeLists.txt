@@ -29,6 +29,14 @@ if(ANDROID AND CMAKE_CROSSCOMPILING)
     )
     target_include_directories(lsg_platform PUBLIC engine/platform/include)
     target_link_libraries(lsg_platform PUBLIC lsg_core android log)
+    set_target_properties(lsg_platform PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+    add_library(lsg_android SHARED
+        engine/platform/src/platform_jni.cpp
+        engine/platform/src/platform_android.cpp
+    )
+    target_include_directories(lsg_android PRIVATE engine/platform/include)
+    target_link_libraries(lsg_android PRIVATE android log)
 
     find_package(Vulkan REQUIRED)
     add_library(lsg_renderer STATIC
@@ -43,8 +51,9 @@ if(ANDROID AND CMAKE_CROSSCOMPILING)
     target_include_directories(lsg_editor PUBLIC engine/editor/include)
     target_link_libraries(lsg_editor PUBLIC lsg_core lsg_runtime lsg_renderer lsg_platform)
 elseif(BUILD_TESTING)
+    add_library(lsg_platform STATIC engine/platform/src/platform_host.cpp)
+    target_include_directories(lsg_platform PUBLIC engine/platform/include)
     add_executable(lsg_core_tests tests/core_tests.cpp)
-    target_include_directories(lsg_core_tests PRIVATE engine/platform/include)
-    target_link_libraries(lsg_core_tests PRIVATE lsg_core lsg_runtime)
+    target_link_libraries(lsg_core_tests PRIVATE lsg_core lsg_runtime lsg_platform)
     add_test(NAME lsg_core_tests COMMAND lsg_core_tests)
 endif()

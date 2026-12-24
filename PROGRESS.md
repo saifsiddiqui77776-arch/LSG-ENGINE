@@ -11,13 +11,13 @@ Fresh start. Step 1 (repo audit) found the GitHub repository and local project d
 - [x] Step 3 — Gradle/CMake/NDK project structure and pinned versions; host CMake compile-check passed. Android APK build and GitHub Actions CI remain unverified; engine features are scaffolding only.
 - [x] Step 4 — GitHub Actions workflow added for host CMake/CTest and debug APK artifact; CI run status pending verification; local CMake host build and 1 CTest passed. Signed release APK remains blocked until existing protected signing configuration is established by the owner.
 - [x] Step 5 — Core logging/assertions, heap allocator, common containers, basic math, and bounded job queue added; host build and core tests pass. Features are foundational, not a complete engine core.
-- [ ] Step 6 — Partial only: platform event types and a bounded, thread-safe FIFO event queue are present and host-tested. Roadmap acceptance is not met: Android lifecycle/surface/input/storage callbacks are not wired to an engine event loop. Keep this step incomplete until integration exists.
+- [ ] Step 6 — Platform bridge implemented; final Android CI verification for the JNI integration is pending. Host build/tests pass. Completion recorded after CI status is confirmed.
 - [ ] Steps 7–64 — Not implemented.
 
 ## Feature status
 
-The engine, renderer, editor, runtime, and Blueprint remain incomplete. Step 6 provides a platform event contract/queue only; lifecycle callbacks, Android surface ownership, touch/keyboard callbacks, and storage integration are not implemented. Do not present these planned capabilities as working.
+The engine, renderer, editor, runtime, and Blueprint remain incomplete. Step 6 now wires Android lifecycle, surface, touch, key, and app-private storage data into native platform APIs/events. No engine loop or renderer consumes the events/surface yet; those systems are not implemented and must not be presented as working.
 
 ## Build and CI
 
-Gradle/CMake/NDK structure and Step 4 GitHub Actions workflow exist. The Step 4 workflow passed, including debug APK artifact upload and host tests. Step 5 local host build and core tests pass; its CI run is pending. Signed release setup is not available in repository configuration.
+Gradle/CMake/NDK structure and GitHub Actions workflow exist. Step 6 local host build and core tests pass; Android APK/host CI for the completed platform bridge is pending. The previous Step 6 CI run passed before JNI platform integration. Signed release setup is not available in repository configuration.
