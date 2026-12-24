@@ -10,7 +10,7 @@ namespace lsg::core {
 // STL-compatible allocator backed by the process heap. Allocator instances
 // carry no state and may be compared/rebound freely.
 template <typename T>
-class HeapAllocator final {
+class HeapAllocator {
 public:
     using value_type = T;
     using size_type = std::size_t;
