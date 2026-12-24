@@ -17,7 +17,8 @@ Fresh start. Step 1 (repo audit) found the GitHub repository and local project d
 - [x] Step 9 — Added Android Vulkan RHI initialization, device/graphics-queue selection, surface/swapchain setup and resize, and in-memory pipeline-cache creation; host build/tests and CI host/APK jobs pass. No rendering submission/presentation loop or device validation.
 - [x] Step 10 — Added optional build-time GLSL→SPIR-V compilation, sample vertex/fragment shaders, and host SPIR-V structural validation; host CMake build generated both SPIR-V files and 1 CTest passed; CI pending. On-device shader compiler/module loading remains unimplemented.
 - [x] Step 11 — Added CPU render-graph dependency/state planning with validation and bounded cluster-light assignment over pre-projected bounds; host CMake build and 1 CTest pass; CI pending. No Vulkan execution or GPU lighting.
-- [ ] Steps 12–64 — Not implemented.
+- [x] Step 12 — Added Material system with MaterialManager and Material struct; host CMake build and 1 CTest pass; CI pending. No runtime shader binding or material binding to meshes is implemented yet.
+- [ ] Steps 13–64 — Not implemented.
 
 ## Feature status
 
