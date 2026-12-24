@@ -4,6 +4,7 @@ Not yet released.
 
 ## Unreleased
 
+- Step 8: added in-memory world/level/actor/component foundations, synchronous enabled-component ticking, pawn, game mode, player controller, and generation-tagged actor IDs with host tests. Android engine-loop integration and broader gameplay systems remain unimplemented.
 - Step 7: added explicit type/property reflection descriptors and a bounded little-endian versioned document format with duplicate/size checks and schema validation. Host build/tests pending; persistence integration remains unimplemented.
 - Step 6: added Android lifecycle, native-window surface/extent, touch/key, and app-private storage-path callbacks through JNI into a thread-safe native event queue. Host build/tests and GitHub Actions host/Android APK jobs passed. Event consumption by an engine loop and rendering remain unimplemented future systems.
 - Step 5: added core logging/assertions, a heap allocator adapter, bounded stack/common container aliases, basic vector/matrix math, and a bounded thread-safe job queue. Added host tests for core behavior; local CMake build and 1 CTest pass. Step 5 GitHub Actions run pending.
