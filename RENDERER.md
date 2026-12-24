@@ -2,7 +2,7 @@
 
 ## Status
 
-No renderer code exists yet. This document records the target direction; it does not claim Vulkan support is implemented.
+Step 9 adds a Vulkan RHI foundation for Android instance/device/surface/swapchain initialization, surface resize/recreation, image enumeration, and an in-memory pipeline cache. It is compile-checked in CI only; device execution, acquire/submit/present, frame synchronization, pipeline creation/cache persistence, and device-loss recovery are not implemented. The renderer must not be presented as drawing or as device-validated.
 
 ## Target pipeline
 

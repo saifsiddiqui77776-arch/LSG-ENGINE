@@ -6,6 +6,7 @@
 #include "lsg/core/log.hpp"
 #include "lsg/core/math.hpp"
 #include "lsg/core/serialization.hpp"
+#include "lsg/renderer/rhi.hpp"
 #include "lsg/runtime/runtime.hpp"
 #include "lsg/runtime/world.hpp"
 #include "lsg/platform/platform.hpp"
@@ -62,6 +63,13 @@ int main() {
     check(events.poll(received) && received.type == lsg::platform::EventType::key &&
               !events.poll(received),
           "platform event queue drains and reports empty");
+
+    lsg::renderer::VulkanRhi host_rhi;
+    check(host_rhi.initialize(nullptr) == lsg::renderer::RhiStatus::unavailable &&
+              !host_rhi.ready(),
+          "host RHI reports Vulkan Android surface as unavailable");
+    check(host_rhi.initialize(nullptr, {0, 0, 0}) == lsg::renderer::RhiStatus::invalid_argument,
+          "RHI rejects invalid frame configuration before platform setup");
 
     struct TickCounter final : lsg::runtime::Component {
         explicit TickCounter(lsg::runtime::Actor& owner, int& count) : Component(owner), count_(count) {}

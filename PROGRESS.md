@@ -13,12 +13,13 @@ Fresh start. Step 1 (repo audit) found the GitHub repository and local project d
 - [x] Step 5 — Core logging/assertions, heap allocator, common containers, basic math, and bounded job queue added; host build and core tests pass. Features are foundational, not a complete engine core.
 - [x] Step 6 — Android lifecycle/surface/touch/key JNI callbacks, app-private storage path access, and native event queue/API implemented. Host build/tests pass; GitHub Actions on commit `af604f2` passed host tests and Android debug APK build. Engine-loop consumption/rendering remain future steps.
 - [x] Step 7 — Added explicit reflection descriptors and bounded, versioned field-document encoding/decoding with schema validation; host CMake build and 1 CTest pass. GitHub Actions host tests and Android debug APK passed. This is a foundational serializer, not a complete asset/project persistence system.
-- [x] Step 8 — Added world/level/actor/component ticking, pawn, game mode, and player controller foundations with generation-tagged IDs; checks pending.
-- [ ] Steps 9–64 — Not implemented.
+- [x] Step 8 — Added world/level/actor/component ticking, pawn, game mode, and player controller foundations with generation-tagged IDs; host checks and CI host/APK jobs pass.
+- [x] Step 9 — Added Android Vulkan RHI initialization, device/graphics-queue selection, surface/swapchain setup and resize, and in-memory pipeline-cache creation; compile/host local host CMake build and 1 CTest pass; Android Vulkan path compile-check pending Actions. No rendering submission/presentation loop or device validation.
+- [ ] Steps 10–64 — Not implemented.
 
 ## Feature status
 
-The engine, renderer, editor, runtime, and Blueprint remain incomplete. Step 6 wires Android lifecycle, surface, touch, key, and app-private storage data into native platform APIs/events. Step 7 adds explicit reflection metadata and bounded versioned field serialization, not project/assets persistence. Step 8 adds a foundational in-memory world/level actor model and synchronous ticking; it does not implement component mutation during ticks, transform hierarchy, actor slot reuse, gameplay systems, or Android engine-loop integration. No engine loop or renderer consumes platform events/surface yet.
+The engine, renderer, editor, runtime, and Blueprint remain incomplete. Step 6 wires Android lifecycle, surface, touch, key, and app-private storage data into native platform APIs/events. Step 7 adds explicit reflection metadata and bounded versioned field serialization, not project/assets persistence. Step 8 adds a foundational in-memory world/level actor model and synchronous ticking; it does not implement component mutation during ticks, transform hierarchy, actor slot reuse, gameplay systems, or Android engine-loop integration. Step 9 adds Vulkan RHI resource setup only: no acquire/submit/present loop, frame sync, persistent pipeline cache, or device-loss recovery; device validation has not happened.
 
 ## Build and CI
 

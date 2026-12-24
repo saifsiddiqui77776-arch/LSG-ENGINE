@@ -43,9 +43,11 @@ if(ANDROID AND CMAKE_CROSSCOMPILING)
     find_package(Vulkan REQUIRED)
     add_library(lsg_renderer STATIC
         engine/renderer/src/renderer.cpp
+        engine/renderer/src/vulkan_rhi.cpp
     )
     target_include_directories(lsg_renderer PUBLIC engine/renderer/include)
-    target_link_libraries(lsg_renderer PUBLIC lsg_core Vulkan::Vulkan)
+    target_link_libraries(lsg_renderer PUBLIC lsg_core Vulkan::Vulkan android)
+    target_compile_definitions(lsg_renderer PRIVATE LSG_ANDROID_VULKAN=1)
 
     add_library(lsg_editor STATIC
         engine/editor/src/editor.cpp
@@ -55,7 +57,10 @@ if(ANDROID AND CMAKE_CROSSCOMPILING)
 elseif(BUILD_TESTING)
     add_library(lsg_platform STATIC engine/platform/src/platform_host.cpp)
     target_include_directories(lsg_platform PUBLIC engine/platform/include)
+    add_library(lsg_renderer STATIC engine/renderer/src/vulkan_rhi.cpp)
+    target_include_directories(lsg_renderer PUBLIC engine/renderer/include)
+    target_compile_features(lsg_renderer PUBLIC cxx_std_20)
     add_executable(lsg_core_tests tests/core_tests.cpp)
-    target_link_libraries(lsg_core_tests PRIVATE lsg_core lsg_runtime lsg_platform)
+    target_link_libraries(lsg_core_tests PRIVATE lsg_core lsg_runtime lsg_platform lsg_renderer)
     add_test(NAME lsg_core_tests COMMAND lsg_core_tests)
 endif()
