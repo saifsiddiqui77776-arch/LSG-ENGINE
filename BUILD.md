@@ -2,15 +2,19 @@
 
 ## Current state
 
-Step 3 adds the Gradle/Android shell and CMake native module structure. Step 4 still needs to add and verify GitHub Actions. No APK has been built yet. The Step 3 host CMake compile-check succeeded (see below).
+Step 3 added the Gradle/Android shell and CMake native module structure. Step 4 adds CI for a debug APK artifact and host C++ compile/tests. A signed release APK is blocked until the owner configures the existing signing setup as protected GitHub secrets; no secrets were found during this step. CI results are recorded only after the workflow actually runs.
 
 ## Step 3 structure and local compile-check
 
 - Gradle wrapper 8.11.1 runs Gradle 8.9; Android Gradle Plugin 8.7.3 and Kotlin Gradle Plugin 2.0.21 are pinned.
 - Android compile/target SDK: 35; min SDK: 26; NDK: 27.2.12479018; CMake: 3.31.6.
-- Native CMake targets are `lsg_core` and `lsg_runtime` on host, plus `lsg_platform`, `lsg_renderer`, and `lsg_editor` for Android. These are scaffolding only, not engine features.
+- Native CMake targets are `lsg_core` and `lsg_runtime` on host; Android cross-builds also include `lsg_platform`, `lsg_renderer`, and `lsg_editor`. These are scaffolding only, not engine features.
 - From a host with CMake and Ninja: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build`.
 - The Android APK build is not verified until Step 4 CI runs. APKs must not be built on the phone.
+
+## Step 4 CI workflow
+
+`.github/workflows/android-ci.yml` runs the host CMake/CTest job and builds/uploads a debug APK. This is an unsigned development artifact; it is not a signed release and cannot establish update compatibility with any previous app. No signing identity or protected signing secrets were visible, so release signing is intentionally not guessed or configured. The host suite currently has a small scaffold smoke test; substantive engine tests arrive with their roadmap features.
 
 ## Required direction
 
@@ -21,6 +25,14 @@ Step 3 adds the Gradle/Android shell and CMake native module structure. Step 4 s
 - Signing must use the existing protected GitHub secrets/keystore when established. Never commit a keystore, passwords, or signing files. Do not replace signing identity without owner approval.
 - Gameplay C++ modules are built in GitHub Actions.
 
-## Future local checks
+## Local host checks
 
-After Step 3 defines the project, document exact commands here for configuration, host tests, formatting/static checks, and CI-equivalent compilation. Until then, do not invent commands or claim a successful build.
+On a host with CMake and Ninja:
+
+```sh
+cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build/host --parallel 2
+ctest --test-dir build/host --output-on-failure
+```
+
+APK builds remain GitHub Actions-only. Android APK CI results must be checked from the Actions run and must not be inferred from host checks.
