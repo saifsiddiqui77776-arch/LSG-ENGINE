@@ -7,12 +7,14 @@
 #include "lsg/core/math.hpp"
 #include "lsg/core/serialization.hpp"
 #include "lsg/renderer/rhi.hpp"
+#include "lsg/renderer/shader.hpp"
 #include "lsg/runtime/runtime.hpp"
 #include "lsg/runtime/world.hpp"
 #include "lsg/platform/platform.hpp"
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -63,6 +65,23 @@ int main() {
     check(events.poll(received) && received.type == lsg::platform::EventType::key &&
               !events.poll(received),
           "platform event queue drains and reports empty");
+
+    std::vector<std::byte> minimal_spirv(24, std::byte{0});
+    const std::array<std::uint32_t, 6> spirv_words{
+        0x07230203U, 0x00010000U, 0U, 1U, 0U, 0x00010000U};
+    std::memcpy(minimal_spirv.data(), spirv_words.data(), minimal_spirv.size());
+    check(lsg::renderer::validate_spirv(minimal_spirv) == lsg::renderer::ShaderStatus::ok,
+          "SPIR-V structural validator accepts a minimal instruction stream");
+    auto malformed_spirv = minimal_spirv;
+    malformed_spirv[20] = std::byte{0};
+    malformed_spirv[21] = std::byte{0};
+    malformed_spirv[22] = std::byte{0};
+    malformed_spirv[23] = std::byte{0};
+    check(lsg::renderer::validate_spirv(malformed_spirv) ==
+              lsg::renderer::ShaderStatus::invalid_instruction,
+          "SPIR-V validator rejects zero-length instructions");
+    check(lsg::renderer::validate_spirv({}) == lsg::renderer::ShaderStatus::empty,
+          "SPIR-V validator rejects empty modules explicitly");
 
     lsg::renderer::VulkanRhi host_rhi;
     check(host_rhi.initialize(nullptr) == lsg::renderer::RhiStatus::unavailable &&
