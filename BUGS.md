@@ -10,6 +10,7 @@ These are setup gaps, not verified runtime defects.
 
 ## Device checks pending (Phase H)
 
+- Step 18 ImGui/Vulkan UI host window rendering, theme readability, font sharpness at phone density, touch drag scrolling vs tap selection, pause/resume, surface destroy/rotation recreation, and stability across ABIs
 - IME Unicode input
 - Copy/paste
 - Multi-finger input

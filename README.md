@@ -4,7 +4,7 @@ LSG ENGINE is a touch-first, landscape Android game engine and editor. Its goal 
 
 ## Project status
 
-This repository is a fresh start. The repository audit found no existing implementation, so there are no verified build steps or runnable features yet. See [PROGRESS.md](PROGRESS.md) before relying on any feature.
+Implementation is in progress step by step; LSG ENGINE is not a complete engine or editor. See [PROGRESS.md](PROGRESS.md) for the verified step history and honest status of each feature before relying on anything. Step 18 added a themed Dear ImGui/Vulkan UI shell window with a touch-scroll test list; editor panels, docking layout, scene rendering, gameplay, and Blueprint remain unimplemented.
 
 ## Target
 
@@ -22,7 +22,7 @@ See [ROADMAP.md](ROADMAP.md) for the ordered implementation plan and [UI_SPEC.md
 
 ## Build
 
-Build instructions will be added after the Android/NDK project and CI workflow exist. For now, no build is available. See [BUILD.md](BUILD.md).
+Host CMake compile/tests and the GitHub Actions-only Android debug APK process are documented in [BUILD.md](BUILD.md). Only workflows actually recorded in [PROGRESS.md](PROGRESS.md) have passed; device testing belongs to Phase H.
 
 ## Security and contributions
 
