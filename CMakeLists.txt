@@ -86,8 +86,13 @@ if(ANDROID AND CMAKE_CROSSCOMPILING)
         engine/renderer/src/vulkan_rhi.cpp
         engine/renderer/src/shader.cpp
         engine/renderer/src/render_graph.cpp
+        engine/renderer/src/frustum.cpp
+        engine/renderer/src/camera.cpp
+        engine/renderer/src/mesh.cpp
+        engine/renderer/src/light.cpp
+        engine/renderer/src/shadow.cpp
     )
-    target_include_directories(lsg_renderer PUBLIC engine/renderer/include)
+    target_include_directories(lsg_renderer PUBLIC engine/renderer/include engine/core/include)
     target_link_libraries(lsg_renderer PUBLIC lsg_core Vulkan::Vulkan android)
     target_compile_definitions(lsg_renderer PRIVATE LSG_ANDROID_VULKAN=1)
 
@@ -103,8 +108,13 @@ elseif(BUILD_TESTING)
         engine/renderer/src/vulkan_rhi.cpp
         engine/renderer/src/shader.cpp
         engine/renderer/src/render_graph.cpp
+        engine/renderer/src/frustum.cpp
+        engine/renderer/src/camera.cpp
+        engine/renderer/src/mesh.cpp
+        engine/renderer/src/light.cpp
+        engine/renderer/src/shadow.cpp
     )
-    target_include_directories(lsg_renderer PUBLIC engine/renderer/include)
+    target_include_directories(lsg_renderer PUBLIC engine/renderer/include engine/core/include)
     target_compile_features(lsg_renderer PUBLIC cxx_std_20)
     add_executable(lsg_core_tests tests/core_tests.cpp)
     target_link_libraries(lsg_core_tests PRIVATE lsg_core lsg_runtime lsg_platform lsg_renderer)

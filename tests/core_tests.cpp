@@ -9,6 +9,10 @@
 #include "lsg/renderer/rhi.hpp"
 #include "lsg/renderer/shader.hpp"
 #include "lsg/renderer/render_graph.hpp"
+#include "lsg/renderer/camera.hpp"
+#include "lsg/renderer/frustum.hpp"
+#include "lsg/renderer/light.hpp"
+#include "lsg/renderer/shadow.hpp"
 #include "lsg/runtime/runtime.hpp"
 #include "lsg/runtime/world.hpp"
 #include "lsg/platform/platform.hpp"
@@ -127,6 +131,56 @@ int main() {
           "cluster builder assigns projected bounds and reports bounded overflow");
     check(clusters.cluster(2, 0, 0) == nullptr && !clusters.configure({0, 1, 1, 1}),
           "cluster grid rejects invalid dimensions and out-of-range queries");
+
+    lsg::renderer::Camera camera;
+    camera.aspect_ratio = 1.0F;
+    const auto planes = lsg::renderer::extract_frustum_planes(camera.view_projection_matrix());
+    check(lsg::renderer::box_in_frustum(planes, {0.0F, 0.0F, -2.0F}, {0.25F, 0.25F, 0.25F}) &&
+              !lsg::renderer::box_in_frustum(planes, {100.0F, 0.0F, -2.0F}, {0.25F, 0.25F, 0.25F}),
+          "camera frustum includes visible boxes and rejects distant side boxes");
+    camera.set_look_at({0.0F, 0.0F, 0.0F});
+    check(std::isfinite(camera.view_projection_matrix().elements[0]),
+          "camera look-at and view-projection matrices remain finite");
+
+    lsg::renderer::LightManager light_manager({1, 1, 1, 1});
+    lsg::renderer::Light directional{};
+    directional.type = lsg::renderer::LightType::directional;
+    std::uint32_t directional_id = UINT32_MAX;
+    check(light_manager.add(directional, &directional_id) == lsg::renderer::LightStatus::ok &&
+              directional_id == 0 && light_manager.get(directional_id) != nullptr,
+          "light manager creates and retrieves a directional light");
+    check(light_manager.add(directional) == lsg::renderer::LightStatus::capacity_reached,
+          "light manager enforces per-type capacity");
+    lsg::renderer::Light spot{};
+    spot.type = lsg::renderer::LightType::spot;
+    spot.direction = {0.0F, -1.0F, 0.0F};
+    check(light_manager.add(spot) == lsg::renderer::LightStatus::ok,
+          "light manager accepts valid spot light parameters");
+    spot.inner_angle_deg = 50.0F;
+    spot.outer_angle_deg = 20.0F;
+    check(light_manager.add(spot) == lsg::renderer::LightStatus::invalid_argument,
+          "light manager rejects invalid spot cone ordering");
+    check(light_manager.remove(1) == lsg::renderer::LightStatus::ok &&
+              light_manager.get(1) == nullptr,
+          "light manager removes lights and validates indices");
+
+    lsg::renderer::ShadowPlanner shadow_planner;
+    lsg::renderer::ShadowPlan shadow_plan;
+    lsg::renderer::ShadowConfig shadow_config{};
+    const std::vector<lsg::renderer::Light> shadow_lights{
+        lsg::renderer::Light{lsg::renderer::LightType::point},
+        lsg::renderer::Light{lsg::renderer::LightType::spot},
+        lsg::renderer::Light{lsg::renderer::LightType::directional}};
+    check(shadow_planner.build(shadow_config, shadow_lights, shadow_plan) ==
+              lsg::renderer::ShadowStatus::ok && shadow_plan.cascades.size() == 4 &&
+              shadow_plan.cascades.front().near_distance == shadow_config.camera_near &&
+              shadow_plan.cascades.back().far_distance == shadow_config.camera_far &&
+              shadow_plan.local_lights.size() == 2,
+          "shadow planner creates ordered cascades and bounded local assignments");
+    shadow_config.split_lambda = 2.0F;
+    check(shadow_planner.build(shadow_config, shadow_lights, shadow_plan) ==
+              lsg::renderer::ShadowStatus::invalid_config,
+          "shadow planner rejects invalid cascade configuration");
 
     lsg::renderer::VulkanRhi host_rhi;
     check(host_rhi.initialize(nullptr) == lsg::renderer::RhiStatus::unavailable &&
