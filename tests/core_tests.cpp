@@ -13,6 +13,7 @@
 #include "lsg/renderer/frustum.hpp"
 #include "lsg/renderer/light.hpp"
 #include "lsg/renderer/shadow.hpp"
+#include "lsg/renderer/post_process.hpp"
 #include "lsg/runtime/runtime.hpp"
 #include "lsg/runtime/world.hpp"
 #include "lsg/platform/platform.hpp"
@@ -181,6 +182,23 @@ int main() {
     check(shadow_planner.build(shadow_config, shadow_lights, shadow_plan) ==
               lsg::renderer::ShadowStatus::invalid_config,
           "shadow planner rejects invalid cascade configuration");
+
+    lsg::renderer::PostProcessPlanner post_process;
+    lsg::renderer::PostProcessSettings post_settings{};
+    post_settings.bloom_enabled = true;
+    post_settings.ssao_enabled = true;
+    post_settings.fog_enabled = true;
+    post_settings.antialiasing = lsg::renderer::AntiAliasingMode::fxaa;
+    std::vector<lsg::renderer::PostProcessPass> post_plan;
+    check(post_process.build(post_settings, post_plan) ==
+              lsg::renderer::PostProcessStatus::ok && post_plan.size() == 5 &&
+              post_plan.front() == lsg::renderer::PostProcessPass::ssao &&
+              post_plan.back() == lsg::renderer::PostProcessPass::tonemap,
+          "post-process planner orders enabled effects and ends with tonemapping");
+    post_settings.fog_density = -1.0F;
+    check(post_process.build(post_settings, post_plan) ==
+              lsg::renderer::PostProcessStatus::invalid_settings,
+          "post-process planner rejects invalid numeric settings");
 
     lsg::renderer::VulkanRhi host_rhi;
     check(host_rhi.initialize(nullptr) == lsg::renderer::RhiStatus::unavailable &&

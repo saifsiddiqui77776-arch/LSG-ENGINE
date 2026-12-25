@@ -4,6 +4,8 @@ Not yet released.
 
 ## Unreleased
 
+- Step 16: added a validated ordered CPU post-process plan for exposure, SSAO, fog, bloom, FXAA, and tonemapping. No shader or GPU execution is implemented.
+
 - Step 15: added CPU cascade split planning and a capped local point/spot shadow assignment list. No depth maps, cascade fitting, shadow passes, or Vulkan integration.
 
 - Step 14: added CPU light descriptions and capacity-limited manager for directional, point, spot, and sky lights, with validation and host tests. GPU upload, shader lighting, and shadows remain unimplemented.
