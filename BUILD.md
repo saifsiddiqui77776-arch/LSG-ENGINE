@@ -8,7 +8,7 @@ Step 3 added the Gradle/Android shell and CMake native module structure. Step 4 
 
 - Gradle wrapper 8.11.1 runs Gradle 8.9; Android Gradle Plugin 8.7.3 and Kotlin Gradle Plugin 2.0.21 are pinned.
 - Android compile/target SDK: 35; min SDK: 26; NDK: 27.2.12479018; CMake: 3.31.6.
-- Native CMake targets are `lsg_core`, `lsg_runtime`, and a host platform stub on host. Android cross-builds include `lsg_platform`, the JNI shared library `lsg_android`, `lsg_renderer`, and `lsg_editor`. The platform bridge delivers lifecycle/surface/input/storage callbacks; engine-loop consumption and rendering are not implemented.
+- Native CMake targets are `lsg_core`, `lsg_runtime`, and a host platform stub on host. Android cross-builds include `lsg_platform`, the JNI shared library `lsg_android`, `lsg_renderer`, `lsg_editor`, and (with `LSG_ENABLE_IMGUI=ON`) `lsg_imgui` with Dear ImGui's Android and Vulkan backends. The platform bridge delivers lifecycle/surface/input/storage/density callbacks; Step 18 runs a Vulkan/ImGui UI window shell while engine scene rendering remains unimplemented.
 - From a host with CMake and Ninja: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build`.
 - The Android APK build is not verified until Step 4 CI runs. APKs must not be built on the phone.
 
@@ -34,5 +34,7 @@ cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 cmake --build build/host --parallel 2
 ctest --test-dir build/host --output-on-failure
 ```
+
+Add `-DLSG_ENABLE_IMGUI=ON` to compile-check the optional Dear ImGui core/theme path (CI enables it). Android enables it by default in `app/build.gradle.kts` to build the ImGui Android/Vulkan UI host.
 
 APK builds remain GitHub Actions-only. Android APK CI results must be checked from the Actions run and must not be inferred from host checks.

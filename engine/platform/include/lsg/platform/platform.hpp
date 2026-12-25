@@ -49,6 +49,8 @@ private:
 [[nodiscard]] bool poll_event(Event& event) noexcept;
 [[nodiscard]] SurfaceExtent surface_extent() noexcept;
 [[nodiscard]] const char* storage_directory() noexcept;
+void set_display_density(float density) noexcept;
+[[nodiscard]] float display_density() noexcept;
 
 #if defined(__ANDROID__)
 } // namespace lsg::platform

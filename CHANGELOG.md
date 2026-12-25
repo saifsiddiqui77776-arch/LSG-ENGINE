@@ -4,7 +4,7 @@ Not yet released.
 
 ## Unreleased
 
-- Step 18: added optional pinned Dear ImGui docking framework source integration (MIT) behind `LSG_ENABLE_IMGUI`; default build remains dependency-free. No Vulkan/Android backend, editor panels, or docking layout yet.
+- Step 18: enabled Dear ImGui docking core plus Android/Vulkan backends behind `LSG_ENABLE_IMGUI` (ON in Android APK Gradle build, OFF default for host). Extended Vulkan RHI with render pass, swapchain image views/framebuffers, command buffers, fences/semaphores, clear presentation and resize. Added near-black/dark-grey/blue density-scaled touch theme, Android UI host render thread, synchronous surface detach/lifecycle pause, and tap-vs-drag touch scrolling test list. Editor panels, docking layout, and on-device checks remain unimplemented.
 
 - Step 17: added CPU LOD selection, conservative occlusion-result tracking, dynamic-resolution scale control, stats data, and three scalability presets. No GPU occlusion queries, actual render-target resizing, or runtime metrics wiring.
 

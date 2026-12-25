@@ -16,9 +16,14 @@
 #include "lsg/renderer/post_process.hpp"
 #include "lsg/renderer/scalability.hpp"
 #include "lsg/editor/editor.hpp"
+#include "lsg/editor/touch_input.hpp"
 #include "lsg/runtime/runtime.hpp"
 #include "lsg/runtime/world.hpp"
 #include "lsg/platform/platform.hpp"
+
+#if defined(LSG_HAS_IMGUI)
+#include <imgui.h>
+#endif
 
 #include <cmath>
 #include <cstdio>
@@ -222,8 +227,56 @@ int main() {
               low_preset.shadow_resolution < high_preset.shadow_resolution,
           "scalability presets provide ordered low and high resource budgets");
 
+    lsg::platform::set_display_density(2.5F);
+    check(lsg::platform::display_density() == 2.5F,
+          "display density setter accepts phone density");
+    lsg::platform::set_display_density(-1.0F);
+    check(lsg::platform::display_density() == 2.5F,
+          "display density setter rejects invalid values");
+    lsg::platform::set_display_density(100.0F);
+    check(lsg::platform::display_density() == 4.0F,
+          "display density setter clamps to supported range");
+
+    lsg::editor::TouchGesture tap_gesture(2.0F);
+    const auto touch_down = tap_gesture.on_down(120.0F, 240.0F);
+    check(touch_down.position_changed && touch_down.action == lsg::editor::TouchAction::none,
+          "touch down positions the pointer without clicking");
+    const auto touch_slop = tap_gesture.on_move(125.0F, 245.0F);
+    check(touch_slop.action == lsg::editor::TouchAction::none && !touch_slop.position_changed,
+          "touch movement inside slop stays a pending tap");
+    const auto touch_tap = tap_gesture.on_up(125.0F, 245.0F);
+    check(touch_tap.action == lsg::editor::TouchAction::tap,
+          "touch release inside slop emits a tap");
+
+    lsg::editor::TouchGesture scroll_gesture(2.0F);
+    (void)scroll_gesture.on_down(300.0F, 500.0F);
+    (void)scroll_gesture.on_move(300.0F, 470.0F);
+    const auto touch_scroll = scroll_gesture.on_move(300.0F, 420.0F);
+    check(touch_scroll.action == lsg::editor::TouchAction::scroll &&
+              touch_scroll.delta_y == -50.0F && scroll_gesture.scrolling(),
+          "touch drag beyond slop emits scroll deltas");
+    const auto touch_release = scroll_gesture.on_up(300.0F, 420.0F);
+    check(touch_release.action == lsg::editor::TouchAction::none && !scroll_gesture.tracking(),
+          "touch drag release never emits a tap");
+
 #if defined(LSG_HAS_IMGUI)
     check(lsg::editor::ui_framework_available(), "optional Dear ImGui framework reports available");
+    lsg::editor::apply_editor_theme(2.0F);
+    ImGuiContext* imgui_context = ImGui::CreateContext();
+    check(imgui_context != nullptr, "Dear ImGui context can be created");
+    if (imgui_context != nullptr) {
+        lsg::editor::apply_editor_theme(2.0F);
+        const auto& style = ImGui::GetStyle();
+        const auto window_bg = style.Colors[ImGuiCol_WindowBg];
+        const auto header_active = style.Colors[ImGuiCol_HeaderActive];
+        check(window_bg.x < 0.1F && window_bg.z > window_bg.x,
+              "editor theme uses a near-black window background");
+        check(header_active.z > header_active.x,
+              "editor theme uses blue selection highlights");
+        check(style.FramePadding.y >= 30.0F && style.ScrollbarSize >= 30.0F,
+              "editor theme scales touch controls with display density");
+        ImGui::DestroyContext(imgui_context);
+    }
 #else
     check(!lsg::editor::ui_framework_available(), "disabled Dear ImGui framework is reported unavailable");
 #endif

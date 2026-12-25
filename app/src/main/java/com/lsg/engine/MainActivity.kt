@@ -7,12 +7,11 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.TextView
 
 /** Thin Android lifecycle/input/surface adapter; engine logic remains native. */
 class MainActivity : Activity(), SurfaceHolder.Callback {
     private external fun nativeSetStorageDirectory(path: String)
+    private external fun nativeSetDisplayDensity(density: Float)
     private external fun nativeLifecycle(state: Int)
     private external fun nativeSurface(surface: Surface?)
     private external fun nativePointer(action: Int, x: Int, y: Int, pressure: Float)
@@ -28,7 +27,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         nativeSetStorageDirectory(filesDir.absolutePath)
+        nativeSetDisplayDensity(resources.displayMetrics.density)
         surfaceView = SurfaceView(this).apply {
+            setBackgroundColor(0xFF0E1014.toInt())
             holder.addCallback(this@MainActivity)
             setOnTouchListener { _, event ->
                 val index = event.actionIndex
@@ -39,17 +40,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             isFocusableInTouchMode = true
             requestFocus()
         }
-        val label = TextView(this).apply {
-            text = "LSG ENGINE\nEditor: Not implemented"
-            textSize = 18f
-            setTextColor(0xFFE6E6E6.toInt())
-            setBackgroundColor(0xCC17191D.toInt())
-            setPadding(16, 12, 16, 12)
-        }
-        setContentView(FrameLayout(this).apply {
-            addView(surfaceView, FrameLayout.LayoutParams(-1, -1))
-            addView(label, FrameLayout.LayoutParams(-2, -2))
-        }, ViewGroup.LayoutParams(-1, -1))
+        setContentView(surfaceView, ViewGroup.LayoutParams(-1, -1))
     }
 
     override fun onResume() { super.onResume(); nativeLifecycle(0) }
@@ -74,5 +65,4 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
         return super.dispatchKeyEvent(event)
     }
-
 }

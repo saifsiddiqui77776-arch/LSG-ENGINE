@@ -1,3 +1,4 @@
+#include "lsg/editor/editor.hpp"
 #include "lsg/platform/platform.hpp"
 
 #include <jni.h>
@@ -21,16 +22,30 @@ Java_com_lsg_engine_MainActivity_nativeSetStorageDirectory(JNIEnv* env, jobject,
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_lsg_engine_MainActivity_nativeSetDisplayDensity(JNIEnv*, jobject, jfloat density) {
+    lsg::platform::set_display_density(static_cast<float>(density));
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_lsg_engine_MainActivity_nativeLifecycle(JNIEnv*, jobject, jint state) {
-    if (state >= 0 && state <= 2)
-        lsg::platform::set_lifecycle_state(static_cast<lsg::platform::LifecycleState>(state));
+    if (state < 0 || state > 2) return;
+    lsg::editor::android_ui_set_lifecycle(state);
+    lsg::platform::set_lifecycle_state(static_cast<lsg::platform::LifecycleState>(state));
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_lsg_engine_MainActivity_nativeSurface(JNIEnv* env, jobject, jobject surface) {
     ANativeWindow* window = surface == nullptr ? nullptr : ANativeWindow_fromSurface(env, surface);
+    if (window == nullptr) {
+        // Join the render thread before releasing the native window so the
+        // surface is never touched after surfaceDestroyed returns.
+        lsg::editor::android_ui_detach_surface();
+        lsg::platform::set_surface(nullptr);
+        return;
+    }
     lsg::platform::set_surface(window);
-    if (window != nullptr) ANativeWindow_release(window);
+    lsg::editor::android_ui_attach_surface(window);
+    ANativeWindow_release(window);
 }
 
 extern "C" JNIEXPORT void JNICALL

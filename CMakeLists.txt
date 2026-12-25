@@ -46,6 +46,9 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+if(ANDROID)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif()
 
 option(LSG_ENABLE_IMGUI "Build the Dear ImGui docking UI framework" OFF)
 if(LSG_ENABLE_IMGUI)
@@ -56,14 +59,24 @@ if(LSG_ENABLE_IMGUI)
         GIT_SHALLOW FALSE
     )
     FetchContent_MakeAvailable(imgui)
-    add_library(lsg_imgui STATIC
+    set(LSG_IMGUI_SOURCES
         ${imgui_SOURCE_DIR}/imgui.cpp
         ${imgui_SOURCE_DIR}/imgui_draw.cpp
         ${imgui_SOURCE_DIR}/imgui_tables.cpp
         ${imgui_SOURCE_DIR}/imgui_widgets.cpp
         ${imgui_SOURCE_DIR}/imgui_demo.cpp
     )
-    target_include_directories(lsg_imgui PUBLIC ${imgui_SOURCE_DIR})
+    if(ANDROID)
+        list(APPEND LSG_IMGUI_SOURCES
+            ${imgui_SOURCE_DIR}/backends/imgui_impl_android.cpp
+            ${imgui_SOURCE_DIR}/backends/imgui_impl_vulkan.cpp
+        )
+    endif()
+    add_library(lsg_imgui STATIC ${LSG_IMGUI_SOURCES})
+    target_include_directories(lsg_imgui PUBLIC
+        ${imgui_SOURCE_DIR}
+        ${imgui_SOURCE_DIR}/backends
+    )
     target_compile_features(lsg_imgui PUBLIC cxx_std_20)
 endif()
 
@@ -93,14 +106,10 @@ if(ANDROID AND CMAKE_CROSSCOMPILING)
     target_link_libraries(lsg_platform PUBLIC lsg_core android log)
     set_target_properties(lsg_platform PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-    add_library(lsg_android SHARED
-        engine/platform/src/platform_jni.cpp
-        engine/platform/src/platform_android.cpp
-    )
-    target_include_directories(lsg_android PRIVATE engine/platform/include)
-    target_link_libraries(lsg_android PRIVATE android log)
-
     find_package(Vulkan REQUIRED)
+    if(LSG_ENABLE_IMGUI)
+        target_link_libraries(lsg_imgui PUBLIC Vulkan::Vulkan)
+    endif()
     add_library(lsg_renderer STATIC
         engine/renderer/src/renderer.cpp
         engine/renderer/src/vulkan_rhi.cpp
@@ -124,6 +133,8 @@ if(ANDROID AND CMAKE_CROSSCOMPILING)
 
     add_library(lsg_editor STATIC
         engine/editor/src/editor.cpp
+        engine/editor/src/touch_input.cpp
+        engine/editor/src/editor_app.cpp
     )
     target_include_directories(lsg_editor PUBLIC engine/editor/include)
     target_link_libraries(lsg_editor PUBLIC lsg_core lsg_runtime lsg_renderer lsg_platform)
@@ -131,6 +142,12 @@ if(ANDROID AND CMAKE_CROSSCOMPILING)
         target_link_libraries(lsg_editor PUBLIC lsg_imgui)
         target_compile_definitions(lsg_editor PUBLIC LSG_HAS_IMGUI=1)
     endif()
+
+    add_library(lsg_android SHARED
+        engine/platform/src/platform_jni.cpp
+    )
+    target_include_directories(lsg_android PRIVATE engine/platform/include engine/editor/include)
+    target_link_libraries(lsg_android PRIVATE lsg_editor lsg_platform lsg_renderer lsg_core lsg_runtime android log)
 elseif(BUILD_TESTING)
     add_library(lsg_platform STATIC engine/platform/src/platform_host.cpp)
     target_include_directories(lsg_platform PUBLIC engine/platform/include)
@@ -148,15 +165,13 @@ elseif(BUILD_TESTING)
     )
     if(LSG_ENABLE_IMGUI)
         target_link_libraries(lsg_renderer PUBLIC lsg_imgui)
-        target_compile_definitions(lsg_renderer PUBLIC LSG_HAS_IMGUI=1)
     endif()
     target_include_directories(lsg_renderer PUBLIC engine/renderer/include engine/core/include)
     target_compile_features(lsg_renderer PUBLIC cxx_std_20)
-    if(LSG_ENABLE_IMGUI)
-        target_link_libraries(lsg_renderer PUBLIC lsg_imgui)
-        target_compile_definitions(lsg_renderer PUBLIC LSG_HAS_IMGUI=1)
-    endif()
-    add_library(lsg_editor STATIC engine/editor/src/editor.cpp)
+    add_library(lsg_editor STATIC
+        engine/editor/src/editor.cpp
+        engine/editor/src/touch_input.cpp
+    )
     target_include_directories(lsg_editor PUBLIC engine/editor/include)
     target_link_libraries(lsg_editor PUBLIC lsg_renderer)
     target_compile_features(lsg_editor PUBLIC cxx_std_20)

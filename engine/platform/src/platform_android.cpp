@@ -4,6 +4,9 @@
 #include <android/native_window_jni.h>
 #include <android/log.h>
 
+#include <atomic>
+#include <cmath>
+
 namespace lsg::platform {
 namespace {
 EventQueue<256> g_events;
@@ -11,6 +14,7 @@ std::mutex g_surface_mutex;
 SurfaceExtent g_extent{};
 ANativeWindow* g_window = nullptr;
 char g_storage_directory[512]{};
+std::atomic<float> g_display_density{1.0F};
 
 void enqueue(Event event) noexcept {
     if (!g_events.publish(event))
@@ -54,4 +58,13 @@ SurfaceExtent surface_extent() noexcept {
     return g_extent;
 }
 const char* storage_directory() noexcept { return g_storage_directory; }
+void set_display_density(float density) noexcept {
+    if (!std::isfinite(density) || density <= 0.0F) return;
+    if (density < 0.5F) density = 0.5F;
+    if (density > 4.0F) density = 4.0F;
+    g_display_density.store(density, std::memory_order_relaxed);
+}
+float display_density() noexcept {
+    return g_display_density.load(std::memory_order_relaxed);
+}
 } // namespace lsg::platform

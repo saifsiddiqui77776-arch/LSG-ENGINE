@@ -27,7 +27,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes cmake ninja-build glslang-tools
       - name: Configure host build
-        run: cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+        run: cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DLSG_ENABLE_IMGUI=ON
       - name: Build host modules and tests
         run: cmake --build build/host --parallel 2
       - name: Run host tests
