@@ -13,6 +13,8 @@ The Step 3 build structure pins Gradle, Android Gradle Plugin, Kotlin Gradle Plu
 
 ## Inventory
 
+Dear ImGui is integrated as an optional, pinned source dependency for the Step 18 UI framework. Its sources are fetched only when `LSG_ENABLE_IMGUI=ON`; the default build remains dependency-free. No backend is fetched or linked yet.
+
 | Name | Version | License | Upstream | Purpose | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Gradle Wrapper | 8.11.1 | Apache-2.0 | https://github.com/gradle/gradle/tree/v8.11.1/gradle/wrapper | Reproducibly download/run Gradle | Wrapper JAR SHA-256 recorded in `gradle/wrapper/gradle-wrapper.jar.sha256`; wrapper distribution is checksum-verified. |
@@ -22,3 +24,4 @@ The Step 3 build structure pins Gradle, Android Gradle Plugin, Kotlin Gradle Plu
 | Android SDK Platform | API 35 | Android SDK License | https://developer.android.com/studio/releases/platforms | Compile/target API | CI must accept Android SDK licenses; SDK tools are not redistributed by this repository. |
 | Android NDK | 27.2.12479018 | Android SDK License | https://developer.android.com/ndk/downloads | C++20 Android cross-compilation | Pinned in app Gradle configuration. |
 | CMake | 3.31.6 | BSD-3-Clause | https://cmake.org/licensing/ | Configure native Android modules | Pinned in app Gradle configuration. |
+| Dear ImGui | v1.91.9b-docking (`4806a1924ff6181180bf5e4b8b79ab4394118875`) | MIT | https://github.com/ocornut/imgui | Optional editor UI framework source | FetchContent only with `LSG_ENABLE_IMGUI=ON`; core/docking sources only, no Android/Vulkan backend or editor panels yet. Preserve upstream MIT license. |

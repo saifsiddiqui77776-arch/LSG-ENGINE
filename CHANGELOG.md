@@ -4,6 +4,8 @@ Not yet released.
 
 ## Unreleased
 
+- Step 18: added optional pinned Dear ImGui docking framework source integration (MIT) behind `LSG_ENABLE_IMGUI`; default build remains dependency-free. No Vulkan/Android backend, editor panels, or docking layout yet.
+
 - Step 17: added CPU LOD selection, conservative occlusion-result tracking, dynamic-resolution scale control, stats data, and three scalability presets. No GPU occlusion queries, actual render-target resizing, or runtime metrics wiring.
 
 - Step 16: added a validated ordered CPU post-process plan for exposure, SSAO, fog, bloom, FXAA, and tonemapping. No shader or GPU execution is implemented.

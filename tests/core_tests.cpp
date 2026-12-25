@@ -15,6 +15,7 @@
 #include "lsg/renderer/shadow.hpp"
 #include "lsg/renderer/post_process.hpp"
 #include "lsg/renderer/scalability.hpp"
+#include "lsg/editor/editor.hpp"
 #include "lsg/runtime/runtime.hpp"
 #include "lsg/runtime/world.hpp"
 #include "lsg/platform/platform.hpp"
@@ -220,6 +221,12 @@ int main() {
     check(low_preset.render_scale < high_preset.render_scale &&
               low_preset.shadow_resolution < high_preset.shadow_resolution,
           "scalability presets provide ordered low and high resource budgets");
+
+#if defined(LSG_HAS_IMGUI)
+    check(lsg::editor::ui_framework_available(), "optional Dear ImGui framework reports available");
+#else
+    check(!lsg::editor::ui_framework_available(), "disabled Dear ImGui framework is reported unavailable");
+#endif
 
     lsg::renderer::VulkanRhi host_rhi;
     check(host_rhi.initialize(nullptr) == lsg::renderer::RhiStatus::unavailable &&
