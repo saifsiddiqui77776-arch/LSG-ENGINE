@@ -283,10 +283,14 @@ int main() {
 
     lsg::renderer::VulkanRhi host_rhi;
     check(host_rhi.initialize(nullptr) == lsg::renderer::RhiStatus::unavailable &&
-              !host_rhi.ready(),
-          "host RHI reports Vulkan Android surface as unavailable");
-    check(host_rhi.initialize(nullptr, {0, 0, 0}) == lsg::renderer::RhiStatus::invalid_argument,
+              !host_rhi.ready() && std::strstr(host_rhi.last_error(), "Android") != nullptr,
+          "host RHI reports Vulkan Android surface as unavailable with an error detail");
+    check(host_rhi.initialize(nullptr, {0, 0, 0}) == lsg::renderer::RhiStatus::invalid_argument &&
+              std::strstr(host_rhi.last_error(), "max_frames_in_flight") != nullptr,
           "RHI rejects invalid frame configuration before platform setup");
+    check(host_rhi.draw_frame(nullptr, nullptr) == lsg::renderer::RhiStatus::unavailable &&
+              std::strstr(host_rhi.last_error(), "Android") != nullptr,
+          "host RHI draw reports unavailable with an error detail");
 
     struct TickCounter final : lsg::runtime::Component {
         explicit TickCounter(lsg::runtime::Actor& owner, int& count) : Component(owner), count_(count) {}

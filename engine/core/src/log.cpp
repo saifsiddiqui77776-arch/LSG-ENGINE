@@ -3,12 +3,17 @@
 #include <atomic>
 #include <cstdio>
 
+#if defined(LSG_LOG_ANDROID)
+#include <android/log.h>
+#endif
+
 namespace lsg::core {
 namespace {
 
 std::atomic<LogSink> g_sink{nullptr};
 std::atomic<void*> g_context{nullptr};
 
+#if !defined(LSG_LOG_ANDROID)
 const char* level_name(LogLevel level) noexcept {
     switch (level) {
     case LogLevel::trace: return "TRACE";
@@ -18,6 +23,7 @@ const char* level_name(LogLevel level) noexcept {
     }
     return "UNKNOWN";
 }
+#endif
 
 } // namespace
 
@@ -31,8 +37,19 @@ void log_message(LogLevel level, std::string_view message) noexcept {
         sink(level, message, g_context.load(std::memory_order_relaxed));
         return;
     }
+#if defined(LSG_LOG_ANDROID)
+    int priority = ANDROID_LOG_INFO;
+    switch (level) {
+    case LogLevel::trace: priority = ANDROID_LOG_VERBOSE; break;
+    case LogLevel::info: priority = ANDROID_LOG_INFO; break;
+    case LogLevel::warning: priority = ANDROID_LOG_WARN; break;
+    case LogLevel::error: priority = ANDROID_LOG_ERROR; break;
+    }
+    __android_log_print(priority, "LSG", "%.*s", static_cast<int>(message.size()), message.data());
+#else
     std::fprintf(stderr, "[LSG][%s] %.*s\n", level_name(level),
                  static_cast<int>(message.size()), message.data());
+#endif
 }
 
 } // namespace lsg::core

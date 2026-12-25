@@ -25,6 +25,9 @@ void android_ui_attach_surface(ANativeWindow* window) noexcept;
 void android_ui_detach_surface() noexcept;
 // 0 = resumed, 1 = paused, 2 = stopped (matches lsg::platform::LifecycleState).
 void android_ui_set_lifecycle(std::int32_t state) noexcept;
+// Latest native UI host status/error for diagnostics and fallback display.
+// Starts with "READY" once a frame has been presented successfully.
+[[nodiscard]] const char* android_ui_status() noexcept;
 #endif
 
 } // namespace lsg::editor

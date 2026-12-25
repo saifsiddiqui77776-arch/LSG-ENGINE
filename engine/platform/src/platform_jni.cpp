@@ -58,3 +58,9 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_lsg_engine_MainActivity_nativeKey(JNIEnv*, jobject, jint key_code, jboolean down) {
     lsg::platform::key_event(key_code, down == JNI_TRUE);
 }
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_lsg_engine_MainActivity_nativeUiStatus(JNIEnv* env, jobject) {
+    const char* status = lsg::editor::android_ui_status();
+    return env->NewStringUTF(status != nullptr ? status : "");
+}

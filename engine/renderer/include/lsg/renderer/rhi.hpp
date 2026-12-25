@@ -6,7 +6,9 @@
 namespace lsg::renderer {
 
 enum class RhiStatus : std::uint8_t {
-    ok, invalid_argument, unavailable, unsupported, out_of_memory, device_error, out_of_date
+    ok, invalid_argument, unavailable, unsupported, out_of_memory, device_error, out_of_date,
+    // Acquire timed out without an image becoming available; not fatal, retry next frame.
+    timeout
 };
 
 struct RhiConfig final {
@@ -61,12 +63,17 @@ public:
     [[nodiscard]] RhiStatus resize(std::uint32_t width, std::uint32_t height,
                                    std::uint32_t transform_hint = 0);
     // Acquires a swapchain image, clears it, invokes the draw callback inside
-    // the render pass, and presents the frame.
+    // the render pass, and presents the frame. May return out_of_date (resize
+    // and retry) or timeout (no image was available within the acquire timeout;
+    // retry the next frame).
     [[nodiscard]] RhiStatus draw_frame(RhiDrawCallback callback, void* context) noexcept;
     void wait_idle() noexcept;
     void shutdown() noexcept;
     [[nodiscard]] bool ready() const noexcept;
     [[nodiscard]] RhiInfo info() const noexcept;
+    // Human-readable detail for the last failed initialize/resize/draw_frame;
+    // empty when the last operation succeeded.
+    [[nodiscard]] const char* last_error() const noexcept;
     [[nodiscard]] RhiNativeHandles native_handles() const noexcept;
 
 private:

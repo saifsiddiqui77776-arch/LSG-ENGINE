@@ -105,6 +105,8 @@ if(ANDROID AND CMAKE_CROSSCOMPILING)
     target_include_directories(lsg_platform PUBLIC engine/platform/include)
     target_link_libraries(lsg_platform PUBLIC lsg_core android log)
     set_target_properties(lsg_platform PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_link_libraries(lsg_core PUBLIC log)
+    target_compile_definitions(lsg_core PRIVATE LSG_LOG_ANDROID=1)
 
     find_package(Vulkan REQUIRED)
     if(LSG_ENABLE_IMGUI)

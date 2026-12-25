@@ -6,8 +6,13 @@
 
 #if defined(__ANDROID__)
 #include <android/native_window.h>
+
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
 #include <mutex>
 #include <thread>
 
@@ -21,16 +26,62 @@
 #include <vulkan/vulkan.h>
 
 #include <algorithm>
-#include <chrono>
-#include <cstdio>
 #endif
 #endif
 
 namespace lsg::editor {
 
 #if defined(__ANDROID__)
-#if defined(LSG_HAS_IMGUI)
 namespace {
+
+constexpr std::size_t kUiStatusCapacity = 192;
+
+std::mutex g_status_mutex;
+char g_status[kUiStatusCapacity] = "STARTING: native UI host not attached yet";
+
+void report_ui_errorf(const char* format, ...) noexcept {
+    char buffer[kUiStatusCapacity];
+    va_list args;
+    va_start(args, format);
+    std::vsnprintf(buffer, sizeof(buffer), format, args);
+    va_end(args);
+    buffer[kUiStatusCapacity - 1] = '\0';
+    {
+        std::lock_guard<std::mutex> lock(g_status_mutex);
+        std::memcpy(g_status, buffer, sizeof(g_status));
+    }
+    lsg::core::log_message(lsg::core::LogLevel::error, buffer);
+}
+
+#if defined(LSG_HAS_IMGUI)
+void update_ui_status(const char* format, ...) noexcept {
+    char buffer[kUiStatusCapacity];
+    va_list args;
+    va_start(args, format);
+    std::vsnprintf(buffer, sizeof(buffer), format, args);
+    va_end(args);
+    buffer[kUiStatusCapacity - 1] = '\0';
+    std::lock_guard<std::mutex> lock(g_status_mutex);
+    std::memcpy(g_status, buffer, sizeof(g_status));
+}
+
+void report_ui_infof(const char* format, ...) noexcept {
+    char buffer[kUiStatusCapacity];
+    va_list args;
+    va_start(args, format);
+    std::vsnprintf(buffer, sizeof(buffer), format, args);
+    va_end(args);
+    buffer[kUiStatusCapacity - 1] = '\0';
+    {
+        std::lock_guard<std::mutex> lock(g_status_mutex);
+        std::memcpy(g_status, buffer, sizeof(g_status));
+    }
+    lsg::core::log_message(lsg::core::LogLevel::info, buffer);
+}
+
+void log_ui_info(const char* message) noexcept {
+    lsg::core::log_message(lsg::core::LogLevel::info, message);
+}
 
 struct UiHostState final {
     std::mutex mutex;
@@ -45,6 +96,7 @@ struct UiHostState final {
 
 UiHostState g_host;
 std::atomic<bool> g_thread_finished{true};
+std::atomic<int> g_imgui_vk_error{0};
 
 struct ThreadFinishGuard final {
     ~ThreadFinishGuard() { g_thread_finished.store(true, std::memory_order_release); }
@@ -59,21 +111,14 @@ Handle vk_handle_from_bits(std::uint64_t bits) noexcept {
 #endif
 }
 
-void log_error(const char* message) noexcept {
-    lsg::core::log_message(lsg::core::LogLevel::error, message);
-}
-
-void log_info(const char* message) noexcept {
-    lsg::core::log_message(lsg::core::LogLevel::info, message);
-}
-
 void check_vk_result(VkResult error) {
-    if (error != VK_SUCCESS) {
-        char message[96]{};
-        std::snprintf(message, sizeof(message), "Dear ImGui Vulkan backend error: %d",
-                      static_cast<int>(error));
-        log_error(message);
-    }
+    if (error == VK_SUCCESS) return;
+    g_imgui_vk_error.store(static_cast<int>(error), std::memory_order_relaxed);
+    char message[128]{};
+    std::snprintf(message, sizeof(message), "ERROR: Dear ImGui Vulkan backend error (%d)",
+                  static_cast<int>(error));
+    update_ui_status("%s", message);
+    lsg::core::log_message(lsg::core::LogLevel::error, message);
 }
 
 struct EditorUiState final {
@@ -203,20 +248,70 @@ void render_imgui_draw_data(void*, void* command_buffer) noexcept {
                                     static_cast<VkCommandBuffer>(command_buffer));
 }
 
+// Waits (paused- and stop-aware) for the Android window to report a non-zero
+// size. A fresh SurfaceView may report 0x0 or stale dimensions during
+// surfaceCreated until the first surfaceChanged arrives.
+bool wait_for_surface_extent(ANativeWindow* window, std::int32_t& width,
+                             std::int32_t& height) noexcept {
+    for (;;) {
+        {
+            std::unique_lock<std::mutex> lock(g_host.mutex);
+            g_host.cv.wait(lock, [] { return g_host.stop || !g_host.paused; });
+            if (g_host.stop) return false;
+        }
+        width = ANativeWindow_getWidth(window);
+        height = ANativeWindow_getHeight(window);
+        if (width > 0 && height > 0) return true;
+        update_ui_status("WAITING: surface size %dx%d", width, height);
+        std::unique_lock<std::mutex> lock(g_host.mutex);
+        (void)g_host.cv.wait_for(lock, std::chrono::milliseconds(100), [] {
+            return g_host.stop || g_host.resize_requested || g_host.paused;
+        });
+        if (g_host.stop) return false;
+        if (g_host.resize_requested) g_host.resize_requested = false;
+    }
+}
+
 void render_thread_main(ANativeWindow* window) noexcept {
     ThreadFinishGuard finish_guard;
     const float ui_scale = std::clamp(lsg::platform::display_density(), 1.0F, 4.0F);
+    update_ui_status("STARTING: waiting for surface extent (density %.2f)", ui_scale);
 
     lsg::renderer::VulkanRhi rhi;
-    const auto rhi_status = rhi.initialize(window, lsg::renderer::RhiConfig{});
-    if (rhi_status != lsg::renderer::RhiStatus::ok) {
-        log_error("UI host: Vulkan RHI initialization failed");
+    bool rhi_ready = false;
+    constexpr int kMaxInitAttempts = 5;
+    for (int attempt = 1; attempt <= kMaxInitAttempts; ++attempt) {
+        std::int32_t width = 0;
+        std::int32_t height = 0;
+        if (!wait_for_surface_extent(window, width, height)) return;
+        update_ui_status("STARTING: Vulkan init %dx%d (attempt %d)", width, height, attempt);
+        const auto rhi_status = rhi.initialize(window, lsg::renderer::RhiConfig{});
+        if (rhi_status == lsg::renderer::RhiStatus::ok) {
+            rhi_ready = true;
+            break;
+        }
+        const char* detail = rhi.last_error();
+        report_ui_errorf("ERROR: Vulkan init failed: %s",
+                         detail[0] != '\0' ? detail : "unknown error");
+        if (attempt == kMaxInitAttempts) break;
+        std::unique_lock<std::mutex> lock(g_host.mutex);
+        (void)g_host.cv.wait_for(lock, std::chrono::milliseconds(500), [] {
+            return g_host.stop || g_host.resize_requested;
+        });
+        if (g_host.stop) return;
+        if (g_host.resize_requested) g_host.resize_requested = false;
+    }
+    if (!rhi_ready) {
+        // Keep the last error visible on screen; a later surface callback
+        // restarts this thread.
         return;
     }
 
+    update_ui_status("STARTING: creating Dear ImGui context");
+    g_imgui_vk_error.store(0, std::memory_order_relaxed);
     ImGuiContext* context = ImGui::CreateContext();
     if (context == nullptr) {
-        log_error("UI host: ImGui context creation failed");
+        report_ui_errorf("ERROR: ImGui context creation failed");
         rhi.shutdown();
         return;
     }
@@ -257,17 +352,30 @@ void render_thread_main(ANativeWindow* window) noexcept {
         renderer_ok = ImGui_ImplVulkan_Init(&init_info);
     }
     if (!renderer_ok) {
-        log_error("UI host: Dear ImGui Vulkan backend initialization failed");
+        const int vk_error = g_imgui_vk_error.load(std::memory_order_relaxed);
+        if (vk_error != 0) {
+            report_ui_errorf("ERROR: ImGui Vulkan backend init failed (VkResult %d)", vk_error);
+        } else {
+            report_ui_errorf("ERROR: ImGui backend initialization failed");
+        }
         if (platform_ok) ImGui_ImplAndroid_Shutdown();
         ImGui::DestroyContext(context);
         rhi.shutdown();
         return;
     }
+    const int init_vk_error = g_imgui_vk_error.load(std::memory_order_relaxed);
+    if (init_vk_error != 0) {
+        report_ui_errorf("ERROR: ImGui Vulkan backend init reported VkResult %d", init_vk_error);
+    } else {
+        update_ui_status("STARTING: waiting for first frame");
+        log_ui_info("UI host: Dear ImGui Vulkan window initialized");
+    }
 
-    log_info("UI host: Dear ImGui Vulkan window ready");
     TouchGesture touch(ui_scale);
     EditorUiState state{};
     bool resize_needed = false;
+    bool force_resize = false;
+    bool announced_ready = false;
     bool running = true;
     auto next_frame = std::chrono::steady_clock::now();
 
@@ -282,6 +390,7 @@ void render_thread_main(ANativeWindow* window) noexcept {
             if (g_host.resize_requested) {
                 g_host.resize_requested = false;
                 resize_needed = true;
+                force_resize = false;
             }
         }
 
@@ -290,6 +399,7 @@ void render_thread_main(ANativeWindow* window) noexcept {
             switch (event.type) {
             case lsg::platform::EventType::surface_changed:
                 resize_needed = true;
+                force_resize = false;
                 break;
             case lsg::platform::EventType::pointer:
                 handle_pointer(touch, io, event, ui_scale);
@@ -303,16 +413,42 @@ void render_thread_main(ANativeWindow* window) noexcept {
         }
 
         if (resize_needed) {
+            const bool forced = force_resize;
             resize_needed = false;
-            const auto extent = lsg::platform::surface_extent();
-            if (extent.width > 0 && extent.height > 0) {
-                const auto status = rhi.resize(static_cast<std::uint32_t>(extent.width),
-                                               static_cast<std::uint32_t>(extent.height));
+            force_resize = false;
+            std::int32_t width = ANativeWindow_getWidth(window);
+            std::int32_t height = ANativeWindow_getHeight(window);
+            if (width <= 0 || height <= 0) {
+                const auto extent = lsg::platform::surface_extent();
+                width = extent.width;
+                height = extent.height;
+            }
+            if (width <= 0 || height <= 0) {
+                update_ui_status("WAITING: surface size %dx%d", width, height);
+                std::unique_lock<std::mutex> lock(g_host.mutex);
+                (void)g_host.cv.wait_for(lock, std::chrono::milliseconds(50), [] {
+                    return g_host.stop || g_host.paused || g_host.resize_requested;
+                });
+                resize_needed = true;
+                force_resize = forced;
+                continue;
+            }
+            const auto current_info = rhi.info();
+            const bool same_extent =
+                static_cast<std::uint32_t>(width) == current_info.width &&
+                static_cast<std::uint32_t>(height) == current_info.height;
+            if (forced || !same_extent) {
+                const auto status = rhi.resize(static_cast<std::uint32_t>(width),
+                                               static_cast<std::uint32_t>(height));
                 if (status != lsg::renderer::RhiStatus::ok) {
-                    log_error("UI host: Vulkan swapchain resize failed");
+                    const char* detail = rhi.last_error();
+                    report_ui_errorf("ERROR: Vulkan resize failed: %s",
+                                     detail[0] != '\0' ? detail : "unknown error");
                     running = false;
                     break;
                 }
+                announced_ready = false;
+                update_ui_status("STARTING: resized to %ux%u", width, height);
             }
         }
 
@@ -339,9 +475,26 @@ void render_thread_main(ANativeWindow* window) noexcept {
         const auto draw_status = rhi.draw_frame(&render_imgui_draw_data, nullptr);
         if (draw_status == lsg::renderer::RhiStatus::out_of_date) {
             resize_needed = true;
+            force_resize = true;
+        } else if (draw_status == lsg::renderer::RhiStatus::timeout) {
+            // No swapchain image available within the acquire timeout. Not
+            // fatal: retry on the next frame instead of exiting the thread.
+            if (!announced_ready && g_imgui_vk_error.load(std::memory_order_relaxed) == 0) {
+                update_ui_status("WAITING: swapchain image timeout");
+            }
         } else if (draw_status != lsg::renderer::RhiStatus::ok) {
-            log_error("UI host: Vulkan frame draw failed");
+            const char* detail = rhi.last_error();
+            report_ui_errorf("ERROR: Vulkan frame draw failed: %s",
+                             detail[0] != '\0' ? detail : "unknown error");
             running = false;
+        } else {
+            const int vk_error = g_imgui_vk_error.load(std::memory_order_relaxed);
+            if (vk_error == 0 && !announced_ready) {
+                announced_ready = true;
+                const auto info = rhi.info();
+                report_ui_infof("READY %ux%u img=%u", info.width, info.height,
+                                info.swapchain_image_count);
+            }
         }
     }
 
@@ -350,7 +503,7 @@ void render_thread_main(ANativeWindow* window) noexcept {
     ImGui_ImplAndroid_Shutdown();
     ImGui::DestroyContext(context);
     rhi.shutdown();
-    log_info("UI host: Dear ImGui render thread stopped");
+    log_ui_info("UI host: Dear ImGui render thread stopped");
 }
 
 void stop_render_thread(ANativeWindow*& old_window) noexcept {
@@ -358,6 +511,7 @@ void stop_render_thread(ANativeWindow*& old_window) noexcept {
     old_window = nullptr;
     {
         std::lock_guard<std::mutex> lock(g_host.mutex);
+        g_host.resize_requested = false;
         if (!g_host.thread.joinable()) {
             old_window = g_host.window;
             g_host.window = nullptr;
@@ -372,9 +526,16 @@ void stop_render_thread(ANativeWindow*& old_window) noexcept {
     }
     if (to_join.joinable()) to_join.join();
 }
+#endif // LSG_HAS_IMGUI
 
 } // namespace
-#endif // LSG_HAS_IMGUI
+
+const char* android_ui_status() noexcept {
+    static thread_local char buffer[kUiStatusCapacity];
+    std::lock_guard<std::mutex> lock(g_status_mutex);
+    std::memcpy(buffer, g_status, sizeof(buffer));
+    return buffer;
+}
 
 void android_ui_attach_surface(ANativeWindow* window) noexcept {
     if (window == nullptr) return;
@@ -396,6 +557,7 @@ void android_ui_attach_surface(ANativeWindow* window) noexcept {
         stop_render_thread(old_window);
         if (old_window != nullptr) ANativeWindow_release(old_window);
     }
+    update_ui_status("STARTING: attaching native surface");
     {
         std::lock_guard<std::mutex> lock(g_host.mutex);
         ANativeWindow_acquire(window);
@@ -410,11 +572,12 @@ void android_ui_attach_surface(ANativeWindow* window) noexcept {
             g_thread_finished.store(true, std::memory_order_release);
             g_host.window = nullptr;
             ANativeWindow_release(window);
-            log_error("UI host: failed to create render thread");
+            report_ui_errorf("ERROR: failed to create UI render thread");
         }
     }
 #else
     (void)window;
+    report_ui_errorf("ERROR: Dear ImGui UI framework is not enabled in this build");
 #endif
 }
 
