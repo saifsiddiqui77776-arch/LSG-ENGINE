@@ -5,6 +5,7 @@ Not yet released.
 ## Unreleased
 
 - Step 18: enabled Dear ImGui docking core plus Android/Vulkan backends behind `LSG_ENABLE_IMGUI` (ON in Android APK Gradle build, OFF default for host). Extended Vulkan RHI with render pass, swapchain image views/framebuffers, command buffers, fences/semaphores, clear presentation and resize. Added near-black/dark-grey/blue density-scaled touch theme, Android UI host render thread, synchronous surface detach/lifecycle pause, and tap-vs-drag touch scrolling test list. Editor panels, docking layout, and on-device checks remain unimplemented.
+- Step 18 blank-window hardening: wait/retry for non-zero Android surface extent, retry Vulkan init with visible status, treat swapchain acquire timeout as non-fatal, handle out-of-date resize, add detailed RHI error strings, Android logcat sink (`LSG`), JNI UI status, and temporary on-screen diagnostics overlay until first presented frame (`READY`). Root cause of the Phase H blank screen is not yet confirmed; device retest pending.
 
 - Step 17: added CPU LOD selection, conservative occlusion-result tracking, dynamic-resolution scale control, stats data, and three scalability presets. No GPU occlusion queries, actual render-target resizing, or runtime metrics wiring.
 
