@@ -12,6 +12,7 @@
 #include "lsg/renderer/camera.hpp"
 #include "lsg/renderer/frustum.hpp"
 #include "lsg/renderer/light.hpp"
+#include "lsg/renderer/shadow.hpp"
 #include "lsg/runtime/runtime.hpp"
 #include "lsg/runtime/world.hpp"
 #include "lsg/platform/platform.hpp"
@@ -162,6 +163,24 @@ int main() {
     check(light_manager.remove(1) == lsg::renderer::LightStatus::ok &&
               light_manager.get(1) == nullptr,
           "light manager removes lights and validates indices");
+
+    lsg::renderer::ShadowPlanner shadow_planner;
+    lsg::renderer::ShadowPlan shadow_plan;
+    lsg::renderer::ShadowConfig shadow_config{};
+    const std::vector<lsg::renderer::Light> shadow_lights{
+        lsg::renderer::Light{lsg::renderer::LightType::point},
+        lsg::renderer::Light{lsg::renderer::LightType::spot},
+        lsg::renderer::Light{lsg::renderer::LightType::directional}};
+    check(shadow_planner.build(shadow_config, shadow_lights, shadow_plan) ==
+              lsg::renderer::ShadowStatus::ok && shadow_plan.cascades.size() == 4 &&
+              shadow_plan.cascades.front().near_distance == shadow_config.camera_near &&
+              shadow_plan.cascades.back().far_distance == shadow_config.camera_far &&
+              shadow_plan.local_lights.size() == 2,
+          "shadow planner creates ordered cascades and bounded local assignments");
+    shadow_config.split_lambda = 2.0F;
+    check(shadow_planner.build(shadow_config, shadow_lights, shadow_plan) ==
+              lsg::renderer::ShadowStatus::invalid_config,
+          "shadow planner rejects invalid cascade configuration");
 
     lsg::renderer::VulkanRhi host_rhi;
     check(host_rhi.initialize(nullptr) == lsg::renderer::RhiStatus::unavailable &&
