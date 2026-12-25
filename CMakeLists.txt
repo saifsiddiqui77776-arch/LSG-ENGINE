@@ -47,6 +47,26 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+option(LSG_ENABLE_IMGUI "Build the Dear ImGui docking UI framework" OFF)
+if(LSG_ENABLE_IMGUI)
+    include(FetchContent)
+    FetchContent_Declare(imgui
+        GIT_REPOSITORY https://github.com/ocornut/imgui.git
+        GIT_TAG 4806a1924ff6181180bf5e4b8b79ab4394118875
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_MakeAvailable(imgui)
+    add_library(lsg_imgui STATIC
+        ${imgui_SOURCE_DIR}/imgui.cpp
+        ${imgui_SOURCE_DIR}/imgui_draw.cpp
+        ${imgui_SOURCE_DIR}/imgui_tables.cpp
+        ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+        ${imgui_SOURCE_DIR}/imgui_demo.cpp
+    )
+    target_include_directories(lsg_imgui PUBLIC ${imgui_SOURCE_DIR})
+    target_compile_features(lsg_imgui PUBLIC cxx_std_20)
+endif()
+
 add_library(lsg_core STATIC
     engine/core/src/core.cpp
     engine/core/src/log.cpp
@@ -97,12 +117,20 @@ if(ANDROID AND CMAKE_CROSSCOMPILING)
     target_include_directories(lsg_renderer PUBLIC engine/renderer/include engine/core/include)
     target_link_libraries(lsg_renderer PUBLIC lsg_core Vulkan::Vulkan android)
     target_compile_definitions(lsg_renderer PRIVATE LSG_ANDROID_VULKAN=1)
+    if(LSG_ENABLE_IMGUI)
+        target_link_libraries(lsg_renderer PUBLIC lsg_imgui)
+        target_compile_definitions(lsg_renderer PUBLIC LSG_HAS_IMGUI=1)
+    endif()
 
     add_library(lsg_editor STATIC
         engine/editor/src/editor.cpp
     )
     target_include_directories(lsg_editor PUBLIC engine/editor/include)
     target_link_libraries(lsg_editor PUBLIC lsg_core lsg_runtime lsg_renderer lsg_platform)
+    if(LSG_ENABLE_IMGUI)
+        target_link_libraries(lsg_editor PUBLIC lsg_imgui)
+        target_compile_definitions(lsg_editor PUBLIC LSG_HAS_IMGUI=1)
+    endif()
 elseif(BUILD_TESTING)
     add_library(lsg_platform STATIC engine/platform/src/platform_host.cpp)
     target_include_directories(lsg_platform PUBLIC engine/platform/include)
@@ -118,9 +146,25 @@ elseif(BUILD_TESTING)
         engine/renderer/src/post_process.cpp
         engine/renderer/src/scalability.cpp
     )
+    if(LSG_ENABLE_IMGUI)
+        target_link_libraries(lsg_renderer PUBLIC lsg_imgui)
+        target_compile_definitions(lsg_renderer PUBLIC LSG_HAS_IMGUI=1)
+    endif()
     target_include_directories(lsg_renderer PUBLIC engine/renderer/include engine/core/include)
     target_compile_features(lsg_renderer PUBLIC cxx_std_20)
+    if(LSG_ENABLE_IMGUI)
+        target_link_libraries(lsg_renderer PUBLIC lsg_imgui)
+        target_compile_definitions(lsg_renderer PUBLIC LSG_HAS_IMGUI=1)
+    endif()
+    add_library(lsg_editor STATIC engine/editor/src/editor.cpp)
+    target_include_directories(lsg_editor PUBLIC engine/editor/include)
+    target_link_libraries(lsg_editor PUBLIC lsg_renderer)
+    target_compile_features(lsg_editor PUBLIC cxx_std_20)
+    if(LSG_ENABLE_IMGUI)
+        target_link_libraries(lsg_editor PUBLIC lsg_imgui)
+        target_compile_definitions(lsg_editor PUBLIC LSG_HAS_IMGUI=1)
+    endif()
     add_executable(lsg_core_tests tests/core_tests.cpp)
-    target_link_libraries(lsg_core_tests PRIVATE lsg_core lsg_runtime lsg_platform lsg_renderer)
+    target_link_libraries(lsg_core_tests PRIVATE lsg_core lsg_runtime lsg_platform lsg_renderer lsg_editor)
     add_test(NAME lsg_core_tests COMMAND lsg_core_tests)
 endif()
