@@ -11,6 +11,7 @@
 #include "lsg/renderer/render_graph.hpp"
 #include "lsg/renderer/camera.hpp"
 #include "lsg/renderer/frustum.hpp"
+#include "lsg/renderer/light.hpp"
 #include "lsg/runtime/runtime.hpp"
 #include "lsg/runtime/world.hpp"
 #include "lsg/platform/platform.hpp"
@@ -139,6 +140,28 @@ int main() {
     camera.set_look_at({0.0F, 0.0F, 0.0F});
     check(std::isfinite(camera.view_projection_matrix().elements[0]),
           "camera look-at and view-projection matrices remain finite");
+
+    lsg::renderer::LightManager light_manager({1, 1, 1, 1});
+    lsg::renderer::Light directional{};
+    directional.type = lsg::renderer::LightType::directional;
+    std::uint32_t directional_id = UINT32_MAX;
+    check(light_manager.add(directional, &directional_id) == lsg::renderer::LightStatus::ok &&
+              directional_id == 0 && light_manager.get(directional_id) != nullptr,
+          "light manager creates and retrieves a directional light");
+    check(light_manager.add(directional) == lsg::renderer::LightStatus::capacity_reached,
+          "light manager enforces per-type capacity");
+    lsg::renderer::Light spot{};
+    spot.type = lsg::renderer::LightType::spot;
+    spot.direction = {0.0F, -1.0F, 0.0F};
+    check(light_manager.add(spot) == lsg::renderer::LightStatus::ok,
+          "light manager accepts valid spot light parameters");
+    spot.inner_angle_deg = 50.0F;
+    spot.outer_angle_deg = 20.0F;
+    check(light_manager.add(spot) == lsg::renderer::LightStatus::invalid_argument,
+          "light manager rejects invalid spot cone ordering");
+    check(light_manager.remove(1) == lsg::renderer::LightStatus::ok &&
+              light_manager.get(1) == nullptr,
+          "light manager removes lights and validates indices");
 
     lsg::renderer::VulkanRhi host_rhi;
     check(host_rhi.initialize(nullptr) == lsg::renderer::RhiStatus::unavailable &&

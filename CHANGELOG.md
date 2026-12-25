@@ -4,6 +4,8 @@ Not yet released.
 
 ## Unreleased
 
+- Step 14: added CPU light descriptions and capacity-limited manager for directional, point, spot, and sky lights, with validation and host tests. GPU upload, shader lighting, and shadows remain unimplemented.
+
 - Step 13: added camera transforms/projection, static CPU mesh data and bounds, and conservative CPU frustum culling with host tests. No GPU upload, instanced draw submission, or renderer integration.
 
 - Step 12: added a Material system (Material struct with albedo/roughness/metallic parameters and named-texture slots, plus a MaterialManager with create/get/release). Host build/tests pending; no runtime shader binding or mesh association yet.

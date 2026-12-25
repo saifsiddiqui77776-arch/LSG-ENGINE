@@ -89,6 +89,7 @@ if(ANDROID AND CMAKE_CROSSCOMPILING)
         engine/renderer/src/frustum.cpp
         engine/renderer/src/camera.cpp
         engine/renderer/src/mesh.cpp
+        engine/renderer/src/light.cpp
     )
     target_include_directories(lsg_renderer PUBLIC engine/renderer/include engine/core/include)
     target_link_libraries(lsg_renderer PUBLIC lsg_core Vulkan::Vulkan android)
@@ -109,6 +110,7 @@ elseif(BUILD_TESTING)
         engine/renderer/src/frustum.cpp
         engine/renderer/src/camera.cpp
         engine/renderer/src/mesh.cpp
+        engine/renderer/src/light.cpp
     )
     target_include_directories(lsg_renderer PUBLIC engine/renderer/include engine/core/include)
     target_compile_features(lsg_renderer PUBLIC cxx_std_20)
