@@ -14,6 +14,7 @@
 #include "lsg/renderer/light.hpp"
 #include "lsg/renderer/shadow.hpp"
 #include "lsg/renderer/post_process.hpp"
+#include "lsg/renderer/scalability.hpp"
 #include "lsg/runtime/runtime.hpp"
 #include "lsg/runtime/world.hpp"
 #include "lsg/platform/platform.hpp"
@@ -199,6 +200,26 @@ int main() {
     check(post_process.build(post_settings, post_plan) ==
               lsg::renderer::PostProcessStatus::invalid_settings,
           "post-process planner rejects invalid numeric settings");
+
+    const std::vector<lsg::renderer::LodLevel> lods{{100.0F, 0}, {20.0F, 1}, {0.0F, 2}};
+    check(lsg::renderer::select_lod(lods, 55.0F) == 1 &&
+              lsg::renderer::select_lod(lods, 4.0F) == 2,
+          "LOD selector chooses threshold levels with a final fallback");
+    lsg::renderer::OcclusionState occlusion{};
+    check(lsg::renderer::update_occlusion_state(occlusion, true, 2) &&
+              !lsg::renderer::update_occlusion_state(occlusion, true, 2) &&
+              lsg::renderer::update_occlusion_state(occlusion, false, 2),
+          "occlusion state requires consecutive results and recovers visibility");
+    lsg::renderer::DynamicResolutionController resolution({16.0F, 0.5F, 1.0F, 0.1F, 1.0F, 2});
+    (void)resolution.add_frame_time(22.0F);
+    (void)resolution.add_frame_time(22.0F);
+    check(resolution.scale() < 1.0F,
+          "dynamic resolution lowers scale after sustained over-budget samples");
+    const auto low_preset = lsg::renderer::scalability_preset(lsg::renderer::ScalabilityLevel::low);
+    const auto high_preset = lsg::renderer::scalability_preset(lsg::renderer::ScalabilityLevel::high);
+    check(low_preset.render_scale < high_preset.render_scale &&
+              low_preset.shadow_resolution < high_preset.shadow_resolution,
+          "scalability presets provide ordered low and high resource budgets");
 
     lsg::renderer::VulkanRhi host_rhi;
     check(host_rhi.initialize(nullptr) == lsg::renderer::RhiStatus::unavailable &&
