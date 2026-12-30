@@ -20,4 +20,7 @@
 
 - Base commit `15c12c7` — owner's "Android-only Godot" cleanup (Godot 4.9-dev,
   Android-only). See `CLEANUP_REPORT.md`.
-- Baseline APK build result: pending (see `PROJECT_STATE.md` for the CI link).
+- Baseline APK build result: pending.
+- **PR:** https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/pull/1 (run
+  52814064260, job `Editor ARM64`). Evidence the base tree builds: owner's
+  `android.yml` succeeded on `main` (run 52699325432).

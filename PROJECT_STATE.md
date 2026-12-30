@@ -26,9 +26,15 @@ project on the owner's phone.
 
 ## Last green commit and CI
 
-- **No green CI run yet.** The baseline build has not been executed.
-- Session branch `arena/b1676643-lsg-engine` PR builds the baseline APK via
-  `.github/workflows/lsg-android-editor.yml` — result pending as of this file.
+- **No green CI run on the new workflow yet.** The baseline build has not
+  finished. Running:
+  - PR: https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/pull/1
+  - Workflow run: https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/52814064260
+    (job `Editor ARM64` — status: running at the time of this file)
+- Evidence the tree itself builds: the owner's `android.yml` workflow completed
+  **success** on `main` 2026-12-30 (build of "Android-only Godot", ~26 min),
+  run https://github.com/saifsiddiqui77776-arch/LSG-ENGINE/actions/runs/52699325432.
+  This does not verify the new workflow — it shows the base tree is buildable.
 
 ## Done
 
