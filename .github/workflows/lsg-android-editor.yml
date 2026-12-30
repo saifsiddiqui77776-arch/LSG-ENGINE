@@ -1,0 +1,106 @@
+name: LSG Android Editor (Baseline)
+
+# Builds the UNMODIFIED Godot Android editor for ARM64 and uploads the APK.
+# Phase 0A baseline: proves main produces an installable editor APK.
+# No branding or engine changes are applied in this workflow.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: lsg-android-editor-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-arm64:
+    name: Editor ARM64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install build tools
+        run: |
+          pip install scons zstandard
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865" "platforms;android-36" "build-tools;36.1.0"
+          python misc/scripts/install_swappy_android.py
+
+      - name: Cache SCons and Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/scons
+            ~/.gradle
+            platform/android/java/.gradle
+          key: lsg-android-editor-${{ runner.os }}-${{ hashFiles('SConstruct', 'platform/android/**', 'misc/scripts/**') }}-${{ github.sha }}
+          restore-keys: |
+            lsg-android-editor-${{ runner.os }}-
+
+      # Iteration build: no production/LTO flags (MASTER_PROMPT.md section 5).
+      # Release builds use production flags in the future lsg-release.yml.
+      - name: Build Android editor (ARM64)
+        run: |
+          set -o pipefail
+          scons platform=android target=editor arch=arm64 2>&1 | tee build-editor.log
+
+      - name: Generate editor APK
+        run: |
+          set -o pipefail
+          cd platform/android/java && chmod +x gradlew && ./gradlew generateGodotEditor 2>&1 | tee ../../../gradle-editor.log
+
+      - name: Package APK with version + commit hash, publish SHA-256
+        id: package
+        run: |
+          set -e
+          VERSION=$(python -c "import version; print(f'{version.major}.{version.minor}.{version.patch}-{version.status}')")
+          SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
+          mkdir -p artifacts
+          APK=$(ls bin/android_editor_builds/*.apk 2>/dev/null | head -n1 || true)
+          if [ -z "$APK" ]; then APK=$(find bin -maxdepth 2 -name '*.apk' | head -n1); fi
+          if [ -z "$APK" ]; then echo "No APK found" >> "$GITHUB_STEP_SUMMARY"; exit 1; fi
+          NAME="LSG-Editor-${VERSION}-${SHA}.apk"
+          cp "$APK" "artifacts/$NAME"
+          (cd artifacts && sha256sum "$NAME" > "$NAME.sha256")
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "## Baseline APK" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **$NAME**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- SHA-256: \`$(cat "artifacts/$NAME.sha256" | awk '{print $1}')\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: lsg-editor-arm64-${{ github.sha }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload full logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lsg-editor-arm64-logs-${{ github.sha }}
+          path: |
+            build-editor.log
+            gradle-editor.log
+          if-no-files-found: ignore
+
+      - name: Report first real error to summary
+        if: failure()
+        run: |
+          echo "## Build failure — first errors" >> "$GITHUB_STEP_SUMMARY"
+          grep -n -i -E 'error:|fatal error|FAILED|Exception|cannot find|No such file' build-editor.log gradle-editor.log 2>/dev/null | head -n 15 >> "$GITHUB_STEP_SUMMARY" || echo "No error lines matched; see uploaded logs." >> "$GITHUB_STEP_SUMMARY"
